@@ -77,4 +77,41 @@
     <string name="limit_tap">Tap-sound results depend on the tile, the mortar bed and the room. The app shows confidence, not a verdict.</string>
     <string name="limit_survey">GharParakh is a screening and evidence tool, not a certified engineer\'s structural survey.</string>
     <string name="about_version">Version %1$s</string>
+
+    <!-- Redesign: home -->
+    <string name="home_hero_title">Inspect your new flat</string>
+    <string name="home_hero_body">Knock, look and measure. Leave with a signed defect report.</string>
+    <string name="badge_offline">Works offline</string>
+    <string name="badge_on_device">On-device AI</string>
+    <string name="home_more">More</string>
+    <string name="home_empty_title">No inspections yet</string>
+    <string name="home_empty_body">Start one at your flat. Everything stays on this phone.</string>
+    <string name="action_verify_report_desc">Check a report someone shared with you</string>
+    <string name="action_device_audit_desc">What this phone\'s sensors and chip can do</string>
+    <string name="action_about_desc">How it works, and what it cannot prove</string>
+
+    <!-- Redesign: room hub -->
+    <string name="hub_rooms_heading">Rooms</string>
+    <string name="hub_tools">Inspect this room</string>
+    <string name="tool_tap_desc">Knock and listen for hollow tiles</string>
+    <string name="tool_vision_desc">Spot cracks and damp patches</string>
+    <string name="tool_measure_desc">Level, tilt and crack width</string>
+    <string name="tool_voice_desc">Say a finding, hands-free</string>
+    <string name="tool_live_desc">Camera, level and sound together</string>
+    <string name="hub_scan_room_tag_desc">Point the camera at the room\'s QR sticker</string>
+
+    <string name="stat_findings">Findings</string>
+
+    <!-- Redesign: setup -->
+    <string name="setup_flat_section">Which flat?</string>
+    <string name="setup_rooms_hint">Tap a room to include or skip it.</string>
+
+    <plurals name="rooms_count">
+        <item quantity="one">%1$d room</item>
+        <item quantity="other">%1$d rooms</item>
+    </plurals>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d finding</item>
+        <item quantity="other">%1$d findings</item>
+    </plurals>
 </resources>

@@ -20,7 +20,23 @@ interface InspectionDao {
 
     @Query("SELECT * FROM inspections ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<Inspection>>
+
+    @Query(
+        """
+        SELECT i.*,
+            (SELECT COUNT(*) FROM rooms r WHERE r.inspectionId = i.id) AS roomCount,
+            (SELECT COUNT(*) FROM findings f WHERE f.inspectionId = i.id) AS findingCount
+        FROM inspections i ORDER BY i.startedAt DESC
+        """,
+    )
+    fun observeSummaries(): Flow<List<InspectionSummary>>
 }
+
+data class InspectionSummary(
+    @androidx.room.Embedded val inspection: Inspection,
+    val roomCount: Int,
+    val findingCount: Int,
+)
 
 @Dao
 interface RoomDao {

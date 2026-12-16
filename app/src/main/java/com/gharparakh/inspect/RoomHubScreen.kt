@@ -1,33 +1,46 @@
 package com.gharparakh.inspect
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,28 +51,38 @@ import com.gharparakh.data.FindingRepository
 import com.gharparakh.data.FlatRoom
 import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
+import com.gharparakh.data.InspectionStatus
 import com.gharparakh.ui.appViewModel
+import com.gharparakh.ui.components.ActionTile
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.BigButton
+import com.gharparakh.ui.components.BottomActionBar
 import com.gharparakh.ui.components.ConfidenceChip
+import com.gharparakh.ui.components.IconBadge
+import com.gharparakh.ui.components.ListRowCard
+import com.gharparakh.ui.components.PagePadding
+import com.gharparakh.ui.components.Pill
+import com.gharparakh.ui.components.SectionHeader
+import com.gharparakh.ui.icon
 import com.gharparakh.ui.labelRes
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.gharparakh.ui.roomIcon
+import com.gharparakh.ui.theme.GharParakhTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 data class RoomHubState(
     val inspection: Inspection? = null,
     val rooms: List<FlatRoom> = emptyList(),
     val currentRoom: FlatRoom? = null,
-    val findings: List<Finding> = emptyList(),
-)
+    val findingsByRoom: Map<String, List<Finding>> = emptyMap(),
+) {
+    val currentFindings: List<Finding> get() = currentRoom?.let { findingsByRoom[it.id] }.orEmpty()
+    val totalFindings: Int get() = findingsByRoom.values.sumOf { it.size }
+}
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class RoomHubViewModel(
     inspectionId: String,
     inspections: InspectionRepository,
@@ -67,16 +90,19 @@ class RoomHubViewModel(
 ) : ViewModel() {
     private val selectedRoomId = MutableStateFlow<String?>(null)
 
-    private val rooms = inspections.observeRooms(inspectionId)
-    private val currentRoom = combine(rooms, selectedRoomId) { list, id -> list.firstOrNull { it.id == id } ?: list.firstOrNull() }
-    private val roomFindings = currentRoom.flatMapLatest { room ->
-        if (room == null) flowOf(emptyList()) else findings.observeForRoom(room.id)
-    }
-
-    val state: StateFlow<RoomHubState> =
-        combine(inspections.observe(inspectionId), rooms, currentRoom, roomFindings) { inspection, list, room, found ->
-            RoomHubState(inspection, list, room, found)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoomHubState())
+    val state: StateFlow<RoomHubState> = combine(
+        inspections.observe(inspectionId),
+        inspections.observeRooms(inspectionId),
+        findings.observeForInspection(inspectionId),
+        selectedRoomId,
+    ) { inspection, rooms, all, selectedId ->
+        RoomHubState(
+            inspection = inspection,
+            rooms = rooms,
+            currentRoom = rooms.firstOrNull { it.id == selectedId } ?: rooms.firstOrNull(),
+            findingsByRoom = all.sortedByDescending { it.createdAt }.groupBy { it.roomId },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoomHubState())
 
     fun selectRoom(roomId: String) {
         selectedRoomId.value = roomId
@@ -98,63 +124,223 @@ fun RoomHubScreen(
     val vm = appViewModel(key = inspectionId) { RoomHubViewModel(inspectionId, it.inspections, it.findings) }
     val state by vm.state.collectAsStateWithLifecycle()
     val room = state.currentRoom
+    val colors = MaterialTheme.colorScheme
 
-    AppScaffold(state.inspection?.flatLabel.orEmpty(), onBack) { padding ->
+    AppScaffold(
+        title = state.inspection?.flatLabel.orEmpty(),
+        onBack = onBack,
+        bottomBar = {
+            BottomActionBar {
+                BigButton(stringResource(R.string.hub_finish), onFinish, icon = Icons.Filled.Draw)
+            }
+        },
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(stringResource(R.string.hub_current_room), style = MaterialTheme.typography.titleMedium)
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                InspectionSummary(state, Modifier.padding(horizontal = PagePadding))
+            }
+
+            item { SectionHeader(stringResource(R.string.hub_rooms_heading), Modifier.padding(horizontal = PagePadding)) }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = PagePadding),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    state.rooms.forEach { r ->
-                        FilterChip(r.id == room?.id, { vm.selectRoom(r.id) }, label = { Text(r.name) })
+                    items(state.rooms, key = { it.id }) { r ->
+                        RoomCard(
+                            room = r,
+                            findingCount = state.findingsByRoom[r.id]?.size ?: 0,
+                            selected = r.id == room?.id,
+                            onClick = { vm.selectRoom(r.id) },
+                        )
                     }
                 }
             }
-            item { BigButton(stringResource(R.string.hub_scan_room_tag), onScanRoomTag, icon = Icons.Filled.QrCodeScanner, primary = false) }
+            item {
+                ListRowCard(
+                    stringResource(R.string.hub_scan_room_tag),
+                    stringResource(R.string.hub_scan_room_tag_desc),
+                    Icons.Outlined.QrCodeScanner,
+                    colors.onSurfaceVariant,
+                    colors.surfaceVariant,
+                    onScanRoomTag,
+                    Modifier.padding(horizontal = PagePadding),
+                )
+            }
 
             if (room != null) {
+                item { SectionHeader(stringResource(R.string.hub_tools), Modifier.padding(horizontal = PagePadding), trailing = room.name) }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.tool_tap), { onTap(room.id) }, Modifier.weight(1f), Icons.Filled.GraphicEq)
-                        BigButton(stringResource(R.string.tool_vision), { onVision(room.id) }, Modifier.weight(1f), Icons.Filled.CameraAlt)
+                    Row(Modifier.padding(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActionTile(
+                            stringResource(R.string.tool_tap), stringResource(R.string.tool_tap_desc), Icons.Outlined.GraphicEq,
+                            colors.onSecondaryContainer, colors.secondaryContainer, { onTap(room.id) }, Modifier.weight(1f),
+                        )
+                        ActionTile(
+                            stringResource(R.string.tool_vision), stringResource(R.string.tool_vision_desc), Icons.Outlined.CameraAlt,
+                            colors.onPrimaryContainer, colors.primaryContainer, { onVision(room.id) }, Modifier.weight(1f),
+                        )
                     }
                 }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.tool_measure), { onMeasure(room.id) }, Modifier.weight(1f), Icons.Filled.Straighten, primary = false)
-                        BigButton(stringResource(R.string.tool_voice), { onVoice(room.id) }, Modifier.weight(1f), Icons.Filled.Mic, primary = false)
+                    Row(Modifier.padding(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ActionTile(
+                            stringResource(R.string.tool_measure), stringResource(R.string.tool_measure_desc), Icons.Outlined.Straighten,
+                            colors.onTertiaryContainer, colors.tertiaryContainer, { onMeasure(room.id) }, Modifier.weight(1f),
+                        )
+                        ActionTile(
+                            stringResource(R.string.tool_voice), stringResource(R.string.tool_voice_desc), Icons.Outlined.Mic,
+                            colors.onSurfaceVariant, colors.surfaceVariant, { onVoice(room.id) }, Modifier.weight(1f),
+                        )
                     }
                 }
-                item { BigButton(stringResource(R.string.tool_live), { onLiveScan(room.id) }, icon = Icons.Filled.ViewInAr, primary = false) }
+                item { LiveScanTile({ onLiveScan(room.id) }, Modifier.padding(horizontal = PagePadding)) }
             }
 
-            item { Text(stringResource(R.string.hub_findings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
-            if (state.findings.isEmpty()) {
-                item { Text(stringResource(R.string.hub_findings_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                SectionHeader(
+                    stringResource(R.string.hub_findings),
+                    Modifier.padding(horizontal = PagePadding),
+                    trailing = pluralStringResource(R.plurals.findings_count, state.currentFindings.size, state.currentFindings.size),
+                )
             }
-            items(state.findings, key = { it.id }) { FindingRow(it) }
-
-            item { BigButton(stringResource(R.string.hub_finish), onFinish, icon = Icons.Filled.Draw) }
+            if (state.currentFindings.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.hub_findings_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = PagePadding),
+                    )
+                }
+            }
+            items(state.currentFindings, key = { it.id }) { finding ->
+                FindingRow(finding, Modifier.padding(horizontal = PagePadding))
+            }
         }
     }
 }
 
 @Composable
-private fun FindingRow(finding: Finding) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(finding.type.labelRes()), style = MaterialTheme.typography.titleMedium)
-                val detail = listOfNotNull(finding.surfaceLabel, finding.note.takeIf { it.isNotBlank() }).joinToString(" · ")
-                if (detail.isNotEmpty()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            finding.confidence?.let { ConfidenceChip(it, isDefect = true) }
+private fun InspectionSummary(state: RoomHubState, modifier: Modifier) {
+    val brand = GharParakhTheme.brand
+    val inspection = state.inspection ?: return
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(brand.hero)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val signed = inspection.status == InspectionStatus.SIGNED
+            Pill(
+                stringResource(if (signed) R.string.status_signed else R.string.status_draft),
+                Color.White.copy(alpha = 0.18f),
+                brand.onHero,
+            )
+            Pill(
+                if (inspection.language == "hi") stringResource(R.string.language_hi) else stringResource(R.string.language_en),
+                Color.White.copy(alpha = 0.18f),
+                brand.onHero,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Stat(state.rooms.size.toString(), stringResource(R.string.hub_rooms_heading))
+            Stat(state.totalFindings.toString(), stringResource(R.string.stat_findings))
         }
     }
+}
+
+@Composable
+private fun Stat(value: String, label: String) {
+    val brand = GharParakhTheme.brand
+    Column {
+        Text(value, style = MaterialTheme.typography.headlineLarge, color = brand.onHero)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted)
+    }
+}
+
+@Composable
+private fun RoomCard(room: FlatRoom, findingCount: Int, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.width(132.dp),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = if (selected) colors.primary else colors.surfaceContainerLowest),
+        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                IconBadge(
+                    roomIcon(room.code),
+                    if (selected) Color.White.copy(alpha = 0.2f) else colors.primaryContainer,
+                    if (selected) colors.onPrimary else colors.onPrimaryContainer,
+                    size = 38.dp,
+                    iconSize = 20.dp,
+                )
+                Spacer(Modifier.weight(1f))
+                if (findingCount > 0) {
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape).background(colors.secondary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(findingCount.toString(), style = MaterialTheme.typography.labelMedium, color = colors.onSecondary)
+                    }
+                }
+            }
+            Spacer(Modifier.size(12.dp))
+            Text(
+                room.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (selected) colors.onPrimary else colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveScanTile(onClick: () -> Unit, modifier: Modifier) {
+    val brand = GharParakhTheme.brand
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(brand.live)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(Icons.Outlined.ViewInAr, Color.White.copy(alpha = 0.18f), Color.White)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.tool_live), style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(stringResource(R.string.tool_live_desc), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
+    }
+}
+
+@Composable
+private fun FindingRow(finding: Finding, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val detail = listOfNotNull(finding.surfaceLabel, finding.note.takeIf { it.isNotBlank() }).joinToString(" · ")
+    ListRowCard(
+        title = stringResource(finding.type.labelRes()),
+        subtitle = detail,
+        icon = finding.type.icon(),
+        accent = colors.onErrorContainer,
+        accentContainer = colors.errorContainer,
+        onClick = null,
+        modifier = modifier,
+        trailing = { finding.confidence?.let { ConfidenceChip(it, isDefect = true) } },
+    )
 }

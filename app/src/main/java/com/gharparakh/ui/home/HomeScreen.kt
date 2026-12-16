@@ -1,37 +1,61 @@
 package com.gharparakh.ui.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.HomeWork
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
-import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
+import com.gharparakh.data.InspectionSummary
 import com.gharparakh.ui.appViewModel
-import com.gharparakh.ui.components.BigButton
+import com.gharparakh.ui.components.IconBadge
+import com.gharparakh.ui.components.ListRowCard
+import com.gharparakh.ui.components.PagePadding
+import com.gharparakh.ui.components.Pill
+import com.gharparakh.ui.components.SectionHeader
+import com.gharparakh.ui.theme.GharParakhTheme
+import com.gharparakh.ui.theme.ResultColors
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -39,7 +63,7 @@ import java.text.DateFormat
 import java.util.Date
 
 class HomeViewModel(inspections: InspectionRepository) : ViewModel() {
-    val recent: StateFlow<List<Inspection>> = inspections.observeAll()
+    val recent: StateFlow<List<InspectionSummary>> = inspections.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
@@ -53,54 +77,164 @@ fun HomeScreen(
 ) {
     val vm = appViewModel { HomeViewModel(it.inspections) }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.colorScheme
 
-    Scaffold { padding ->
+    Scaffold(containerColor = colors.background) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(20.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = PagePadding,
+                end = PagePadding,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Column(Modifier.padding(vertical = 12.dp)) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        stringResource(R.string.home_tagline),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            item { BrandHeader() }
+            item { HeroCard(onNewInspection) }
+
+            item { SectionHeader(stringResource(R.string.home_recent)) }
+            if (recent.isEmpty()) {
+                item { EmptyRecent() }
             }
-            item { BigButton(stringResource(R.string.action_new_inspection), onNewInspection, icon = Icons.Filled.Add) }
-            item { BigButton(stringResource(R.string.action_verify_report), onVerify, icon = Icons.Filled.VerifiedUser, primary = false) }
+            items(recent, key = { it.inspection.id }) { summary ->
+                RecentInspectionRow(summary, onClick = { onOpenInspection(summary.inspection.id) })
+            }
+
+            item { SectionHeader(stringResource(R.string.home_more)) }
             item {
-                Text(
-                    stringResource(R.string.home_recent),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 12.dp),
+                ListRowCard(
+                    stringResource(R.string.action_verify_report),
+                    stringResource(R.string.action_verify_report_desc),
+                    Icons.Outlined.VerifiedUser,
+                    colors.onTertiaryContainer,
+                    colors.tertiaryContainer,
+                    onVerify,
                 )
             }
-            if (recent.isEmpty()) {
-                item { Text(stringResource(R.string.home_recent_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                ListRowCard(
+                    stringResource(R.string.action_device_audit),
+                    stringResource(R.string.action_device_audit_desc),
+                    Icons.Outlined.PhoneAndroid,
+                    colors.onSecondaryContainer,
+                    colors.secondaryContainer,
+                    onAudit,
+                )
             }
-            items(recent, key = { it.id }) { inspection ->
-                InspectionCard(inspection, onClick = { onOpenInspection(inspection.id) })
+            item {
+                ListRowCard(
+                    stringResource(R.string.action_about),
+                    stringResource(R.string.action_about_desc),
+                    Icons.Outlined.Info,
+                    colors.onPrimaryContainer,
+                    colors.primaryContainer,
+                    onAbout,
+                )
             }
-            item { BigButton(stringResource(R.string.action_device_audit), onAudit, icon = Icons.Filled.PhoneAndroid, primary = false) }
-            item { BigButton(stringResource(R.string.action_about), onAbout, icon = Icons.Filled.Info, primary = false) }
         }
     }
 }
 
 @Composable
-private fun InspectionCard(inspection: Inspection, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(16.dp)) {
-            Text(inspection.flatLabel, style = MaterialTheme.typography.titleMedium)
-            val status = stringResource(
-                if (inspection.status == InspectionStatus.SIGNED) R.string.status_signed else R.string.status_draft,
-            )
-            val started = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(inspection.startedAt))
-            Text("$status · $started", color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun BrandHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+        IconBadge(
+            Icons.Outlined.HomeWork,
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.onPrimary,
+            size = 40.dp,
+            iconSize = 22.dp,
+        )
+        Spacer(Modifier.size(12.dp))
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+@Composable
+private fun HeroCard(onStart: () -> Unit) {
+    val brand = GharParakhTheme.brand
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(brand.hero),
+    ) {
+        SoundRipples(Modifier.matchParentSize())
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(stringResource(R.string.badge_offline), Color.White.copy(alpha = 0.16f), brand.onHero, icon = Icons.Outlined.CloudOff)
+                Pill(stringResource(R.string.badge_on_device), Color.White.copy(alpha = 0.16f), brand.onHero, icon = Icons.Outlined.Memory)
+            }
+            Text(stringResource(R.string.home_hero_title), style = MaterialTheme.typography.headlineLarge, color = brand.onHero)
+            Text(stringResource(R.string.home_hero_body), style = MaterialTheme.typography.bodyLarge, color = brand.onHeroMuted)
+            Button(
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B4A3A)),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.action_new_inspection), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
+}
+
+/** Decorative rings in the hero's corner: the "knock and listen" idea, drawn rather than shipped as an image. */
+@Composable
+private fun SoundRipples(modifier: Modifier) {
+    Canvas(modifier) {
+        val center = Offset(size.width * 0.92f, size.height * 0.08f)
+        for (i in 1..5) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f - i * 0.012f),
+                radius = i * 46.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.5.dp.toPx()),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyRecent() {
+    ListRowCard(
+        title = stringResource(R.string.home_empty_title),
+        subtitle = stringResource(R.string.home_empty_body),
+        icon = Icons.Outlined.HomeWork,
+        accent = MaterialTheme.colorScheme.onSurfaceVariant,
+        accentContainer = MaterialTheme.colorScheme.surfaceVariant,
+        onClick = null,
+    )
+}
+
+@Composable
+private fun RecentInspectionRow(summary: InspectionSummary, onClick: () -> Unit) {
+    val inspection = summary.inspection
+    val signed = inspection.status == InspectionStatus.SIGNED
+    val started = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(inspection.startedAt))
+    val counts = pluralStringResource(R.plurals.rooms_count, summary.roomCount, summary.roomCount) + " · " +
+        pluralStringResource(R.plurals.findings_count, summary.findingCount, summary.findingCount)
+    val colors = MaterialTheme.colorScheme
+    ListRowCard(
+        title = inspection.flatLabel,
+        subtitle = "$started · $counts",
+        icon = if (signed) Icons.Outlined.VerifiedUser else Icons.Outlined.HomeWork,
+        accent = if (signed) colors.onPrimaryContainer else colors.onSecondaryContainer,
+        accentContainer = if (signed) colors.primaryContainer else colors.secondaryContainer,
+        onClick = onClick,
+        trailing = {
+            if (signed) {
+                Pill(stringResource(R.string.status_signed), ResultColors.Ok.copy(alpha = 0.15f), ResultColors.Ok, icon = Icons.Outlined.CheckCircle)
+            } else {
+                Pill(stringResource(R.string.status_draft), colors.secondaryContainer, colors.onSecondaryContainer)
+            }
+        },
+    )
 }

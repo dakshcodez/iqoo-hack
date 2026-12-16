@@ -11,6 +11,7 @@ data class RoomTemplate(val code: String, val name: String)
 class InspectionRepository(private val db: GharParakhDatabase) {
 
     fun observeAll(): Flow<List<Inspection>> = db.inspections().observeAll()
+    fun observeSummaries(): Flow<List<InspectionSummary>> = db.inspections().observeSummaries()
     fun observe(id: String): Flow<Inspection?> = db.inspections().observe(id)
     fun observeRooms(inspectionId: String): Flow<List<FlatRoom>> = db.rooms().observeForInspection(inspectionId)
 

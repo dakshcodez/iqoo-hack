@@ -77,4 +77,41 @@
     <string name="limit_tap">टैप की आवाज़ का नतीजा टाइल, उसके नीचे के मसाले और कमरे पर निर्भर करता है। ऐप भरोसे का स्तर दिखाता है, अंतिम फ़ैसला नहीं।</string>
     <string name="limit_survey">घरपरख जाँच और सबूत का साधन है, प्रमाणित इंजीनियर का ढाँचागत सर्वे नहीं।</string>
     <string name="about_version">संस्करण %1$s</string>
+
+    <!-- Redesign: home -->
+    <string name="home_hero_title">अपने नए फ़्लैट की जाँच करें</string>
+    <string name="home_hero_body">ठोकें, देखें और मापें। साथ ले जाएँ हस्ताक्षरित खामियों की रिपोर्ट।</string>
+    <string name="badge_offline">ऑफ़लाइन चलता है</string>
+    <string name="badge_on_device">फ़ोन पर AI</string>
+    <string name="home_more">और</string>
+    <string name="home_empty_title">अभी तक कोई निरीक्षण नहीं</string>
+    <string name="home_empty_body">अपने फ़्लैट पर एक शुरू करें। सब कुछ इसी फ़ोन पर रहता है।</string>
+    <string name="action_verify_report_desc">किसी की भेजी रिपोर्ट जाँचें</string>
+    <string name="action_device_audit_desc">इस फ़ोन के सेंसर और चिप क्या कर सकते हैं</string>
+    <string name="action_about_desc">यह कैसे काम करता है, और क्या साबित नहीं कर सकता</string>
+
+    <!-- Redesign: room hub -->
+    <string name="hub_rooms_heading">कमरे</string>
+    <string name="hub_tools">इस कमरे की जाँच करें</string>
+    <string name="tool_tap_desc">ठोककर खोखली टाइल सुनें</string>
+    <string name="tool_vision_desc">दरारें और सीलन पहचानें</string>
+    <string name="tool_measure_desc">लेवल, झुकाव और दरार की चौड़ाई</string>
+    <string name="tool_voice_desc">बोलकर खामी दर्ज करें</string>
+    <string name="tool_live_desc">कैमरा, लेवल और आवाज़ एक साथ</string>
+    <string name="hub_scan_room_tag_desc">कैमरे को कमरे के QR स्टिकर पर रखें</string>
+
+    <string name="stat_findings">खामियाँ</string>
+
+    <!-- Redesign: setup -->
+    <string name="setup_flat_section">कौन सा फ़्लैट?</string>
+    <string name="setup_rooms_hint">कमरे को शामिल करने या छोड़ने के लिए टैप करें।</string>
+
+    <plurals name="rooms_count">
+        <item quantity="one">%1$d कमरा</item>
+        <item quantity="other">%1$d कमरे</item>
+    </plurals>
+    <plurals name="findings_count">
+        <item quantity="one">%1$d खामी</item>
+        <item quantity="other">%1$d खामियाँ</item>
+    </plurals>
 </resources>

@@ -15,3 +15,4 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - **Room enums are stored by name and the database wipes on schema change** (`fallbackToDestructiveMigration`). Acceptable for the prototype; real migrations before anyone keeps real data.
 - **Live Scan gets its own `livescan/` package** instead of living in `vision/`, because Daksh assembles it while Prakartii owns `vision/`.
 - **LiteRT and OpenCV are in the version catalog but not yet on the classpath.** They are large; each is added in the commit that first uses it.
+- **Visual design:** deep green for trust and saffron for action, warm paper background, Plus Jakarta Sans bundled (OFL) because the app is offline. No dynamic colour, so every phone looks the same in the demo. Light and dark themes; Devanagari falls back to the phone's system font. Main actions sit in a bottom bar that stays above the keyboard.
