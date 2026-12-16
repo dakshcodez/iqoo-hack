@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">घरपरख</string>
+    <string name="back">वापस</string>
+
+    <!-- Home -->
+    <string name="home_tagline">ऑफ़लाइन घर निरीक्षक</string>
+    <string name="action_new_inspection">नया निरीक्षण</string>
+    <string name="action_verify_report">रिपोर्ट सत्यापित करें</string>
+    <string name="action_device_audit">डिवाइस ऑडिट</string>
+    <string name="action_about">जानकारी और सीमाएँ</string>
+    <string name="home_recent">हाल के निरीक्षण</string>
+    <string name="home_recent_empty">अभी तक कोई निरीक्षण नहीं।</string>
+    <string name="status_draft">जारी है</string>
+    <string name="status_signed">हस्ताक्षरित</string>
+
+    <!-- Setup -->
+    <string name="setup_title">नया निरीक्षण</string>
+    <string name="setup_flat_label">फ़्लैट (जैसे टावर B, 1204)</string>
+    <string name="setup_language">रिपोर्ट की भाषा</string>
+    <string name="setup_rooms">जाँचने वाले कमरे</string>
+    <string name="setup_start">निरीक्षण शुरू करें</string>
+    <string name="language_en">English</string>
+    <string name="language_hi">हिन्दी</string>
+
+    <!-- Default rooms -->
+    <string name="room_living">बैठक</string>
+    <string name="room_kitchen">रसोई</string>
+    <string name="room_bedroom_1">शयनकक्ष 1</string>
+    <string name="room_bedroom_2">शयनकक्ष 2</string>
+    <string name="room_bathroom_1">बाथरूम 1</string>
+    <string name="room_balcony">बालकनी</string>
+
+    <!-- Room hub -->
+    <string name="hub_current_room">मौजूदा कमरा</string>
+    <string name="hub_scan_room_tag">कमरे का QR स्कैन करें</string>
+    <string name="tool_tap">टैप जाँच</string>
+    <string name="tool_vision">कैमरा स्कैन</string>
+    <string name="tool_measure">माप</string>
+    <string name="tool_voice">आवाज़</string>
+    <string name="tool_live">लाइव स्कैन</string>
+    <string name="hub_findings">इस कमरे की खामियाँ</string>
+    <string name="hub_findings_empty">अभी तक कोई खामी नहीं। दीवार को ठोकें या कैमरे से स्कैन करें।</string>
+    <string name="hub_finish">पूरा करें और हस्ताक्षर करें</string>
+
+    <!-- Module screens -->
+    <string name="title_tap">टैपसाउंड</string>
+    <string name="title_vision">विज़नइंस्पेक्ट</string>
+    <string name="title_measure">जियोमेज़र</string>
+    <string name="title_voice">वॉइसगाइड</string>
+    <string name="title_live">लाइव स्कैन</string>
+    <string name="title_room_tag">कमरे का टैग</string>
+    <string name="title_sign">हस्ताक्षर करें और भेजें</string>
+    <string name="title_verify">रिपोर्ट सत्यापित करें</string>
+    <string name="title_audit">डिवाइस ऑडिट</string>
+    <string name="title_about">जानकारी और सीमाएँ</string>
+    <string name="placeholder_body">यह हिस्सा बन रहा है और अगले बिल्ड में आएगा।</string>
+
+    <!-- Findings -->
+    <string name="finding_crack">दरार</string>
+    <string name="finding_hollow_tile">खोखली टाइल</string>
+    <string name="finding_damp_patch">सीलन जैसा धब्बा</string>
+    <string name="finding_uneven_surface">असमान सतह</string>
+    <string name="finding_finish_defect">फ़िनिश की खामी</string>
+    <string name="finding_other">अन्य</string>
+    <string name="severity_low">कम</string>
+    <string name="severity_medium">मध्यम</string>
+    <string name="severity_high">गंभीर</string>
+    <string name="confidence_value">%1$d%% भरोसा</string>
+
+    <!-- About -->
+    <string name="about_offline">सब कुछ इसी फ़ोन पर चलता है। जब तक आप रिपोर्ट साझा नहीं करते, निरीक्षण का डेटा फ़ोन से बाहर नहीं जाता।</string>
+    <string name="about_limits_heading">सच्ची सीमाएँ</string>
+    <string name="limit_signature">हस्ताक्षर साबित करता है कि रिपोर्ट हस्ताक्षर के बाद बदली नहीं गई। यह साबित नहीं करता कि फ़ोटो असली है या कोई खामी सही है।</string>
+    <string name="limit_fingerprint">आपका फ़िंगरप्रिंट केवल हस्ताक्षर की कुंजी खोलता है। ऐप फ़िंगरप्रिंट का डेटा कभी नहीं देखता।</string>
+    <string name="limit_crack">दरार की चौड़ाई एक अनुमान है, एक सीमा के साथ। यह फ़ीलर गेज जैसी सटीक माप नहीं है।</string>
+    <string name="limit_tap">टैप की आवाज़ का नतीजा टाइल, उसके नीचे के मसाले और कमरे पर निर्भर करता है। ऐप भरोसे का स्तर दिखाता है, अंतिम फ़ैसला नहीं।</string>
+    <string name="limit_survey">घरपरख जाँच और सबूत का साधन है, प्रमाणित इंजीनियर का ढाँचागत सर्वे नहीं।</string>
+    <string name="about_version">संस्करण %1$s</string>
+</resources>

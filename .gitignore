@@ -1,0 +1,32 @@
+# Gradle and build output
+.gradle/
+build/
+/captures
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Local machine config
+local.properties
+*.keystore
+!debug.keystore
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# OS
+.DS_Store
+
+# Large data and models stay out of git
+/data/raw/
+/data/taps/
+*.tflite
+!app/src/main/assets/**/*.tflite
+*.task
+*.gguf
+*.bin
+ml/**/outputs/
+ml/**/.ipynb_checkpoints/

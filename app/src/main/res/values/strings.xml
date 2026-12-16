@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GharParakh</string>
+    <string name="back">Back</string>
+
+    <!-- Home -->
+    <string name="home_tagline">Offline home inspector</string>
+    <string name="action_new_inspection">New inspection</string>
+    <string name="action_verify_report">Verify a report</string>
+    <string name="action_device_audit">Device audit</string>
+    <string name="action_about">About and limits</string>
+    <string name="home_recent">Recent inspections</string>
+    <string name="home_recent_empty">No inspections yet.</string>
+    <string name="status_draft">In progress</string>
+    <string name="status_signed">Signed</string>
+
+    <!-- Setup -->
+    <string name="setup_title">New inspection</string>
+    <string name="setup_flat_label">Flat (for example Tower B, 1204)</string>
+    <string name="setup_language">Report language</string>
+    <string name="setup_rooms">Rooms to inspect</string>
+    <string name="setup_start">Start inspection</string>
+    <string name="language_en">English</string>
+    <string name="language_hi">हिन्दी</string>
+
+    <!-- Default rooms -->
+    <string name="room_living">Living room</string>
+    <string name="room_kitchen">Kitchen</string>
+    <string name="room_bedroom_1">Bedroom 1</string>
+    <string name="room_bedroom_2">Bedroom 2</string>
+    <string name="room_bathroom_1">Bathroom 1</string>
+    <string name="room_balcony">Balcony</string>
+
+    <!-- Room hub -->
+    <string name="hub_current_room">Current room</string>
+    <string name="hub_scan_room_tag">Scan room QR</string>
+    <string name="tool_tap">Tap test</string>
+    <string name="tool_vision">Camera scan</string>
+    <string name="tool_measure">Measure</string>
+    <string name="tool_voice">Voice</string>
+    <string name="tool_live">Live Scan</string>
+    <string name="hub_findings">Findings in this room</string>
+    <string name="hub_findings_empty">No findings yet. Tap a wall or scan it with the camera.</string>
+    <string name="hub_finish">Finish and sign</string>
+
+    <!-- Module screens -->
+    <string name="title_tap">TapSound</string>
+    <string name="title_vision">VisionInspect</string>
+    <string name="title_measure">GeoMeasure</string>
+    <string name="title_voice">VoiceGuide</string>
+    <string name="title_live">Live Scan</string>
+    <string name="title_room_tag">Room tag</string>
+    <string name="title_sign">Sign and share</string>
+    <string name="title_verify">Verify a report</string>
+    <string name="title_audit">Device audit</string>
+    <string name="title_about">About and limits</string>
+    <string name="placeholder_body">This part is being built and will arrive in the next build.</string>
+
+    <!-- Findings -->
+    <string name="finding_crack">Crack</string>
+    <string name="finding_hollow_tile">Hollow tile</string>
+    <string name="finding_damp_patch">Damp-like patch</string>
+    <string name="finding_uneven_surface">Uneven surface</string>
+    <string name="finding_finish_defect">Finish defect</string>
+    <string name="finding_other">Other</string>
+    <string name="severity_low">Low</string>
+    <string name="severity_medium">Medium</string>
+    <string name="severity_high">High</string>
+    <string name="confidence_value">%1$d%% confidence</string>
+
+    <!-- About -->
+    <string name="about_offline">Everything runs on this phone. Inspection data does not leave it unless you share a report.</string>
+    <string name="about_limits_heading">Honest limits</string>
+    <string name="limit_signature">A signature proves the report was not changed after signing. It does not prove that a photo is genuine or that a finding is correct.</string>
+    <string name="limit_fingerprint">Your fingerprint only unlocks the signing key. The app never sees fingerprint data.</string>
+    <string name="limit_crack">Crack width is an estimate with a range, not a feeler-gauge reading.</string>
+    <string name="limit_tap">Tap-sound results depend on the tile, the mortar bed and the room. The app shows confidence, not a verdict.</string>
+    <string name="limit_survey">GharParakh is a screening and evidence tool, not a certified engineer\'s structural survey.</string>
+    <string name="about_version">Version %1$s</string>
+</resources>

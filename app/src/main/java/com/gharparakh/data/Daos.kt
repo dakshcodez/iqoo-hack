@@ -1,0 +1,86 @@
+package com.gharparakh.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface InspectionDao {
+    @Insert suspend fun insert(inspection: Inspection)
+    @Update suspend fun update(inspection: Inspection)
+
+    @Query("SELECT * FROM inspections WHERE id = :id")
+    suspend fun get(id: String): Inspection?
+
+    @Query("SELECT * FROM inspections WHERE id = :id")
+    fun observe(id: String): Flow<Inspection?>
+
+    @Query("SELECT * FROM inspections ORDER BY startedAt DESC")
+    fun observeAll(): Flow<List<Inspection>>
+}
+
+@Dao
+interface RoomDao {
+    @Insert suspend fun insertAll(rooms: List<FlatRoom>)
+    @Update suspend fun update(room: FlatRoom)
+
+    @Query("SELECT * FROM rooms WHERE inspectionId = :inspectionId ORDER BY position")
+    fun observeForInspection(inspectionId: String): Flow<List<FlatRoom>>
+
+    @Query("SELECT * FROM rooms WHERE inspectionId = :inspectionId AND code = :code")
+    suspend fun findByCode(inspectionId: String, code: String): FlatRoom?
+}
+
+@Dao
+interface FindingDao {
+    @Insert suspend fun insert(finding: Finding)
+    @Update suspend fun update(finding: Finding)
+    @Delete suspend fun delete(finding: Finding)
+
+    @Query("SELECT * FROM findings WHERE roomId = :roomId ORDER BY createdAt DESC")
+    fun observeForRoom(roomId: String): Flow<List<Finding>>
+
+    @Query("SELECT * FROM findings WHERE inspectionId = :inspectionId ORDER BY createdAt")
+    fun observeForInspection(inspectionId: String): Flow<List<Finding>>
+
+    @Query("SELECT * FROM findings WHERE inspectionId = :inspectionId ORDER BY createdAt")
+    suspend fun listForInspection(inspectionId: String): List<Finding>
+}
+
+@Dao
+interface MediaDao {
+    @Insert suspend fun insertAll(media: List<Media>)
+
+    @Query("SELECT * FROM media WHERE findingId = :findingId ORDER BY createdAt")
+    suspend fun listForFinding(findingId: String): List<Media>
+}
+
+@Dao
+interface MeasurementDao {
+    @Insert suspend fun insertAll(measurements: List<Measurement>)
+
+    @Query("SELECT * FROM measurements WHERE findingId = :findingId")
+    suspend fun listForFinding(findingId: String): List<Measurement>
+}
+
+@Dao
+interface ReportDao {
+    @Insert suspend fun insert(report: SignedReport)
+
+    @Query("SELECT * FROM reports WHERE inspectionId = :inspectionId ORDER BY signedAt DESC LIMIT 1")
+    suspend fun latestForInspection(inspectionId: String): SignedReport?
+}
+
+@Dao
+interface TapSampleDao {
+    @Insert suspend fun insert(sample: TapSample)
+
+    @Query("SELECT * FROM tap_samples ORDER BY createdAt")
+    suspend fun listAll(): List<TapSample>
+
+    @Query("SELECT COUNT(*) FROM tap_samples WHERE label = :label")
+    fun observeCount(label: TapLabel): Flow<Int>
+}

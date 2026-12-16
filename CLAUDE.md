@@ -47,7 +47,7 @@ The work splits along the phones. Prakartii holds the iQOO, which is the demo ph
 | TrustReport (P0): report.json, Keystore signing, attestation, bundle, PDF, Verifier, tamper demo | **Daksh** | `report/` |
 | SpatialPin (P1): QR room tags, printable QR sheet, room list, floor plan with pins | **Daksh** | `roomtag/`, `inspect/` |
 | VoiceGuide (P1): speech-to-text, keyword parser, LLM parser, summary draft | **Daksh** | `voice/` |
-| Live Scan assembly, thermal back-off, device audit | **Daksh** | `telemetry/`, `audit/` |
+| Live Scan assembly, thermal back-off, device audit | **Daksh** | `livescan/`, `telemetry/`, `audit/` |
 | TapSound (P0): audio capture, spectrogram, onset, features, classifiers, tap data collection and training | **Prakartii** | `tap/`, `ml/tap/` |
 | VisionInspect (P0): crack and damp model training on Kaggle, CameraX pipeline, overlay, capture | **Prakartii** | `vision/`, `ml/vision/` |
 | GeoMeasure (P1): level, flatness, ArUco crack width | **Prakartii** | `geo/` |
@@ -130,9 +130,10 @@ Some of these files do not exist yet. Create each one when the first content for
 
 ## Commands
 
-These apply once the Android project is scaffolded. Update this section if they change.
+Gradle needs a JDK: use the one bundled with Android Studio, not the system Java.
 
 ```bash
+export JAVA_HOME=/opt/android-studio/jbr    # Android Studio's JDK on Arch
 ./gradlew assembleDebug                 # build the debug APK
 ./gradlew installDebug                  # install on the connected phone
 ./gradlew testDebugUnitTest             # JVM unit tests (DSP, report hashing, parsers)
@@ -142,7 +143,9 @@ adb -s <serial> logcat -s GharParakh    # app logs
 adb push <model-pack> /sdcard/Android/data/com.gharparakh/files/models/
 ```
 
-Tools on the dev machine (Arch/Omarchy): `adb` from `android-tools`, and Android Studio from the AUR, which provides the SDK and Gradle JDK.
+Tools on the dev machine (Arch/Omarchy): `adb` from `android-tools`, and Android Studio from the AUR, which provides the SDK and the JDK. The SDK lives in `~/Android/Sdk`; `local.properties` points at it and is not committed.
+
+`compileSdk` is 37.2 (Compose needs API 37.1 or later to compile against) and `targetSdk` is 37.
 
 ## Conventions
 

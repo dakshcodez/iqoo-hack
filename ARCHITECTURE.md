@@ -27,8 +27,8 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 
 | Layer | Choice | Notes |
 | --- | --- | --- |
-| Language and UI | Kotlin, Jetpack Compose, Navigation Compose | Single activity |
-| Min and target SDK | `minSdk 29`, `targetSdk` = latest stable | Some paths branch on API 30+ (biometric key parameters, thermal headroom) |
+| Language and UI | Kotlin, Jetpack Compose, Navigation Compose with type-safe routes | Single activity; dependencies come from a hand-written `AppContainer` |
+| SDK levels | `minSdk 29`, `compileSdk 37.2`, `targetSdk 37` | Some paths branch on API 30+ (biometric key parameters, thermal headroom) |
 | Build | Gradle (Kotlin DSL), version catalog | Single `:app` module |
 | Persistence | Room (SQLite) for records; app-private files for media | No external storage until the user shares a report |
 | Camera | CameraX (`Preview`, `ImageAnalysis`, `ImageCapture`) | Camera2 interop only if we need a specific physical lens |
@@ -57,6 +57,7 @@ app/src/main/java/com/gharparakh/
   report/      report.json builder, media hashing, signer, bundle zip, PDF, verifier, sharing
   data/        Room entities, DAOs, repositories, media file store
   ml/          ModelRunner interface, LiteRT backends (CPU, GPU, NPU), model registry, model pack loader
+  livescan/    Live Scan screen composing vision, tap and geo parts, telemetry panel
   telemetry/   fps, latency, memory, battery temperature, thermal status, back-off controller, CSV log
   audit/       device audit screen and report writer
 ```

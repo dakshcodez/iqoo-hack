@@ -1,0 +1,86 @@
+package com.gharparakh.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.gharparakh.audit.AuditScreen
+import com.gharparakh.geo.MeasureScreen
+import com.gharparakh.inspect.NewInspectionScreen
+import com.gharparakh.inspect.RoomHubScreen
+import com.gharparakh.report.SignShareScreen
+import com.gharparakh.report.VerifierScreen
+import com.gharparakh.roomtag.RoomTagScanScreen
+import com.gharparakh.tap.TapScreen
+import com.gharparakh.ui.home.AboutScreen
+import com.gharparakh.ui.home.HomeScreen
+import com.gharparakh.livescan.LiveScanScreen
+import com.gharparakh.vision.VisionScreen
+import com.gharparakh.voice.VoiceScreen
+import kotlinx.serialization.Serializable
+
+// Type-safe routes. Module screens take (inspectionId, roomId) so they can attach findings.
+@Serializable object HomeRoute
+@Serializable object NewInspectionRoute
+@Serializable data class RoomHubRoute(val inspectionId: String)
+@Serializable data class RoomTagScanRoute(val inspectionId: String)
+@Serializable data class TapRoute(val inspectionId: String, val roomId: String)
+@Serializable data class VisionRoute(val inspectionId: String, val roomId: String)
+@Serializable data class MeasureRoute(val inspectionId: String, val roomId: String)
+@Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
+@Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
+@Serializable data class SignShareRoute(val inspectionId: String)
+@Serializable object VerifierRoute
+@Serializable object AuditRoute
+@Serializable object AboutRoute
+
+@Composable
+fun AppNavHost() {
+    val nav = rememberNavController()
+    val back: () -> Unit = { nav.popBackStack() }
+
+    NavHost(navController = nav, startDestination = HomeRoute) {
+        composable<HomeRoute> {
+            HomeScreen(
+                onNewInspection = { nav.navigate(NewInspectionRoute) },
+                onOpenInspection = { nav.navigate(RoomHubRoute(it)) },
+                onVerify = { nav.navigate(VerifierRoute) },
+                onAudit = { nav.navigate(AuditRoute) },
+                onAbout = { nav.navigate(AboutRoute) },
+            )
+        }
+        composable<NewInspectionRoute> {
+            NewInspectionScreen(
+                onBack = back,
+                onStarted = { id ->
+                    nav.navigate(RoomHubRoute(id)) { popUpTo(HomeRoute) }
+                },
+            )
+        }
+        composable<RoomHubRoute> { entry ->
+            val inspectionId = entry.toRoute<RoomHubRoute>().inspectionId
+            RoomHubScreen(
+                inspectionId = inspectionId,
+                onBack = back,
+                onScanRoomTag = { nav.navigate(RoomTagScanRoute(inspectionId)) },
+                onTap = { roomId -> nav.navigate(TapRoute(inspectionId, roomId)) },
+                onVision = { roomId -> nav.navigate(VisionRoute(inspectionId, roomId)) },
+                onMeasure = { roomId -> nav.navigate(MeasureRoute(inspectionId, roomId)) },
+                onVoice = { roomId -> nav.navigate(VoiceRoute(inspectionId, roomId)) },
+                onLiveScan = { roomId -> nav.navigate(LiveScanRoute(inspectionId, roomId)) },
+                onFinish = { nav.navigate(SignShareRoute(inspectionId)) },
+            )
+        }
+        composable<RoomTagScanRoute> { e -> RoomTagScanScreen(e.toRoute<RoomTagScanRoute>().inspectionId, back) }
+        composable<TapRoute> { e -> e.toRoute<TapRoute>().let { TapScreen(it.inspectionId, it.roomId, back) } }
+        composable<VisionRoute> { e -> e.toRoute<VisionRoute>().let { VisionScreen(it.inspectionId, it.roomId, back) } }
+        composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
+        composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
+        composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
+        composable<SignShareRoute> { e -> SignShareScreen(e.toRoute<SignShareRoute>().inspectionId, back) }
+        composable<VerifierRoute> { VerifierScreen(back) }
+        composable<AuditRoute> { AuditScreen(back) }
+        composable<AboutRoute> { AboutScreen(back) }
+    }
+}

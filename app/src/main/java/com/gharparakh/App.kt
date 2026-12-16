@@ -1,0 +1,30 @@
+package com.gharparakh
+
+import android.app.Application
+import com.gharparakh.data.FindingRepository
+import com.gharparakh.data.GharParakhDatabase
+import com.gharparakh.data.InspectionRepository
+import com.gharparakh.data.MediaFileStore
+import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.telemetry.Telemetry
+
+class App : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        container.telemetry.start()
+    }
+}
+
+/** Hand-written dependency container. Small enough that a DI framework is not worth it. */
+class AppContainer(app: Application) {
+    val database: GharParakhDatabase = GharParakhDatabase.create(app)
+    val inspections = InspectionRepository(database)
+    val findings = FindingRepository(database)
+    val mediaStore = MediaFileStore(app.filesDir)
+    val models = ModelRegistry(app)
+    val telemetry = Telemetry(app)
+}
