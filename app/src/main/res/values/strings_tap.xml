@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TapSound strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
+<resources>
+    <string name="tap_title">Tap test</string>
+    <string name="tap_hint">Tap the tile or wall with a coin about once a second. Three taps on one spot give a steadier result.</string>
+    <string name="tap_start">Start listening</string>
+    <string name="tap_stop">Stop</string>
+    <string name="tap_new_spot">New spot</string>
+    <string name="tap_save_finding">Save as finding</string>
+    <string name="tap_saved">Saved</string>
+    <string name="tap_waiting">Listening… tap now</string>
+    <string name="tap_verdict_solid">Solid</string>
+    <string name="tap_verdict_hollow">Hollow</string>
+    <string name="tap_verdict_uncertain">Uncertain</string>
+    <string name="tap_confidence">%1$d%% confidence</string>
+    <string name="tap_spot_summary">This spot: %1$s, %2$d%% (median of %3$d taps)</string>
+    <string name="tap_last_tap">Last tap: %1$s, %2$d%%</string>
+    <string name="tap_model">Model: %1$s %2$s</string>
+    <string name="tap_model_uncalibrated">The default rule is not yet calibrated on real tiles. Treat results as a guide only.</string>
+    <string name="tap_latency">Result %1$d ms after the tap (processing %2$.1f ms)</string>
+    <string name="tap_audio_info">Mic: %1$s, %2$d Hz · noise floor %3$d dBFS</string>
+    <string name="tap_limits">Tap sound depends on the tile, the bed under it and the room. This is a screening aid, not an engineer\'s survey.</string>
+    <string name="tap_mic_permission">Tap test needs the microphone. Audio stays on this phone.</string>
+    <string name="tap_grant">Allow microphone</string>
+    <string name="tap_collect_title">Record training taps</string>
+    <string name="tap_collect_label">Label</string>
+    <string name="tap_collect_spot">Spot ID</string>
+    <string name="tap_collect_surface">Surface</string>
+    <string name="tap_collect_tool">Tool</string>
+    <string name="tap_collect_position">Phone position</string>
+    <string name="tap_collect_start">Start recording taps</string>
+    <string name="tap_collect_stop">Stop recording</string>
+    <string name="tap_collect_count">%1$d taps saved in %2$s</string>
+</resources>
