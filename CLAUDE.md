@@ -37,6 +37,43 @@ Target device for the Final: iQOO 16 (Snapdragon 8 Elite Extreme Gen 6, NFC, ult
 
 Training compute: Kaggle free tier or Google Colab.
 
+## Who owns what
+
+The work splits along the phones. Prakartii holds the iQOO, which is the demo phone, so Prakartii owns the modules that have to be tuned on its microphone and camera. Daksh owns the shared foundations and the two-phone signing flow, which the Samsung covers as the verifier.
+
+| Area | Owner | Packages |
+| --- | --- | --- |
+| Project scaffold: Gradle, theme, navigation, Room database, `ModelRunner`, telemetry base | **Daksh** (lands first, by midday Dec 17) | `ui/`, `data/`, `ml/`, `telemetry/` |
+| TrustReport (P0): report.json, Keystore signing, attestation, bundle, PDF, Verifier, tamper demo | **Daksh** | `report/` |
+| SpatialPin (P1): QR room tags, printable QR sheet, room list, floor plan with pins | **Daksh** | `roomtag/`, `inspect/` |
+| VoiceGuide (P1): speech-to-text, keyword parser, LLM parser, summary draft | **Daksh** | `voice/` |
+| Live Scan assembly, thermal back-off, device audit | **Daksh** | `telemetry/`, `audit/` |
+| TapSound (P0): audio capture, spectrogram, onset, features, classifiers, tap data collection and training | **Prakartii** | `tap/`, `ml/tap/` |
+| VisionInspect (P0): crack and damp model training on Kaggle, CameraX pipeline, overlay, capture | **Prakartii** | `vision/`, `ml/vision/` |
+| GeoMeasure (P1): level, flatness, ArUco crack width | **Prakartii** | `geo/` |
+| Demo video, README, `docs/submission.md` | **Daksh** | |
+| Pitch deck, business section | **Prakartii** | |
+| Team video | Both | |
+
+Each owner logs their own module's tests in `docs/validation.md` and their own models and libraries in `docs/licenses.md`.
+
+### Schedule per person
+
+| Day | Daksh | Prakartii |
+| --- | --- | --- |
+| Dec 17 | Scaffold and push by midday. Then TrustReport: Keystore key, BiometricPrompt signing, report.json, Verifier | Before the scaffold lands: start crack-model training on Kaggle, and record taps with any recorder app (48 kHz WAV, one file per spot, labelled solid or hollow). Find a known hollow spot or build the rig. After it lands: TapSound capture, onset detection, spectrogram |
+| Dec 18 | TrustReport bundle, attestation, tamper demo, tests on both phones. QR room tags and room list | TapSound features, rule classifier, then learned classifier on the collected data. Tap result with confidence and haptics |
+| Dec 19 | Floor plan and pins, PDF, VoiceGuide keyword parser (LLM if time), Live Scan assembly, device audit on both phones. **Feature-complete by evening** | VisionInspect overlay and capture on the iQOO, GeoMeasure level and crack width. **Feature-complete by evening** |
+| Dec 20 | Validation numbers, demo video, submission | Validation numbers, pitch deck. Both: team video, submit |
+
+If one P0 module is behind on Dec 19, the other person stops P1 work and helps finish it.
+
+### Working together in git
+
+- Each person works on a short-lived branch per module (`tap/onset`, `report/signing`, and so on), merged into `main` often, at least once a day.
+- Stay inside your own packages. Shared files (`build.gradle.kts`, `libs.versions.toml`, the navigation graph, `AndroidManifest.xml`, `strings.xml`) belong to Daksh. Keep edits to them small, and pull before touching them.
+- The shared contract is the `Finding` model and `FindingRepository` in `data/`. Change them only after agreeing with the other person.
+
 ## Non-negotiable rules
 
 1. **Honesty over polish.** Never invent accuracy numbers, benchmark results, user counts or market statistics. Every figure in the app, demo, deck or docs comes from a test we ran, and the setup is written in `docs/validation.md`. A weak model shows its confidence and says so.
