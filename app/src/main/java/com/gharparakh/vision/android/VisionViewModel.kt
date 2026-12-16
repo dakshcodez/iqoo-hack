@@ -1,0 +1,158 @@
+package com.gharparakh.vision.android
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.util.Log
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import com.gharparakh.vision.DefectClass
+import com.gharparakh.vision.Detection
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+data class VisionUiState(
+    val frame: VisionFrame? = null,
+    val modelAvailable: Boolean = false,
+    val live: Boolean = true,
+    val torchOn: Boolean = false,
+    val capturing: Boolean = false,
+    val lastCapture: CaptureResult? = null,
+    val error: String? = null,
+)
+
+/** Evidence from one capture: the full-resolution photo (no overlay) and the overlay as its own PNG. */
+data class CaptureResult(
+    val photo: File,
+    val overlay: File,
+    val detections: List<Detection>,
+    val modelLabel: String,
+    val capturedAt: Long,
+)
+
+/**
+ * VisionInspect screen logic: owns the analysis executor, the classifier and the settings the
+ * analyzer reads. The camera itself is bound by [VisionScreen] to its lifecycle.
+ *
+ * Captures go to app-private storage (files/media/) and are handed to [findingSink], which the
+ * app wires to the shared FindingRepository; the data layer hashes and stores them.
+ */
+class VisionViewModel(app: Application) : AndroidViewModel(app) {
+    fun interface VisionFindingSink {
+        fun save(capture: CaptureResult)
+    }
+
+    var findingSink: VisionFindingSink = VisionFindingSink {
+        Log.i("GharParakh", "vision capture (no sink wired): ${it.photo.name}, ${it.detections.size} detections")
+    }
+
+    val settings = VisionSettings()
+    val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "vision-analysis") }
+    private val classifier: CrackClassifier? = CrackClassifier.load(app)
+
+    private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
+    val state: StateFlow<VisionUiState> = _state.asStateFlow()
+
+    @Volatile private var pendingOverlay: ((VisionFrame, Bitmap) -> Unit)? = null
+
+    val analyzer = VisionAnalyzer(classifier, settings) { frame, bitmap ->
+        _state.update { it.copy(frame = frame) }
+        if (bitmap != null) {
+            pendingOverlay?.invoke(frame, bitmap)
+            pendingOverlay = null
+            bitmap.recycle()
+        }
+    }
+
+    fun setLive(live: Boolean) {
+        settings.live = live
+        analyzer.reset()
+        _state.update { it.copy(live = live) }
+    }
+
+    /** Still mode: analyse the next frame once (the fallback when live inference is too slow). */
+    fun analyseNow() { settings.analyseOnce = true }
+
+    fun setTorch(on: Boolean) = _state.update { it.copy(torchOn = on) }
+
+    /** Called by the thermal governor: 0 = full rate. */
+    fun setMinFrameInterval(ms: Long) { settings.minIntervalMs = ms }
+
+    fun capture(imageCapture: ImageCapture) {
+        if (_state.value.capturing) return
+        val app = getApplication<Application>()
+        val dir = File(app.filesDir, "media").apply { mkdirs() }
+        val stamp = System.currentTimeMillis()
+        val photo = File(dir, "vision_$stamp.jpg")
+        val overlayFile = File(dir, "vision_${stamp}_overlay.png")
+        _state.update { it.copy(capturing = true) }
+
+        // Ask the analyzer for its next upright frame so the overlay matches what was on screen.
+        val detections = _state.value.frame?.detections.orEmpty()
+        pendingOverlay = { frame, bmp -> writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections.ifEmpty { detections }) }
+        analyzer.wantBitmap = true
+        if (!settings.live) settings.analyseOnce = true
+
+        imageCapture.takePicture(
+            ImageCapture.OutputFileOptions.Builder(photo).build(),
+            ContextCompat.getMainExecutor(app),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    val frame = _state.value.frame
+                    if (!overlayFile.exists()) {
+                        writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
+                    }
+                    val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp)
+                    _state.update { it.copy(capturing = false, lastCapture = result) }
+                    findingSink.save(result)
+                }
+
+                override fun onError(e: ImageCaptureException) {
+                    Log.w("GharParakh", "capture failed", e)
+                    _state.update { it.copy(capturing = false, error = e.message) }
+                }
+            },
+        )
+    }
+
+    private fun writeOverlay(file: File, w: Int, h: Int, dets: List<Detection>) {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val stroke = Paint().apply { style = Paint.Style.STROKE; strokeWidth = w / 120f; isAntiAlias = true }
+        val text = Paint().apply { textSize = w / 28f; isAntiAlias = true; color = Color.WHITE; setShadowLayer(4f, 0f, 0f, Color.BLACK) }
+        for (d in dets) {
+            stroke.color = colorFor(d.cls)
+            val l = d.box.left * w; val t = d.box.top * h
+            c.drawRect(l, t, d.box.right * w, d.box.bottom * h, stroke)
+            c.drawText(labelFor(d), l + 6, t + text.textSize + 4, text)
+        }
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+    }
+
+    override fun onCleared() {
+        analysisExecutor.shutdown()
+        classifier?.close()
+    }
+
+    companion object {
+        fun colorFor(cls: DefectClass) = when (cls) {
+            DefectClass.CRACK -> Color.rgb(255, 82, 82)
+            DefectClass.POSSIBLE_DAMP -> Color.rgb(66, 165, 245)
+        }
+
+        fun labelFor(d: Detection) = when (d.cls) {
+            DefectClass.CRACK -> "Crack"
+            DefectClass.POSSIBLE_DAMP -> "Possible damp"
+        } + " ${(d.score * 100).toInt()}%"
+    }
+}

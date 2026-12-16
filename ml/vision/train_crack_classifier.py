@@ -122,8 +122,18 @@ def export_tflite(model, out: Path, rep_paths: list[str]) -> dict[str, Path]:
 
 
 def tflite_eval(path: Path, paths: list[str], labels: list[int], limit: int = 400) -> dict:
-    interp = tf.lite.Interpreter(model_path=str(path))
-    interp.allocate_tensors()
+    note = "XNNPACK"
+    try:
+        interp = tf.lite.Interpreter(model_path=str(path))
+        interp.allocate_tensors()
+    except RuntimeError:
+        # Seen with the int8 export: XNNPACK refuses one node. The app ships the fp16 file;
+        # record that int8 needs the plain built-in kernels.
+        interp = tf.lite.Interpreter(
+            model_path=str(path),
+            experimental_op_resolver_type=tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
+        interp.allocate_tensors()
+        note = "built-in kernels only (XNNPACK failed to prepare)"
     i_in = interp.get_input_details()[0]["index"]
     i_out = interp.get_output_details()[0]["index"]
     correct = 0
@@ -132,7 +142,7 @@ def tflite_eval(path: Path, paths: list[str], labels: list[int], limit: int = 40
         interp.set_tensor(i_in, tf.expand_dims(img, 0).numpy().astype(np.float32))
         interp.invoke()
         correct += int((interp.get_tensor(i_out)[0, 0] >= 0.5) == y)
-    return dict(n=min(limit, len(paths)), accuracy=correct / min(limit, len(paths)))
+    return dict(n=min(limit, len(paths)), accuracy=correct / min(limit, len(paths)), runtime=note)
 
 
 def main() -> None:

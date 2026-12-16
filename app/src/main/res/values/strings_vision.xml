@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VisionInspect strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
+<resources>
+    <string name="vision_title">Look for cracks and damp</string>
+    <string name="vision_camera_permission">VisionInspect needs the camera. Photos stay on this phone until you share a report.</string>
+    <string name="vision_grant">Allow camera</string>
+    <string name="vision_no_model">Crack model not installed: only the possible-damp check is running.</string>
+    <string name="vision_low_light">It is dark here. Turn on the torch for a better result.</string>
+    <string name="vision_blurred">Hold the phone still: this frame is blurred.</string>
+    <string name="vision_mode_live">Live</string>
+    <string name="vision_mode_still">Still</string>
+    <string name="vision_torch">Torch</string>
+    <string name="vision_analyse">Analyse</string>
+    <string name="vision_capture">Capture</string>
+    <string name="vision_capturing">Saving…</string>
+    <string name="vision_captured">Saved photo with %1$d marked areas</string>
+    <string name="vision_label_crack">Crack</string>
+    <string name="vision_label_damp">Possible damp</string>
+    <string name="vision_status">%1$d fps · model %2$s · %3$s</string>
+    <string name="vision_limits">Boxes are suggestions from an on-device model, not a diagnosis. Possible damp is a colour check only. Shadows, tile joints and stains can be marked by mistake.</string>
+</resources>

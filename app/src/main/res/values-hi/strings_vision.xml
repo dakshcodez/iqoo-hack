@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vision_title">दरार और सीलन देखें</string>
+    <string name="vision_camera_permission">VisionInspect के लिए कैमरा चाहिए। रिपोर्ट शेयर करने तक फ़ोटो इसी फ़ोन पर रहती हैं।</string>
+    <string name="vision_grant">कैमरा की अनुमति दें</string>
+    <string name="vision_no_model">दरार वाला मॉडल इंस्टॉल नहीं है: अभी सिर्फ़ संभावित सीलन की जाँच चल रही है।</string>
+    <string name="vision_low_light">यहाँ अँधेरा है। बेहतर नतीजे के लिए टॉर्च चालू करें।</string>
+    <string name="vision_blurred">फ़ोन स्थिर रखें: यह फ़्रेम धुँधला है।</string>
+    <string name="vision_mode_live">लाइव</string>
+    <string name="vision_mode_still">स्थिर फ़ोटो</string>
+    <string name="vision_torch">टॉर्च</string>
+    <string name="vision_analyse">जाँचें</string>
+    <string name="vision_capture">फ़ोटो लें</string>
+    <string name="vision_capturing">सहेज रहे हैं…</string>
+    <string name="vision_captured">%1$d चिह्नित जगहों के साथ फ़ोटो सहेजी गई</string>
+    <string name="vision_label_crack">दरार</string>
+    <string name="vision_label_damp">संभावित सीलन</string>
+    <string name="vision_status">%1$d fps · मॉडल %2$s · %3$s</string>
+    <string name="vision_limits">बॉक्स फ़ोन पर चल रहे मॉडल के सुझाव हैं, निदान नहीं। संभावित सीलन सिर्फ़ रंग की जाँच है। परछाई, टाइल के जोड़ और दाग़ गलती से चिह्नित हो सकते हैं।</string>
+</resources>
