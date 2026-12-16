@@ -34,22 +34,31 @@ class TapSegmenter(
 
     /** Feeds a block of audio and returns every tap whose window is now complete. */
     fun process(samples: FloatArray, offset: Int = 0, length: Int = samples.size - offset): List<TapWindow> {
-        buffer.write(samples, offset, length)
-        pending.addAll(detector.process(samples, offset, length))
-        if (pending.isEmpty()) return emptyList()
-        val ready = ArrayList<TapWindow>(1)
-        while (pending.isNotEmpty()) {
-            val onset = pending.first()
-            if (buffer.writeIndex < onset + postSamples) break
-            pending.removeFirst()
-            val start = maxOf(buffer.oldestIndex, onset - preSamples)
-            val pre = (onset - start).toInt()
-            val length2 = pre + postSamples
-            if (buffer.contains(start, length2)) {
-                ready += TapWindow(onset, sampleRate, pre, buffer.read(start, length2))
+        // Feed in chunks well under the buffer size, so a long block (a whole WAV file in a test or
+        // an import) cannot push a tap out of the buffer before its window is cut.
+        val chunk = maxOf(1, buffer.capacity / 4)
+        var ready: MutableList<TapWindow>? = null
+        var i = 0
+        while (i < length) {
+            val n = minOf(chunk, length - i)
+            buffer.write(samples, offset + i, n)
+            pending.addAll(detector.process(samples, offset + i, n))
+            i += n
+            while (pending.isNotEmpty()) {
+                val onset = pending.first()
+                if (buffer.writeIndex < onset + postSamples) break
+                pending.removeFirst()
+                if (onset < buffer.oldestIndex) continue
+                val start = maxOf(buffer.oldestIndex, onset - preSamples)
+                val pre = (onset - start).toInt()
+                val windowLength = pre + postSamples
+                if (buffer.contains(start, windowLength)) {
+                    (ready ?: mutableListOf<TapWindow>().also { ready = it })
+                        .add(TapWindow(onset, sampleRate, pre, buffer.read(start, windowLength)))
+                }
             }
         }
-        return ready
+        return ready ?: emptyList()
     }
 
     fun reset() {

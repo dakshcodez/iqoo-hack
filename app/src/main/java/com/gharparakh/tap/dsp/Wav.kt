@@ -23,7 +23,8 @@ object Wav {
         buf.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
             .putInt(audio.sampleRate).putInt(audio.sampleRate * 2).putShort(2).putShort(16)
         buf.put("data".toByteArray()).putInt(n * 2)
-        for (s in audio.samples) buf.putShort((s.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort())
+        // Same 32768 scale as the reader, so a round trip changes samples by at most half a step.
+        for (s in audio.samples) buf.putShort((s * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
         out.write(buf.array())
     }
 

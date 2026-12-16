@@ -33,7 +33,27 @@ class RuleClassifier(val params: Params = Params()) : TapClassifier {
         /** Weight of the frequency cue relative to the decay cue. */
         val dominantWeight: Double = 0.5,
         val calibrated: Boolean = false,
-    )
+    ) {
+        companion object {
+            /** Reads the tap-rule.txt that ml/tap/train.py writes ("key value" lines, # comments). */
+            fun parse(text: String): Params {
+                var p = Params()
+                text.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.forEach { line ->
+                    val (key, value) = line.split(Regex("\\s+"), limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    p = when (key) {
+                        "decay_mid_ms" -> p.copy(decayMidMs = value.toDouble())
+                        "decay_scale_ms" -> p.copy(decayScaleMs = value.toDouble())
+                        "dominant_mid_hz" -> p.copy(dominantMidHz = value.toDouble())
+                        "dominant_scale_octaves" -> p.copy(dominantScaleOctaves = value.toDouble())
+                        "dominant_weight" -> p.copy(dominantWeight = value.toDouble())
+                        "calibrated" -> p.copy(calibrated = value.toBoolean())
+                        else -> throw IllegalArgumentException("unknown key in tap rule: $key")
+                    }
+                }
+                return p
+            }
+        }
+    }
 
     override val modelName = "tap-rule"
     override val modelVersion = if (params.calibrated) "1" else "1-uncalibrated"
