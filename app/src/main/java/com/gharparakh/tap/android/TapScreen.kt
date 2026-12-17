@@ -99,6 +99,9 @@ fun TapPanel(
             Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
         VerdictCard(state.spot, state.running)
+        if (state.lastNotKnock) {
+            Text(stringResource(R.string.tap_not_knock), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
         if (state.lastClipped) {
             Text(stringResource(R.string.tap_clipped), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
