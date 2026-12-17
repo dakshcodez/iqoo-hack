@@ -124,7 +124,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
   "startedAt": "2026-12-19T10:02:11+05:30",
   "endedAt": "2026-12-19T10:41:50+05:30",
   "app": {"version": "0.1.0", "build": 12},
-  "device": {"manufacturer": "vivo", "model": "I2407", "android": 16},
+  "device": {"manufacturer": "vivo", "model": "I2407", "android": "16", "sdk": 36},
   "language": "en",
   "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual"}],
   "findings": [{
@@ -161,16 +161,17 @@ report.pdf           human-readable copy (not signed; it carries the report hash
      "signedAt": "ISO-8601"
    }
    ```
-5. Zip the bundle, generate the PDF, and offer to share.
+5. Zip the bundle, generate the PDF, and offer to share. (PDF: not built yet.)
+6. Delete the key. The public key and chain are in `signature.json`, so no key ever signs a second report.
 
-UNVERIFIED: per-report key generation latency, StrongBox availability on each phone, and whether each phone's fingerprint sensor is Class 3. The device audit measures all three.
+Key generation tries StrongBox (when the phone has it), then the TEE, then the TEE without attestation as a last resort; the verifier warns in that last case. Measured on the Galaxy F34: Class 3 fingerprint, no StrongBox, TEE key in 317 ms, chain of 5 to Google's root (`docs/validation.md`). UNVERIFIED on the iQOO Z10.
 
 **Verifier (same app, Verifier mode):**
 1. Import the `.gpr` bundle from the share sheet or a file picker; Nearby is a stretch goal.
 2. Check `SHA-256(report.json bytes) == payloadSha256`.
 3. Verify the ECDSA signature over the `report.json` bytes with `publicKey`.
 4. For every media entry, recompute its SHA-256 and compare it with the hash in `report.json`.
-5. Attestation (P0-lite): parse the chain, confirm the leaf's public key equals `publicKey` and its challenge equals `payloadSha256`, check each certificate's signature up the chain, and display the attested security level. Checking the root against Google's published attestation roots is a stretch goal.
+5. Attestation: parse the chain, confirm the leaf's public key equals `publicKey` and its challenge equals `payloadSha256`, check each certificate's signature up the chain, and check that the root's public key is one of Google's published attestation roots (pinned in `ReportVerifier`). Display the attested security level, whether the key needs a strong biometric for every use, and the package that created it. A missing chain or unknown root is a warning; a mismatch is a failure. Revocation is not checked offline.
 6. Show **Valid: report unchanged since signing**, or **Invalid** with the first failing item (payload hash, signature, or a named media file). Also show a short key fingerprint, the device model and the signing time.
 
 **Tamper demo.** The Verifier has a "View raw report" screen with an explicit "Edit (for tamper test)" action that changes one character in its own copy and then re-runs verification.
