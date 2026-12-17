@@ -153,9 +153,15 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--head-epochs", type=int, default=2)
     ap.add_argument("--fine-epochs", type=int, default=2)
+    ap.add_argument("--eval-only", action="store_true",
+                    help="skip training; reload crack_mnv3s.keras and split.json from --out, re-export, "
+                         "evaluate and write the model card (for a run cut off after saving)")
     args = ap.parse_args()
     tf.keras.utils.set_random_seed(SEED)
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.eval_only:
+        finish_saved(args)
+        return
 
     paths, labels = list_images(args.data, args.per_class)
     idx = list(range(len(paths)))
@@ -168,7 +174,6 @@ def main() -> None:
 
     train = make_ds(*sel["train"], args.batch, True)
     val = make_ds(*sel["val"], args.batch, False)
-    test = make_ds(*sel["test"], args.batch, False)
 
     model, base = build_model()
     base.trainable = False
@@ -184,8 +189,24 @@ def main() -> None:
     model.compile(tf.keras.optimizers.Adam(1e-4), "binary_crossentropy", metrics=["accuracy"])
     model.fit(train, validation_data=val, epochs=args.fine_epochs, verbose=2)
 
-    keras_test = evaluate(model, test)
     model.save(args.out / "crack_mnv3s.keras")
+    finish(args, model, sel)
+
+
+def label_of(path: str) -> int:
+    return 1 if Path(path).parent.name == "Positive" else 0
+
+
+def finish_saved(args) -> None:
+    saved = json.loads((args.out / "split.json").read_text())
+    sel = {k: (v, [label_of(p) for p in v]) for k, v in saved.items()}
+    model = tf.keras.models.load_model(args.out / "crack_mnv3s.keras")
+    finish(args, model, sel)
+
+
+def finish(args, model, sel) -> None:
+    test = make_ds(*sel["test"], args.batch, False)
+    keras_test = evaluate(model, test)
     files = export_tflite(model, args.out, sel["train"][0])
     lite = {k: tflite_eval(v, *sel["test"]) for k, v in files.items()}
 
@@ -196,7 +217,7 @@ def main() -> None:
         "architecture": "MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + sigmoid",
         "data": "Concrete Crack Images for Classification, Ozgenel 2019, Mendeley Data 10.17632/5y9wdsg2zt.2, CC BY 4.0",
         "per_class": args.per_class,
-        "split": {k: len(v) for k, v in split.items()},
+        "split": {k: len(v[0]) for k, v in sel.items()},
         "test_keras": keras_test,
         "test_tflite_first_400": lite,
         "files": {k: {"file": v.name, "bytes": v.stat().st_size,
