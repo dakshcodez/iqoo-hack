@@ -92,6 +92,11 @@ Setup: `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.*'` on `voice/
 Result: 60 tests pass (keyword parser 27, intent validator 10, LLM parser 13, summary 10). They cover English, Hindi and Hinglish commands, negation, room names and numbers, "kamra" meaning the current room, "kitchen se bedroom 2" picking the bedroom, "split AC" not being a crack, the LLM's JSON checks, a retry when its type contradicts the words said, a fallback to the keyword parser when the native library is missing, and invented numbers (digits and number words) in the summary.
 Notes / failures: parser accuracy on real speech is not measured here. Speech recognition and Qwen3-0.6B timing on the phones are still to log. Recognition now uses only Android's on-device recogniser, so which phones offer it, and for which languages, also needs checking on each phone.
 
+### VoiceGuide: release build with the LLM on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: `./gradlew assembleRelease -Pgharparakh.abis=x86_64` (R8) installed on the emulator; the Qwen3-0.6B pack downloaded from the litert-community repo (SHA-256 matched `docs/licenses.md`) and pushed to `files/models/`. Typed "big crack on the kitchen wall" with the LLM switched on, and "is kamre mein seelan hai" with the keyword parser.
+Result: the first release build aborted natively on the first LLM call: R8 had renamed LiteRT-LM getters that its JNI code calls by name (`NoSuchMethodError SamplerConfig.getTopK()`). A keep rule for `com.google.ai.edge.litertlm.**` fixed it. After that: pack hash check 4.2 s, model load 15.3 s, one generation 49.2 s, 64.6 s end to end; the result was a crack in the Kitchen on the wall with the note as said. The keyword parser answered in 14 ms and put the "kamra" sentence in the current room. Release APK for x86_64 grew from 15.8 MB to 33.3 MB with the LiteRT-LM native library.
+Notes / failures: emulator timings on the laptop CPU under emulation, not phone numbers; to measure on the iQOO Z10 and the Galaxy F34. The emulator's on-device recogniser returned a generic error for held-to-talk with no audio input.
+
 ## Live Scan
 
 _No results yet._
