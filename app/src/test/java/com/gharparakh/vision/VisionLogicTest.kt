@@ -1,6 +1,7 @@
 package com.gharparakh.vision
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -90,6 +91,19 @@ class VisionLogicTest {
         val blue = plain.copyOf()
         for (y in 80 until 160) for (x in 60 until 150) blue[y * w + x] = ArgbImage.argb(60, 90, 170)
         assertTrue(DampHeuristic().detect(ArgbImage(w, h, blue)).isEmpty())
+    }
+
+    @Test
+    fun dampOverMostOfTheJudgedViewIsTheWallNotAPatch() {
+        val n = 12
+        // Every judged tile "damp": a plain wall under indoor light, as on the Galaxy F34.
+        assertTrue(TileMerger.isWholeViewDamp(FloatArray(n) { 0.95f }, 0.7f, judged = n))
+        // A patch over 3 of 12 tiles, with clean wall around it, is still a patch.
+        assertFalse(TileMerger.isWholeViewDamp(FloatArray(n) { if (it < 3) 0.9f else 0.2f }, 0.7f, judged = n))
+        // Half the view is a window (not judged, score 0) and the rest all damp: still the whole wall.
+        assertTrue(TileMerger.isWholeViewDamp(FloatArray(n) { if (it < 6) 0.9f else 0f }, 0.7f, judged = 6))
+        // Nothing judged: nothing to say.
+        assertFalse(TileMerger.isWholeViewDamp(FloatArray(n), 0.7f, judged = 0))
     }
 
     @Test

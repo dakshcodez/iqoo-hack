@@ -56,6 +56,18 @@ object TileMerger {
      */
     const val MAX_POSITIVE_FRACTION = 0.5f
 
+    /**
+     * Damp must stand out from the wall around it, as in [DampHeuristic]. When more than this
+     * fraction of the tiles judged for damp score positive, the model is reading the colour of the
+     * whole wall or the light, not a patch: on the Galaxy F34 every plain white wall indoors scored
+     * 90 to 100% "possible damp" across the whole view. UNVERIFIED value.
+     */
+    const val MAX_DAMP_FRACTION = 0.5f
+
+    /** True when more than [MAX_DAMP_FRACTION] of the [judged] tiles score damp at or above [threshold]. */
+    fun isWholeViewDamp(scores: FloatArray, threshold: Float, judged: Int): Boolean =
+        judged > 0 && scores.count { it >= threshold } > MAX_DAMP_FRACTION * judged
+
     /** True when so many tiles are positive that the frame should be treated as texture, not cracks. */
     fun isBusyTexture(scores: FloatArray, threshold: Float): Boolean =
         scores.isNotEmpty() && scores.count { it >= threshold } > MAX_POSITIVE_FRACTION * scores.size

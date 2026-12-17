@@ -34,6 +34,8 @@ data class VisionFrame(
     val skippedBlur: Boolean,
     /** True when most tiles scored as cracks, i.e. a busy texture the model cannot judge. */
     val busyTexture: Boolean = false,
+    /** Most of the view scored damp, so no damp box was drawn: there is no clean wall to compare with. */
+    val dampWholeView: Boolean = false,
     /** Model time for all tiles of this frame, ms. Null when the model did not run. */
     val modelMs: Double?,
     /** Running average of [modelMs] since the screen opened (telemetry LatencyTracker). */
@@ -147,6 +149,7 @@ class VisionAnalyzer(
 
         val raw = mutableListOf<Detection>()
         var busy = false
+        var wholeDamp = false
         var modelMs: Double? = null
         var judged: Int? = null
         var total = 0
@@ -186,7 +189,10 @@ class VisionAnalyzer(
                 raw += TileMerger.merge(tiles, crack, settings.crackThreshold, DefectClass.CRACK, modelLabel)
                 if (settings.dampEnabled && classifier.hasDamp) {
                     val wet = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].damp }, surfaces, DefectClass.POSSIBLE_DAMP), img)
-                    raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
+                    val dampJudged = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, ones, surfaces, DefectClass.POSSIBLE_DAMP), img).count { it > 0f }
+                    wholeDamp = TileMerger.isWholeViewDamp(wet, settings.dampThreshold, dampJudged)
+                    // A patch must stand out from clean wall around it; a whole view of "damp" is the wall's colour or the light.
+                    if (!wholeDamp) raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
                 }
             }
             // The heuristic is the fallback when no model scores damp (rule 4).
@@ -199,7 +205,7 @@ class VisionAnalyzer(
         val frame = VisionFrame(
             detections = if (once && !settings.live) labelled else shown,
             frameWidth = upright.width, frameHeight = upright.height,
-            blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy,
+            blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy, dampWholeView = wholeDamp,
             modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
             fps = fps.toDouble(),
             backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
