@@ -50,7 +50,7 @@ The work splits along the phones. Prakartii holds the iQOO, which is the demo ph
 | Live Scan assembly, thermal back-off, device audit | **Daksh** | `livescan/`, `telemetry/`, `audit/` |
 | TapSound (P0): audio capture, spectrogram, onset, features, classifiers, tap data collection and training | **Prakartii** | `tap/`, `ml/tap/` |
 | VisionInspect (P0): crack and damp model training on Kaggle, CameraX pipeline, overlay, capture | **Prakartii** | `vision/`, `ml/vision/` |
-| GeoMeasure (P1): level, flatness, ArUco crack width | **Prakartii** | `geo/` |
+| GeoMeasure (P1): level, flatness, crack width scaled from a card or printed marker | **Prakartii** | `geo/` |
 | Demo video, README, `docs/submission.md` | **Daksh** | |
 | Pitch deck, business section | **Prakartii** | |
 | Team video | Both | |

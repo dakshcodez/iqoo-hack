@@ -12,7 +12,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | ZXing core | 3.5.4 | Apache-2.0 | QR room tags and report hash QR |
 | Plus Jakarta Sans (font) | variable, from google/fonts | SIL OFL 1.1 (licence shipped at `assets/licenses/OFL-PlusJakartaSans.txt`) | App typeface, bundled for offline use |
 | LiteRT (`litert`) | 2.4.2 | Apache-2.0 | On-device runtime for the crack classifier (CPU) |
-| OpenCV (planned) | 5.1.0 | Apache-2.0 | ArUco markers, homography, crack width |
+| OpenCV (not used) | 5.1.0 | Apache-2.0 | Was planned for markers and crack width; GeoMeasure does this in its own Kotlin instead. Still in the version catalog, not on the classpath |
 | JUnit 4 | 4.13.2 | EPL-1.0 | JVM unit tests (test scope only, not shipped) |
 
 ### Training and tooling (off the phone, not shipped)
