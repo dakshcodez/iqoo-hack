@@ -28,13 +28,14 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | Part | State |
 | --- | --- |
 | Scaffold: navigation, Room database, `ModelRunner`, telemetry base | On `main` |
-| TrustReport: sign, bundle, verify, tamper test | On `main`, checked on the Galaxy F34. PDF not built |
+| TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
 | SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
 | VisionInspect | On `main`. Crack model on CPU; not yet run on the iQOO Z10 |
 | GeoMeasure | In review (PR #3) |
-| VoiceGuide, Live Scan, device audit | Placeholder screens |
-| Finding detail and review screen | Branch `inspect/review`: open, correct and delete findings, set severity, review before signing |
+| VoiceGuide, device audit | In review (PRs #7, #9); placeholder screens on `main` |
+| Live Scan | Branch `livescan/core`; placeholder screen on `main` |
+| Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
 | About/Models screen | Not built |
 
 ## 2. Stack
@@ -131,7 +132,6 @@ signature.json       signature, public key, attestation chain, metadata
 media/<sha256>.jpg   evidence photos (no overlay)
 media/<sha256>.png   overlay images
 media/<sha256>.wav   tap clips
-report.pdf           human-readable copy (not signed; it carries the report hash and a QR)
 ```
 
 **`report.json`** (schema version 1):
@@ -181,7 +181,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
      "signedAt": "ISO-8601"
    }
    ```
-5. Zip the bundle, generate the PDF, and offer to share. (PDF: not built yet.)
+5. Zip the bundle, make the PDF copy from it, and offer to share either.
 6. Delete the key. The public key and chain are in `signature.json`, so no key ever signs a second report.
 
 Key generation tries StrongBox (when the phone has it), then the TEE, then the TEE without attestation as a last resort; the verifier warns in that last case. Measured on the Galaxy F34: Class 3 fingerprint, no StrongBox, TEE key in 317 ms, chain of 5 to Google's root (`docs/validation.md`). UNVERIFIED on the iQOO Z10.
@@ -196,7 +196,12 @@ Key generation tries StrongBox (when the phone has it), then the TEE, then the T
 
 **Tamper demo.** The Verifier has a "View raw report" screen with an explicit "Edit (for tamper test)" action that changes one character in its own copy and then re-runs verification.
 
-**PDF.** Built with Android `PdfDocument` from the same data, grouped room by room, including photos, measurements with ranges, confidences, the disclaimer, the payload hash and a QR of the hash. The PDF is a convenience copy. Only the bundle is verifiable.
+**PDF.** A readable copy for people without the app (the builder, a bank, a lawyer), built with Android `PdfDocument` in the report's language:
+- Contents: the flat and the phone; a box with the signing time, the claimed key level, the full report hash and a QR of it; the summary; counts by severity; then room by room every finding with severity, source, model and confidence (30 to 70% marked uncertain), a changed type, note, measurements with range and method, photos with their detection overlay, and evidence hashes; finally the honest limits and the models used.
+- **Made from the bundle, never from the database** (`PdfSourceReader`), so it shows exactly what was signed. report.json must hash to `payloadSha256`, and an image whose hash differs from its listing is left out with a note.
+- **Kept beside the bundle, not inside it** (`reports/<name>.pdf`). An unsigned file inside a valid bundle could be edited while the Verifier still says Valid.
+- The signing phone makes it right after signing (or later on request). The Verifier offers "Share as PDF" only for a file that passed every check, re-reads the file, and refuses if report.json no longer hashes to the value it just verified. The PDF says which phone made it.
+- It is not signed and says so, pointing to the `.gpr` file and the hash to compare. Photos are drawn at about 130 dpi because `PdfDocument` stores images losslessly.
 
 ### 5.3 VisionInspect (P0)
 
