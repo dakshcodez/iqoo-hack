@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VoiceGuide strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
+<resources>
+    <string name="voice_mic_permission">VoiceGuide needs the microphone to hear your findings. You can also type them below.</string>
+    <string name="voice_grant">Allow microphone</string>
+    <string name="voice_hold_to_talk">Hold to talk</string>
+    <string name="voice_listening">Listening… let go when done</string>
+    <string name="voice_no_stt">This phone has no speech recogniser. Type the finding instead.</string>
+    <string name="voice_stt_on_device">Speech: on-device recogniser</string>
+    <string name="voice_stt_prefer_offline">Speech: phone recogniser, offline preferred. Offline is not guaranteed on every phone.</string>
+    <string name="voice_lang_en">English</string>
+    <string name="voice_lang_hi">हिन्दी</string>
+    <string name="voice_type_hint">Or type it, e.g. kitchen mein seelan hai</string>
+    <string name="voice_understand">Understand</string>
+    <string name="voice_stt_error">Speech not recognised (%1$s). Try again or type it.</string>
+    <string name="voice_stt_latency">Speech-to-text %1$d ms after you stopped</string>
+    <string name="voice_parsing">Understanding…</string>
+    <string name="voice_llm_loading">Loading the on-device language model…</string>
+    <string name="voice_current_room">Recording in: %1$s</string>
+
+    <string name="voice_intent_add">Add finding: %1$s</string>
+    <string name="voice_intent_room">Room: %1$s</string>
+    <string name="voice_intent_surface">Surface: %1$s</string>
+    <string name="voice_intent_note">Note: %1$s</string>
+    <string name="voice_intent_set_room">Switch to room: %1$s</string>
+    <string name="voice_intent_tap">Start the tap test</string>
+    <string name="voice_intent_photo">Take a photo</string>
+    <string name="voice_intent_finish">Finish the inspection</string>
+    <string name="voice_intent_summary">Read the summary</string>
+    <string name="voice_also_heard">Also heard: %1$s</string>
+    <string name="voice_parser_keyword">Keyword parser · %1$s ms</string>
+    <string name="voice_parser_llm">On-device LLM (%1$s) · %2$s ms</string>
+    <string name="voice_llm_fell_back">LLM answer not used (%1$s), keyword parser answered</string>
+    <string name="voice_confirm">Confirm</string>
+    <string name="voice_edit">Edit</string>
+    <string name="voice_cancel">Cancel</string>
+    <string name="voice_edit_type">Type</string>
+    <string name="voice_edit_room">Room</string>
+    <string name="voice_edit_note">Note</string>
+
+    <string name="voice_none_empty">Nothing was heard.</string>
+    <string name="voice_none_not_understood">Not understood. Name the defect, for example crack, seelan or khokhli tile.</string>
+    <string name="voice_none_negated">That sounded like “no defect”, so nothing will be saved.</string>
+    <string name="voice_none_ambiguous">Which room? %1$s</string>
+    <string name="voice_none_unknown_room">That room is not in this inspection.</string>
+
+    <string name="voice_saved">Saved: %1$s in %2$s</string>
+    <string name="voice_signed">This inspection is signed and read-only. Start a new inspection to add findings.</string>
+    <string name="voice_save_failed">Could not save the finding.</string>
+    <string name="voice_room_changed">Now recording in %1$s</string>
+    <string name="voice_go_tap">Go back and open Tap in the room to start the tap test.</string>
+    <string name="voice_go_photo">Go back and open Photo in the room to take a picture.</string>
+    <string name="voice_go_finish">To finish, go back and open Sign and share. Check the findings first.</string>
+
+    <string name="voice_llm_switch">Use the on-device language model</string>
+    <string name="voice_llm_checking">Checking the language model pack…</string>
+    <string name="voice_llm_missing">No language model pack, so the keyword parser is used. To add one, copy the model file to %1$s</string>
+    <string name="voice_llm_mismatch">The language model file failed its SHA-256 check and will not be loaded.</string>
+    <string name="voice_llm_ready">Model pack checked: %1$s</string>
+    <string name="voice_llm_loaded">loaded in %1$d ms</string>
+    <string name="voice_llm_failed">The language model could not start: %1$s</string>
+
+    <string name="voice_summary_heading">Summary</string>
+    <string name="voice_summary_hint">Drafted from the saved findings only, never from what was said. Read and edit it before confirming.</string>
+    <string name="voice_summary_template">Draft summary</string>
+    <string name="voice_summary_llm">Draft with LLM</string>
+    <string name="voice_summary_by_template">Drafted by a template from the findings</string>
+    <string name="voice_summary_by_llm">Drafted by the on-device LLM from the findings · %1$s ms</string>
+    <string name="voice_summary_llm_failed">LLM draft not used (%1$s), template draft shown</string>
+    <string name="voice_summary_confirm">Confirm summary</string>
+    <string name="voice_summary_confirmed">Confirmed for this session. The signed report does not include summaries yet.</string>
+    <string name="voice_limits">A voice finding is what you said, saved only after you confirm. Speech recognition can mishear, so check the card first.</string>
+</resources>
