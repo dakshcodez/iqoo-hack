@@ -147,7 +147,15 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
                     Text(stringResource(if (state.capturing) R.string.vision_capturing else R.string.vision_capture), fontSize = 18.sp)
                 }
             }
-            state.lastCapture?.let { Text(stringResource(R.string.vision_captured, it.detections.size), style = MaterialTheme.typography.bodySmall) }
+            when (state.saveOutcome) {
+                SaveOutcome.SAVED -> state.lastCapture?.let {
+                    Text(stringResource(R.string.vision_captured, it.detections.size), style = MaterialTheme.typography.bodySmall)
+                }
+                SaveOutcome.SIGNED -> Text(stringResource(R.string.vision_save_signed), color = MaterialTheme.colorScheme.error)
+                SaveOutcome.FAILED -> Text(stringResource(R.string.vision_save_failed), color = MaterialTheme.colorScheme.error)
+                null -> Unit
+            }
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Text(stringResource(R.string.vision_limits), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -183,7 +191,7 @@ private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
 @Composable
 private fun StatusLine(state: VisionUiState, modifier: Modifier) {
     val f = state.frame ?: return
-    val model = f.modelMs?.let { "%.0f ms".format(it) } ?: "—"
+    val model = f.modelMs?.let { stringResource(R.string.vision_model_ms, it, f.modelAvgMs ?: it) } ?: "—"
     Text(
         stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend),
         color = Color.White, fontSize = 12.sp,

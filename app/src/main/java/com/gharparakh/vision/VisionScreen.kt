@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
 import com.gharparakh.ui.appContainer
@@ -20,7 +19,7 @@ fun VisionScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
     val container = appContainer()
     val vm: VisionViewModel = viewModel()
     LaunchedEffect(vm, inspectionId, roomId) {
-        vm.findingSink = VisionFindingWriter(container.findings, container.mediaStore, inspectionId, roomId, vm.viewModelScope)
+        vm.findingSink = VisionFindingWriter(container.findings, container.mediaStore, inspectionId, roomId)
     }
     AppScaffold(stringResource(R.string.title_vision), onBack) { padding ->
         VisionPanel(vm, Modifier.padding(padding))

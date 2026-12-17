@@ -2,6 +2,9 @@ package com.gharparakh.vision.android
 
 import android.app.Application
 import com.gharparakh.App
+import com.gharparakh.telemetry.LOG_TAG
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -28,8 +31,12 @@ data class VisionUiState(
     val torchOn: Boolean = false,
     val capturing: Boolean = false,
     val lastCapture: CaptureResult? = null,
+    val saveOutcome: SaveOutcome? = null,
     val error: String? = null,
 )
+
+/** What happened to a save. SIGNED: the inspection is already signed and cannot take findings. */
+enum class SaveOutcome { SAVED, SIGNED, FAILED }
 
 /** Evidence from one capture: the full-resolution photo (no overlay) and the overlay as its own PNG. */
 data class CaptureResult(
@@ -49,11 +56,13 @@ data class CaptureResult(
  */
 class VisionViewModel(app: Application) : AndroidViewModel(app) {
     fun interface VisionFindingSink {
-        fun save(capture: CaptureResult)
+        /** Stores the capture as findings. Must copy the files into the media store; the temp files are deleted after. */
+        suspend fun save(capture: CaptureResult): SaveOutcome
     }
 
     var findingSink: VisionFindingSink = VisionFindingSink {
-        Log.i("GharParakh", "vision capture (no sink wired): ${it.photo.name}, ${it.detections.size} detections")
+        Log.w(LOG_TAG, "vision capture not saved, no sink wired")
+        SaveOutcome.FAILED
     }
 
     val settings = VisionSettings()
@@ -91,11 +100,13 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     fun capture(imageCapture: ImageCapture) {
         if (_state.value.capturing) return
         val app = getApplication<Application>()
-        val dir = File(app.filesDir, "media").apply { mkdirs() }
+        // Temporary: the finding writer copies both files into the media store (hash-named,
+        // where the report bundle reads evidence) and then deletes these.
+        val dir = File(app.cacheDir, "vision").apply { mkdirs() }
         val stamp = System.currentTimeMillis()
         val photo = File(dir, "vision_$stamp.jpg")
         val overlayFile = File(dir, "vision_${stamp}_overlay.png")
-        _state.update { it.copy(capturing = true) }
+        _state.update { it.copy(capturing = true, saveOutcome = null, error = null) }
 
         // Ask the analyzer for its next upright frame so the overlay matches what was on screen.
         val detections = _state.value.frame?.detections.orEmpty()
@@ -113,12 +124,16 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
                         writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
                     }
                     val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp)
-                    _state.update { it.copy(capturing = false, lastCapture = result) }
-                    findingSink.save(result)
+                    viewModelScope.launch {
+                        val outcome = findingSink.save(result)
+                        photo.delete()
+                        overlayFile.delete()
+                        _state.update { it.copy(capturing = false, lastCapture = result, saveOutcome = outcome) }
+                    }
                 }
 
                 override fun onError(e: ImageCaptureException) {
-                    Log.w("GharParakh", "capture failed", e)
+                    Log.w(LOG_TAG, "capture failed", e)
                     _state.update { it.copy(capturing = false, error = e.message) }
                 }
             },

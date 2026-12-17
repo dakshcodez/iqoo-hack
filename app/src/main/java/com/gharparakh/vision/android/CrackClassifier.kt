@@ -15,7 +15,7 @@ import com.google.ai.edge.litert.TensorBuffer
  * input float32 [1, 224, 224, 3] RGB in 0..255, output float32 [1, 1] probability of a crack.
  *
  * The file comes from [ModelRegistry], which refuses it if its SHA-256 differs from [INFO].
- * Backends: the LiteRT GPU accelerator when asked for and it compiles, else CPU (XNNPACK).
+ * Backends: CPU (XNNPACK) by default. GPU is tried only when asked for, and needs litert-gpu.
  * [backend] is what compiled, never what was requested. Whether a GPU compile can silently run
  * parts of the graph on CPU is UNVERIFIED on our phones. NPU is not attempted (CLAUDE.md rule 3).
  */
@@ -61,6 +61,12 @@ class CrackClassifier private constructor(
         const val SIZE = 224
         const val FILE = "crack_mnv3s_fp16.tflite"
 
+        /**
+         * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and
+         * GPU use has not been measured on our phones, so the app does not ask for it (rule 3).
+         */
+        val DEFAULT_BACKEND = Backend.CPU
+
         /** Must match ml/vision/model_card.json; ModelRegistry checks the hash before loading. */
         val INFO = ModelInfo(
             name = "crack-mnv3s",
@@ -71,7 +77,7 @@ class CrackClassifier private constructor(
         )
 
         /** Loads the model, or returns null if the file is missing or its hash does not match. */
-        fun load(registry: ModelRegistry, preferred: Backend = Backend.GPU): CrackClassifier? {
+        fun load(registry: ModelRegistry, preferred: Backend = DEFAULT_BACKEND): CrackClassifier? {
             val file = registry.resolve(FILE, INFO) ?: run {
                 Log.w(LOG_TAG, "crack model $FILE missing or hash mismatch")
                 return null

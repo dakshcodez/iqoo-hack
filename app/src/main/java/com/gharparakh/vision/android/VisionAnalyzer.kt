@@ -1,5 +1,7 @@
 package com.gharparakh.vision.android
 
+import com.gharparakh.telemetry.FpsCounter
+import com.gharparakh.telemetry.LatencyTracker
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.SystemClock
@@ -27,6 +29,8 @@ data class VisionFrame(
     val skippedBlur: Boolean,
     /** Model time for all tiles of this frame, ms. Null when the model did not run. */
     val modelMs: Double?,
+    /** Running average of [modelMs] since the screen opened (telemetry LatencyTracker). */
+    val modelAvgMs: Double?,
     /** Whole analysis time for this frame, ms. */
     val totalMs: Double,
     /** Analysed frames per second, averaged over the last second. */
@@ -63,7 +67,9 @@ class VisionAnalyzer(
     private val damp = DampHeuristic()
     private val smoother = TemporalSmoother()
     private var lastRun = 0L
-    private val frameTimes = ArrayDeque<Long>()
+    private val fpsCounter = FpsCounter()
+    /** Model time for all tiles of one frame. */
+    private val modelLatency = LatencyTracker("crack-model-frame")
     private val modelLabel = classifier?.let { "${it.modelName}/${it.modelVersion}" } ?: "none"
 
     /** When true the next analysed upright bitmap is passed to onFrame (for saving the overlay). */
@@ -93,28 +99,28 @@ class VisionAnalyzer(
             val skipped = blur < settings.blurThreshold
             if (!skipped) {
                 if (classifier != null) {
-                    val m0 = SystemClock.elapsedRealtimeNanos()
                     val tiles = grid.tiles(upright.width, upright.height)
-                    val scores = FloatArray(tiles.size) { i ->
-                        val t = tiles[i]
-                        val crop = Bitmap.createBitmap(upright, t.x, t.y, t.size, t.size)
-                        classifier.classify(crop).also { crop.recycle() }
+                    val scores = modelLatency.measure {
+                        FloatArray(tiles.size) { i ->
+                            val t = tiles[i]
+                            val crop = Bitmap.createBitmap(upright, t.x, t.y, t.size, t.size)
+                            classifier.classify(crop).also { crop.recycle() }
+                        }
                     }
-                    modelMs = (SystemClock.elapsedRealtimeNanos() - m0) / 1e6
+                    modelMs = modelLatency.lastMs
                     raw += TileMerger.merge(tiles, scores, settings.crackThreshold, DefectClass.CRACK, modelLabel)
                 }
                 if (settings.dampEnabled) raw += damp.detect(img)
             }
             val shown = smoother.update(raw)
 
-            frameTimes.addLast(now)
-            while (frameTimes.isNotEmpty() && frameTimes.first() < now - 1000) frameTimes.removeFirst()
+            val fps = fpsCounter.tick(now)
             val frame = VisionFrame(
                 detections = if (once && !settings.live) raw else shown,
                 frameWidth = upright.width, frameHeight = upright.height,
                 blurScore = blur, meanLuma = luma, skippedBlur = skipped,
-                modelMs = modelMs, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
-                fps = frameTimes.size.toDouble(),
+                modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
+                fps = fps.toDouble(),
                 backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
             )
             if (wantBitmap) {

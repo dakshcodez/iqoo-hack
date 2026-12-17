@@ -10,43 +10,42 @@ import com.gharparakh.data.MediaKind
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 
 /**
  * Turns one capture into findings: one CRACK finding if any tile was a crack, one DAMP_PATCH
  * finding if the damp heuristic fired, or one OTHER finding if nothing was detected (the user
- * captured it for a reason). Each finding gets the photo and the overlay as evidence; the
- * temporary files are removed once the hash-named copies exist.
+ * captured it for a reason). Each finding gets the photo and the overlay as evidence, stored
+ * through [MediaFileStore] so the signed report bundle can find them.
  */
 class VisionFindingWriter(
     private val findings: FindingRepository,
     private val media: MediaFileStore,
     private val inspectionId: String,
     private val roomId: String,
-    private val scope: CoroutineScope,
 ) : VisionViewModel.VisionFindingSink {
 
-    override fun save(capture: CaptureResult) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                val photo = capture.photo.readBytes()
-                val overlay = capture.overlay.takeIf { it.exists() }?.readBytes()
-                for (f in findingsFor(capture)) {
-                    val evidence = buildList {
-                        add(media.save(inspectionId, f.id, MediaKind.PHOTO, "jpg", photo))
-                        overlay?.let { add(media.save(inspectionId, f.id, MediaKind.OVERLAY, "png", it)) }
-                    }
-                    findings.add(f, evidence)
+    override suspend fun save(capture: CaptureResult): SaveOutcome = withContext(Dispatchers.IO) {
+        try {
+            val photo = capture.photo.readBytes()
+            val overlay = capture.overlay.takeIf { it.exists() }?.readBytes()
+            for (f in findingsFor(capture)) {
+                val evidence = buildList {
+                    add(media.save(inspectionId, f.id, MediaKind.PHOTO, "jpg", photo))
+                    overlay?.let { add(media.save(inspectionId, f.id, MediaKind.OVERLAY, "png", it)) }
                 }
-                capture.photo.delete()
-                capture.overlay.delete()
-            } catch (e: Exception) {
-                Log.w(LOG_TAG, "vision finding not saved", e)
+                findings.add(f, evidence)
             }
+            SaveOutcome.SAVED
+        } catch (e: IllegalStateException) {
+            Log.w(LOG_TAG, "vision finding refused: ${e.message}")
+            SaveOutcome.SIGNED
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "vision finding not saved", e)
+            SaveOutcome.FAILED
         }
     }
 
