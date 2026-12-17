@@ -14,8 +14,15 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import com.gharparakh.R
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
+import com.gharparakh.vision.OverlayMapping
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,14 +83,21 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
     val state: StateFlow<VisionUiState> = _state.asStateFlow()
 
-    @Volatile private var pendingOverlay: ((VisionFrame, Bitmap) -> Unit)? = null
+    /**
+     * Writes the overlay for the capture in progress. Whoever takes it first writes the file: the
+     * analysis thread with the matching frame, or the capture callback's fallback. Before, both
+     * could write the same file at once, and the finding could read a half-written PNG.
+     */
+    private val pendingOverlay = AtomicReference<((VisionFrame, Bitmap) -> Unit)?>(null)
 
     val analyzer = VisionAnalyzer(classifier, settings, segmenter, detector) { frame, bitmap ->
         _state.update { it.copy(frame = frame) }
         if (bitmap != null) {
-            pendingOverlay?.invoke(frame, bitmap)
-            pendingOverlay = null
-            bitmap.recycle()
+            try {
+                pendingOverlay.getAndSet(null)?.invoke(frame, bitmap)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 
@@ -114,7 +128,14 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
         // Ask the analyzer for its next upright frame so the overlay matches what was on screen.
         val detections = _state.value.frame?.detections.orEmpty()
-        pendingOverlay = { frame, bmp -> writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections.ifEmpty { detections }) }
+        val overlayDone = CompletableDeferred<Unit>()
+        pendingOverlay.set { frame, bmp ->
+            try {
+                writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections.ifEmpty { detections })
+            } finally {
+                overlayDone.complete(Unit)
+            }
+        }
         analyzer.wantBitmap = true
         if (!settings.live) settings.analyseOnce = true
 
@@ -124,12 +145,18 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     val frame = _state.value.frame
-                    if (!overlayFile.exists()) {
-                        writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
-                    }
                     val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp,
                         frame?.scene ?: com.gharparakh.vision.SceneSummary.EMPTY)
                     viewModelScope.launch {
+                        withContext(Dispatchers.IO) {
+                            if (pendingOverlay.getAndSet(null) != null) {
+                                // No analysed frame arrived in time: draw the last boxes on a blank frame.
+                                analyzer.wantBitmap = false
+                                writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
+                            } else {
+                                withTimeoutOrNull(OVERLAY_WAIT_MS) { overlayDone.await() }
+                            }
+                        }
                         val outcome = findingSink.save(result)
                         photo.delete()
                         overlayFile.delete()
@@ -139,6 +166,8 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
                 override fun onError(e: ImageCaptureException) {
                     Log.w(LOG_TAG, "capture failed", e)
+                    pendingOverlay.set(null)
+                    analyzer.wantBitmap = false
                     _state.update { it.copy(capturing = false, error = e.message) }
                 }
             },
@@ -160,6 +189,14 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         bmp.recycle()
     }
 
+    /** The same words as the on-screen overlay, from strings.xml, so the saved PNG is in Hindi too. */
+    private fun labelFor(d: Detection): String {
+        val app = getApplication<Application>()
+        val base = app.getString(if (d.cls == DefectClass.CRACK) R.string.vision_label_crack else R.string.vision_label_damp)
+        val where = d.surface?.let { " " + app.getString(R.string.vision_on_surface, app.getString(it.nameRes()).lowercase()) }.orEmpty()
+        return "$base$where ${OverlayMapping.percent(d.score)}%"
+    }
+
     override fun onCleared() {
         // Close on the analysis thread so an in-flight frame never sees a closed model.
         analysisExecutor.execute {
@@ -174,14 +211,12 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** How long a capture waits for the analysis thread to finish the overlay PNG. */
+        const val OVERLAY_WAIT_MS = 2000L
+
         fun colorFor(cls: DefectClass) = when (cls) {
             DefectClass.CRACK -> Color.rgb(255, 82, 82)
             DefectClass.POSSIBLE_DAMP -> Color.rgb(66, 165, 245)
         }
-
-        fun labelFor(d: Detection) = when (d.cls) {
-            DefectClass.CRACK -> "Crack"
-            DefectClass.POSSIBLE_DAMP -> "Possible damp"
-        } + (d.surface?.let { " on ${it.name.lowercase()}" } ?: "") + " ${(d.score * 100).toInt()}%"
     }
 }
