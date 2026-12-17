@@ -1,5 +1,11 @@
 package com.gharparakh.livescan
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.SystemClock
@@ -22,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +51,8 @@ import com.gharparakh.geo.android.Bubble
 import com.gharparakh.geo.android.GravityReading
 import com.gharparakh.geo.android.LevelSensor
 import com.gharparakh.tap.TapVerdict
+import com.gharparakh.tap.android.SaveOutcome as TapSave
+import com.gharparakh.vision.android.SaveOutcome as VisionSave
 import com.gharparakh.tap.android.SpectrogramStrip
 import com.gharparakh.tap.android.TapFindingWriter
 import com.gharparakh.tap.android.TapViewModel
@@ -121,43 +128,54 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
 
     var gravity by remember { mutableStateOf<GravityReading?>(null) }
     val level = remember { LevelSensor(context) { gravity = it } }
-    DisposableEffect(Unit) {
+    // Only while the screen is in front: Android silences the mic and slows sensors in the
+    // background, and nothing should record there (ARCHITECTURE.md 4).
+    LifecycleResumeEffect(Unit) {
         level.start()
         @Suppress("MissingPermission")
         tap.start()
-        onDispose {
+        onPauseOrDispose {
             level.stop()
             tap.stop()
             vision.setMinFrameInterval(0)
+            cam.setAnalysing(true)
         }
     }
 
     // Telemetry and back-off, once a second. The full-rate frame time is remembered so HALF really halves fps.
     var vitals by remember { mutableStateOf(Vitals()) }
-    val log = remember { TelemetryLog(context, "livescan") }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
+        // File work off the main thread; one CSV per screen visit.
+        val log = withContext(Dispatchers.IO) { TelemetryLog(context, "livescan") }
         val start = SystemClock.elapsedRealtime()
         var fullFrameMs: Double? = null
         var current = VisionRate.FULL
-        while (true) {
-            val battery = telemetry.batteryTemperatureC()
-            val decision = ThermalGovernor.decide(telemetry.thermal.value, battery)
-            val frame = vision.state.value.frame
-            if (current == VisionRate.FULL && frame != null && frame.fps > 0) fullFrameMs = 1000.0 / frame.fps
-            if (decision.rate != current) {
-                Log.i(LOG_TAG, "livescan back-off ${current} -> ${decision.rate} (${decision.reason})")
-                current = decision.rate
-                vision.setMinFrameInterval(ThermalGovernor.minIntervalMs(current, fullFrameMs))
-            }
-            vitals = Vitals(telemetry.appHeapMb(), telemetry.availableSystemMemoryMb(), battery, telemetry.thermalHeadroom(), current, decision.reason)
-            log.append(
-                TelemetrySample(
-                    SystemClock.elapsedRealtime() - start, "livescan", frame?.fps, frame?.modelMs, frame?.sceneMs,
-                    frame?.backend ?: "none", vitals.heapMb, vitals.availMb, battery, telemetry.batteryPercent(),
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Each resume starts at full rate (onPauseOrDispose above reset the camera side).
+            current = VisionRate.FULL
+            while (true) {
+                val battery = telemetry.batteryTemperatureC()
+                val decision = ThermalGovernor.decide(telemetry.thermal.value, battery, current)
+                if (decision.rate != current) {
+                    Log.i(LOG_TAG, "livescan back-off ${current} -> ${decision.rate} (${decision.reason})")
+                    current = decision.rate
+                    vision.setMinFrameInterval(ThermalGovernor.minIntervalMs(current, fullFrameMs))
+                    cam.setAnalysing(current != VisionRate.PAUSED)
+                }
+                // Read after any change, so a paused second logs no vision numbers.
+                val frame = vision.state.value.frame
+                if (current == VisionRate.FULL && frame != null && frame.fps > 0) fullFrameMs = 1000.0 / frame.fps
+                vitals = Vitals(telemetry.appHeapMb(), telemetry.availableSystemMemoryMb(), battery, telemetry.thermalHeadroom(), current, decision.reason)
+                val sample = TelemetrySample(
+                    SystemClock.elapsedRealtime() - start, "livescan",
+                    frame?.fps, frame?.modelMs, frame?.sceneMs, frame?.backend ?: "none",
+                    vitals.heapMb, vitals.availMb, battery, telemetry.batteryPercent(),
                     telemetry.thermal.value, vitals.headroom, current,
                 )
-            )
-            delay(1000)
+                withContext(Dispatchers.IO) { log.append(sample) }
+                delay(1000)
+            }
         }
     }
 
@@ -211,8 +229,27 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
                     Text(stringResource(if (vState.capturing) R.string.vision_capturing else R.string.vision_capture))
                 }
             }
+            SaveNotice(vState.saveOutcome, vState.lastCapture?.detections?.size, tState.saveOutcome)
             Text(stringResource(R.string.live_limits), style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+/** What the last save did, so a refused save on a signed inspection does not look like a success. */
+@Composable
+private fun SaveNotice(vision: VisionSave?, visionCount: Int?, tap: TapSave?) {
+    val error = MaterialTheme.colorScheme.error
+    when (vision) {
+        VisionSave.SAVED -> Text(stringResource(R.string.vision_captured, visionCount ?: 0), style = MaterialTheme.typography.bodySmall)
+        VisionSave.SIGNED -> Text(stringResource(R.string.vision_save_signed), color = error)
+        VisionSave.FAILED -> Text(stringResource(R.string.vision_save_failed), color = error)
+        null -> Unit
+    }
+    when (tap) {
+        TapSave.SAVED -> Text(stringResource(R.string.tap_saved), style = MaterialTheme.typography.bodySmall)
+        TapSave.SIGNED -> Text(stringResource(R.string.tap_save_signed), color = error)
+        TapSave.FAILED -> Text(stringResource(R.string.tap_save_failed), color = error)
+        null -> Unit
     }
 }
 

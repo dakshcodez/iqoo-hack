@@ -312,8 +312,14 @@
     <string name="about_model_hash">File fingerprint %1$s …</string>
     <string name="about_model_missing">The model file is missing from this build, so this check falls back to its simple rule.</string>
     <string name="about_model_rule">A small rule written in the app’s own code, with no model file.</string>
-    <string name="about_model_vision">Crack detection (camera). Possible damp is a colour rule, not this model.</string>
-    <string name="about_model_vision_note">Trained on public photos of concrete cracks. Not yet tested on photos of Indian flats, so treat boxes as suggestions.</string>
+    <string name="about_model_vision">Crack and possible-damp check (camera). Where this model is missing, possible damp falls back to a colour rule.</string>
+    <string name="about_model_vision_note">Trained by us on public photos: concrete cracks, mould and water stains in homes, and textures. Not yet tested on photos of Indian flats, so treat boxes as suggestions.</string>
+    <string name="about_model_scene_seg">Wall, floor and ceiling finder (camera)</string>
+    <string name="about_model_scene_det">Fixture and furniture finder (camera)</string>
+    <string name="about_model_scene_note">Google\'s published model. It only decides where the defect check looks, so a sofa or window is not scored as a wall; it reports no defects itself.</string>
+    <string name="about_model_voice">Voice command reader (language model)</string>
+    <string name="about_model_voice_note">Qwen3-0.6B, run on the phone. Its answer is checked against the words you said, and the keyword reader takes over when it fails.</string>
+    <string name="about_model_voice_missing">Not on this phone: it is a one-time model pack copied in at setup. Without it, a keyword reader handles voice commands.</string>
     <string name="about_model_tap">Hollow-tile check (tap sound)</string>
     <string name="about_model_tap_uncalibrated">Starting thresholds, not yet fitted on recorded taps. Treat its results as a guide.</string>
     <string name="about_model_tap_fitted_rule">Thresholds fitted on taps recorded with this app.</string>

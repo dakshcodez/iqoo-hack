@@ -312,8 +312,14 @@
     <string name="about_model_hash">फ़ाइल फ़िंगरप्रिंट %1$s …</string>
     <string name="about_model_missing">इस बिल्ड में मॉडल फ़ाइल नहीं है, इसलिए यह जाँच अपने सरल नियम पर चलती है।</string>
     <string name="about_model_rule">ऐप के अपने कोड में लिखा एक छोटा नियम, कोई मॉडल फ़ाइल नहीं।</string>
-    <string name="about_model_vision">दरार की पहचान (कैमरा)। संभावित सीलन रंग के एक नियम से है, इस मॉडल से नहीं।</string>
-    <string name="about_model_vision_note">कंक्रीट की दरारों की सार्वजनिक फ़ोटो पर सिखाया गया। भारतीय फ़्लैटों की फ़ोटो पर अभी परखा नहीं गया, इसलिए बॉक्स को सुझाव मानें।</string>
+    <string name="about_model_vision">दरार और संभावित सीलन की जाँच (कैमरा)। यह मॉडल न हो तो संभावित सीलन रंग के एक नियम से आँकी जाती है।</string>
+    <string name="about_model_vision_note">हमने सार्वजनिक फ़ोटो पर सिखाया: कंक्रीट की दरारें, घरों में फफूंद और पानी के दाग, और बनावटें। भारतीय फ़्लैटों की फ़ोटो पर अभी परखा नहीं गया, इसलिए बॉक्स को सुझाव मानें।</string>
+    <string name="about_model_scene_seg">दीवार, फ़र्श और छत की पहचान (कैमरा)</string>
+    <string name="about_model_scene_det">फ़िटिंग और फ़र्नीचर की पहचान (कैमरा)</string>
+    <string name="about_model_scene_note">Google का प्रकाशित मॉडल। यह बस तय करता है कि खामी की जाँच कहाँ देखे, ताकि सोफ़ा या खिड़की को दीवार न माना जाए; यह खुद कोई खामी नहीं बताता।</string>
+    <string name="about_model_voice">आवाज़ के आदेश पढ़ने वाला (भाषा मॉडल)</string>
+    <string name="about_model_voice_note">Qwen3-0.6B, फ़ोन पर चलता है। इसका जवाब आपके बोले शब्दों से जाँचा जाता है, और गड़बड़ होने पर कीवर्ड पढ़ने वाला काम सँभालता है।</string>
+    <string name="about_model_voice_missing">इस फ़ोन पर नहीं है: यह सेटअप में एक बार कॉपी किया जाने वाला मॉडल पैक है। इसके बिना कीवर्ड पढ़ने वाला आवाज़ के आदेश सँभालता है।</string>
     <string name="about_model_tap">खोखली टाइल जाँच (टैप की आवाज़)</string>
     <string name="about_model_tap_uncalibrated">शुरुआती सीमाएँ, रिकॉर्ड किए गए टैप पर अभी मिलाई नहीं गईं। नतीजों को सिर्फ़ संकेत मानें।</string>
     <string name="about_model_tap_fitted_rule">सीमाएँ इस ऐप से रिकॉर्ड किए गए टैप पर मिलाई गई हैं।</string>
