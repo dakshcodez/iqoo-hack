@@ -192,7 +192,8 @@ Key generation tries StrongBox (when the phone has it), then the TEE, then the T
 
 - **Tag payload:** `gharparakh:v1:<flatId>:<roomCode>`, for example `gharparakh:v1:b1204:BR2`. Parsing it is one function in `roomtag/TagCodec`.
 - **Round 2 (prototype):** QR and manual only. No NFC stickers are being bought for the proof of concept.
-  - **QR:** the payload printed as a QR code on paper and stuck to the door frame, scanned from the camera. The app can generate and print the room QR sheet itself.
+  - **QR:** the payload printed as a QR code on paper and stuck to the door frame, scanned from the camera (CameraX analysis, ZXing on the Y plane). The app generates the codes itself: shown large on screen, printed through the system print dialog, or shared as an A4 PDF with six per page.
+  - **`flatId`** is derived from the flat label (`FlatIds.fromLabel`), so codes printed for a flat still work when it is inspected again. A scan selects the room in the open inspection and records `tagSource = QR`; another flat's code or an unknown room only shows a message.
   - **Manual:** pick the room from a list.
 - **Final (planned, not built):** NFC on phones with `PackageManager.FEATURE_NFC`. `NfcAdapter.enableReaderMode` reads an NDEF text record carrying the same payload from NTAG213/215 stickers, and a writer screen programs them. It plugs into the same `RoomTagSource` interface as QR, so nothing downstream changes.
 - **Floor plan:** an imported image or a quick room-rectangle editor. Pins are stored as normalised (x, y) on the plan and coloured by type and confidence.
