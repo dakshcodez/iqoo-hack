@@ -265,4 +265,43 @@
         <item quantity="one">%1$d finding has an uncertain model result (30 to 70%% confidence). Check it by hand before signing.</item>
         <item quantity="other">%1$d findings have uncertain model results (30 to 70%% confidence). Check them by hand before signing.</item>
     </plurals>
+
+    <!-- Report PDF copy -->
+    <string name="pdf_title">Inspection report</string>
+    <string name="pdf_period">Inspected %1$s to %2$s</string>
+    <string name="pdf_phone">Phone: %1$s · Android %2$s · GharParakh %3$s</string>
+    <string name="pdf_signed">Signed %1$s</string>
+    <string name="pdf_key_level">Signing key kept in: %1$s (as the signing phone reported it; the Verifier checks this claim)</string>
+    <string name="pdf_hash_label">REPORT HASH (SHA-256)</string>
+    <string name="pdf_not_signed_note">This PDF is a readable copy and is not signed itself. The proof is the .gpr file: open it in GharParakh under Verify a report, and check that the report hash shown there matches the one above.</string>
+    <string name="pdf_made_signer">Made on the signing phone from the signed file.</string>
+    <string name="pdf_made_verifier">Made on %1$s on %2$s, from a file that passed every check.</string>
+    <string name="pdf_summary_heading">Summary</string>
+    <string name="pdf_summary_llm">Drafted on the phone by the on-device language model and confirmed by the inspector.</string>
+    <string name="pdf_summary_template">Drafted from a fixed template and confirmed by the inspector.</string>
+    <string name="pdf_summary_unconfirmed">Not confirmed by the inspector.</string>
+    <string name="pdf_overview_heading">Overview</string>
+    <string name="pdf_tag_qr">room set by QR tag</string>
+    <string name="pdf_tag_nfc">room set by NFC tag</string>
+    <string name="pdf_tag_manual">room chosen by hand</string>
+    <string name="pdf_room_empty">No findings recorded in this room.</string>
+    <string name="pdf_found_by">%1$s</string>
+    <string name="pdf_model">model %1$s</string>
+    <string name="pdf_confidence">confidence %1$d%%</string>
+    <string name="pdf_confidence_uncertain">confidence %1$d%% (uncertain)</string>
+    <string name="pdf_surface">Surface: %1$s</string>
+    <string name="pdf_note">Note: %1$s</string>
+    <string name="pdf_recorded">Recorded %1$s</string>
+    <string name="pdf_photo_missing">Photo not included: it was missing from the file or did not match its listed fingerprint.</string>
+    <string name="pdf_audio">Tap recording %1$s is inside the .gpr file.</string>
+    <string name="pdf_evidence_hashes">EVIDENCE FINGERPRINTS (SHA-256)</string>
+    <string name="pdf_limits_heading">What this report can and cannot show</string>
+    <string name="pdf_models_heading">On-device models used</string>
+    <string name="pdf_footer">GharParakh · %1$s · report hash %2$s … · page %3$d of %4$d</string>
+    <string name="sign_share_pdf">Share PDF copy</string>
+    <string name="pdf_making">Making the PDF…</string>
+    <string name="pdf_failed">Could not make the PDF: %1$s</string>
+    <string name="pdf_share_chooser">Share PDF copy</string>
+    <string name="verify_share_pdf">Share as PDF</string>
+    <string name="verify_pdf_note">The PDF is made from the file that just passed. It is a readable copy; only the .gpr file can be verified.</string>
 </resources>
