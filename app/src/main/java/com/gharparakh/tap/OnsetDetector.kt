@@ -21,6 +21,14 @@ data class OnsetConfig(
     /** ...and also above this absolute level (dBFS of frame RMS), so near-silence never triggers. */
     val minLevelDbfs: Double = -55.0,
     val debounceMs: Double = 250.0,
+    /**
+     * After an onset, the energy must stay below the threshold this long before a new onset can
+     * fire. The beat between two close ringing modes of a hollow tile dips the envelope below the
+     * threshold for a few frames; without this hold-off that dip re-arms the detector and one
+     * knock counts twice. Real taps come with silence between them. 50 ms is UNVERIFIED on
+     * recorded taps.
+     */
+    val rearmMs: Double = 50.0,
     /** Frames of history needed before the floor is trusted. */
     val warmupMs: Double = 100.0,
 ) {
@@ -28,6 +36,7 @@ data class OnsetConfig(
     val floorFrames: Int get() = max(1, (floorWindowMs / frameMs).roundToInt())
     val debounceSamples: Long get() = (sampleRate * debounceMs / 1000.0).toLong()
     val warmupFrames: Int get() = max(1, (warmupMs / frameMs).roundToInt())
+    val rearmFrames: Int get() = max(1, (rearmMs / frameMs).roundToInt())
 }
 
 /**
@@ -51,7 +60,8 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
     private val sortScratch = DoubleArray(config.floorFrames)
 
     private var lastOnset = Long.MIN_VALUE / 2
-    private var previousAbove = false
+    /** Complete frames below the threshold since the last frame above it. */
+    private var quietFrames = Int.MAX_VALUE
 
     private val thresholdRatio = 10.0.pow(config.thresholdDb / 10.0)
     private val minEnergy = 10.0.pow(config.minLevelDbfs / 10.0)
@@ -88,7 +98,7 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
         historyCount = 0
         historyPos = 0
         lastOnset = Long.MIN_VALUE / 2
-        previousAbove = false
+        quietFrames = Int.MAX_VALUE
         noiseFloorDbfs = Double.NEGATIVE_INFINITY
         lastFrameDbfs = Double.NEGATIVE_INFINITY
     }
@@ -104,12 +114,16 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
             val floor = median()
             noiseFloorDbfs = toDb(floor)
             val above = energy > floor * thresholdRatio && energy > minEnergy
-            if (above && !previousAbove && frameStart - lastOnset >= config.debounceSamples) {
-                val onset = refine()
-                lastOnset = onset
-                result = onset
+            if (above) {
+                if (quietFrames >= config.rearmFrames && frameStart - lastOnset >= config.debounceSamples) {
+                    val onset = refine()
+                    lastOnset = onset
+                    result = onset
+                }
+                quietFrames = 0
+            } else if (quietFrames < Int.MAX_VALUE) {
+                quietFrames++
             }
-            previousAbove = above
         }
 
         history[historyPos] = energy

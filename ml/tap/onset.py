@@ -13,6 +13,7 @@ THRESHOLD_DB = 15.0
 MIN_LEVEL_DBFS = -55.0
 DEBOUNCE_MS = 250.0
 WARMUP_MS = 100.0
+REARM_MS = 50.0
 PRE_MS = 10.0
 POST_MS = 200.0
 
@@ -27,6 +28,7 @@ def detect_onsets(x: np.ndarray, sr: int) -> list[int]:
     floor_frames = max(1, _r(FLOOR_WINDOW_MS / FRAME_MS))
     warmup = max(1, _r(WARMUP_MS / FRAME_MS))
     debounce = int(sr * DEBOUNCE_MS / 1000.0)
+    rearm = max(1, _r(REARM_MS / FRAME_MS))
     ratio = 10.0 ** (THRESHOLD_DB / 10.0)
     min_energy = 10.0 ** (MIN_LEVEL_DBFS / 10.0)
 
@@ -34,7 +36,7 @@ def detect_onsets(x: np.ndarray, sr: int) -> list[int]:
     n_frames = len(x) // frame
     history: list[float] = []
     last_onset = -(1 << 62)
-    prev_above = False
+    quiet = 1 << 62  # frames below the threshold since the last frame above it
     onsets: list[int] = []
     for f in range(n_frames):
         start = f * frame
@@ -43,13 +45,16 @@ def detect_onsets(x: np.ndarray, sr: int) -> list[int]:
         if len(history) >= warmup:
             floor = float(np.median(history))
             above = energy > floor * ratio and energy > min_energy
-            if above and not prev_above and start - last_onset >= debounce:
-                peak = float(np.max(np.abs(fr)))
-                hit = np.nonzero(np.abs(fr) >= np.float32(0.3) * np.float32(peak))[0]
-                onset = start + (int(hit[0]) if hit.size else 0)
-                last_onset = onset
-                onsets.append(onset)
-            prev_above = above
+            if above:
+                if quiet >= rearm and start - last_onset >= debounce:
+                    peak = float(np.max(np.abs(fr)))
+                    hit = np.nonzero(np.abs(fr) >= np.float32(0.3) * np.float32(peak))[0]
+                    onset = start + (int(hit[0]) if hit.size else 0)
+                    last_onset = onset
+                    onsets.append(onset)
+                quiet = 0
+            else:
+                quiet += 1
         history.append(energy)
         if len(history) > floor_frames:
             history.pop(0)
