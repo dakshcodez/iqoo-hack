@@ -8,6 +8,19 @@ import java.util.UUID
 
 data class RoomTemplate(val code: String, val name: String)
 
+/** Everything a report is built from, read in one transaction so it is consistent. */
+data class InspectionSnapshot(
+    val inspection: Inspection,
+    val rooms: List<FlatRoom>,
+    val findings: List<FindingWithEvidence>,
+)
+
+data class FindingWithEvidence(
+    val finding: Finding,
+    val media: List<Media>,
+    val measurements: List<Measurement>,
+)
+
 class InspectionRepository(private val db: GharParakhDatabase) {
 
     fun observeAll(): Flow<List<Inspection>> = db.inspections().observeAll()
@@ -40,6 +53,38 @@ class InspectionRepository(private val db: GharParakhDatabase) {
 
     suspend fun roomByCode(inspectionId: String, code: String): FlatRoom? =
         db.rooms().findByCode(inspectionId, code)
+
+    suspend fun snapshot(inspectionId: String): InspectionSnapshot? = db.withTransaction {
+        val inspection = db.inspections().get(inspectionId) ?: return@withTransaction null
+        InspectionSnapshot(
+            inspection = inspection,
+            rooms = db.rooms().listForInspection(inspectionId),
+            findings = db.findings().listForInspection(inspectionId).map { f ->
+                FindingWithEvidence(f, db.media().listForFinding(f.id), db.measurements().listForFinding(f.id))
+            },
+        )
+    }
+
+    /** Records how a room was confirmed (QR now, NFC later). Signed inspections are left unchanged. */
+    suspend fun markRoomTagged(room: FlatRoom, source: TagSource) {
+        db.withTransaction {
+            val inspection = db.inspections().get(room.inspectionId) ?: return@withTransaction
+            if (inspection.status != InspectionStatus.DRAFT || room.tagSource == source) return@withTransaction
+            db.rooms().update(room.copy(tagSource = source))
+        }
+    }
+
+    suspend fun latestReport(inspectionId: String): SignedReport? = db.reports().latestForInspection(inspectionId)
+
+    /** Records the signed bundle and locks the inspection. After this, findings can no longer be added. */
+    suspend fun markSigned(report: SignedReport, endedAt: Long) {
+        db.withTransaction {
+            val inspection = checkNotNull(db.inspections().get(report.inspectionId)) { "Inspection not found" }
+            check(inspection.status == InspectionStatus.DRAFT) { "Inspection is already signed" }
+            db.reports().insert(report)
+            db.inspections().update(inspection.copy(status = InspectionStatus.SIGNED, endedAt = endedAt))
+        }
+    }
 }
 
 /** The one way modules add findings, so a finding and its evidence are written together. */

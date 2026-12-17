@@ -2,6 +2,6 @@
 <paths>
     <!-- Signed report bundles shared through the share sheet. -->
     <files-path name="reports" path="reports/" />
-    <!-- GeoMeasure: the camera app writes the crack photo here; it is deleted after use. -->
-    <cache-path name="geo" path="geo/" />
+    <!-- Throwaway files made only to share or print, such as the room QR sheet. -->
+    <cache-path name="shared" path="shared/" />
 </paths>

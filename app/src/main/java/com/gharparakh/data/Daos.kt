@@ -46,6 +46,9 @@ interface RoomDao {
     @Query("SELECT * FROM rooms WHERE inspectionId = :inspectionId ORDER BY position")
     fun observeForInspection(inspectionId: String): Flow<List<FlatRoom>>
 
+    @Query("SELECT * FROM rooms WHERE inspectionId = :inspectionId ORDER BY position")
+    suspend fun listForInspection(inspectionId: String): List<FlatRoom>
+
     @Query("SELECT * FROM rooms WHERE inspectionId = :inspectionId AND code = :code")
     suspend fun findByCode(inspectionId: String, code: String): FlatRoom?
 }
