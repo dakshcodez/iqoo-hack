@@ -328,7 +328,10 @@
     <string name="plan_open_hint">हर नंबर वाली पिन एक खामी है। खोलने के लिए पिन पर टैप करें।</string>
     <string name="plan_place_hint">%2$s में जहाँ %1$s है, वहाँ टैप करें।</string>
     <string name="plan_done">हो गया</string>
-    <string name="plan_unplaced">%1$d खोखली पिन सिर्फ़ कमरा दिखाती हैं। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</string>
+    <plurals name="plan_unplaced">
+        <item quantity="one">%1$d खोखली पिन सिर्फ़ कमरा दिखाती है। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</item>
+        <item quantity="other">%1$d खोखली पिन सिर्फ़ कमरा दिखाती हैं। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</item>
+    </plurals>
     <string name="plan_schematic_note">यह नक्शे जैसा ढाँचा है, नाप के हिसाब से नहीं: कमरों की सूची के क्रम में हर कमरे का एक डिब्बा। भरी पिन आपने लगाईं; खोखली पिन सिर्फ़ कमरा दिखाती हैं।</string>
     <string name="plan_no_rooms">इस निरीक्षण में कोई कमरा नहीं है।</string>
     <string name="plan_signed_notice">यह निरीक्षण हस्ताक्षरित है, इसलिए पिन नहीं हिल सकतीं।</string>
