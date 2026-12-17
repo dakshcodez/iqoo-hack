@@ -20,6 +20,21 @@ data class Tilt(
  * TYPE_ROTATION_VECTOR.
  */
 object Level {
+    /**
+     * Gravity in the phone's frame (as an accelerometer reports it, +g along "up") from an
+     * Android rotation vector (x, y, z and optionally w of the unit quaternion). This is the
+     * bottom row of the device-to-world rotation matrix times g, the same as
+     * SensorManager.getRotationMatrixFromVector followed by taking R[6], R[7], R[8].
+     */
+    fun gravityFromRotationVector(x: Double, y: Double, z: Double, w: Double? = null, g: Double = 9.80665): DoubleArray {
+        val qw = w ?: sqrt(maxOf(0.0, 1.0 - x * x - y * y - z * z))
+        return doubleArrayOf(
+            2 * (x * z - qw * y) * g,
+            2 * (y * z + qw * x) * g,
+            (1 - 2 * (x * x + y * y)) * g,
+        )
+    }
+
     /** Phone lying flat on a floor or worktop: both angles are 0 when level. */
     fun flat(gx: Double, gy: Double, gz: Double): Tilt = Tilt(
         pitchDeg = Math.toDegrees(atan2(gy, sqrt(gx * gx + gz * gz))),

@@ -9,6 +9,22 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class GeoTest {
+
+    @Test
+    fun rotationVectorGivesGravity() {
+        // Identity: phone flat, screen up, so gravity reads +g on z.
+        val flat = Level.gravityFromRotationVector(0.0, 0.0, 0.0)
+        assertEquals(0.0, flat[0], 1e-9); assertEquals(0.0, flat[1], 1e-9); assertEquals(9.80665, flat[2], 1e-9)
+        // 90 degrees about x: phone upright in portrait, gravity along +y.
+        val h = sin(Math.PI / 4)
+        val up = Level.gravityFromRotationVector(h, 0.0, 0.0, cos(Math.PI / 4))
+        assertEquals(0.0, up[0], 1e-9); assertEquals(9.80665, up[1], 1e-9); assertEquals(0.0, up[2], 1e-9)
+        // w left out is recovered from the unit norm, and the wall level then reads 0.
+        val tilt = Level.onWall(up[0], up[1], up[2])
+        assertEquals(0.0, tilt.rollDeg, 1e-6)
+        val implicit = Level.gravityFromRotationVector(h, 0.0, 0.0)
+        assertEquals(up[1], implicit[1], 1e-9)
+    }
     private val g = 9.81
 
     @Test
