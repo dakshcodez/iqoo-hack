@@ -120,6 +120,11 @@ Setup: `main` at a8adf52 plus R8 minification, resource shrinking and ABI filter
 Result: release APK 13.4 MB for arm64 (15.8 MB for x86_64). Debug APK 99.5 MB (arm64 + x86_64, not shrunk); for comparison, the debug APK of `livescan/core` (all open branches merged, three ABIs) was 149.6 MB. On the shrunk build every step worked: the crack model loaded and ran on CPU, the tap screen listened, signing produced a .gpr and the Verifier passed all checks (key level SOFTWARE on the emulator, as expected). No crash in logcat.
 Notes / failures: emulator only; to repeat on the Galaxy F34 and the iQOO Z10. Open branches (VoiceGuide's LiteRT-LM in particular) were not part of this check and need a release-build run after they merge. Also found and fixed: the sign screen did not notice a fingerprint added in Settings while the app was open.
 
+### Build: release APK size after every module merged (2026-12-17, dev laptop, Daksh)
+Setup: `main` at 5815a44 (VoiceGuide with LiteRT-LM, VisionInspect scene models, Live Scan and the floor plan merged). `./gradlew assembleRelease`, size from `ls -l`.
+Result: release APK 37,936,067 bytes (37.9 MB) for arm64, up from 13.4 MB in the entry above. The growth is the LiteRT-LM native library and the bundled scene models (wall/floor segmenter, object detector). The Qwen3 model pack (343 MB) is not in the APK.
+Notes / failures: the release build with the LLM was run on the emulator (x86_64) in the VoiceGuide entry; the arm64 APK still has to be installed and run on both phones.
+
 ## About screen
 
 ### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
@@ -144,6 +149,11 @@ Result:
 - The printable A4 sheet (6 codes) was pulled off the phone, rendered with `pdftoppm` and decoded with `zbarimg`, an independent decoder: all 6 payloads read correctly. The code on the phone's screen also decoded with `zbarimg`.
 Notes / failures: one scan, from a screen, not a printed sticker on a door frame. Not yet tested: printed codes in a real room, low light with the torch, the iQOO Z10.
 
+### SpatialPin: floor plan and pins (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: JVM `PlanLayoutTest` (layouts for 1 to 12 rooms, pins). Instrumented `ReportPdfTest` with two findings carrying plan points, in English and Hindi. In the app: open Floor plan from the room hub of an inspection with six rooms and four findings, place one finding's pin from its screen, tap in another room, tap the placed pin; then the same in Hindi.
+Result: 5/5 JVM and 3/3 instrumented tests pass. The rooms tile the plan with no gap or overlap for every count from 1 to 12. The PDF's first page shows the plan with pins numbered as the findings below it, filled where placed and hollow otherwise. In the app the placed pin moved where tapped; a tap in another room was ignored; tapping the pin opened its finding (from GeoMeasure, as expected); the Hindi screen read correctly.
+Notes / failures: first try drew unplaced pins over the room's bottom edge and a placed pin under a hollow one; both fixed. Not yet tried on a phone.
+
 ## GeoMeasure
 
 ### GeoMeasure: level sensor on the phone (2026-12-17, iQOO Z10 I2407, Prakartii)
@@ -164,7 +174,15 @@ Notes / failures: synthetic only, and **no accuracy claim**. The 50 ms re-arm, t
 
 ## VoiceGuide
 
-_No results yet._
+### VoiceGuide: JVM tests of the parsers and the summary check (2026-12-17, laptop, Daksh)
+Setup: `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.*'` on `voice/llm` with the review fixes. A scripted fake stands in for the LLM; no model runs in these tests.
+Result: 60 tests pass (keyword parser 27, intent validator 10, LLM parser 13, summary 10). They cover English, Hindi and Hinglish commands, negation, room names and numbers, "kamra" meaning the current room, "kitchen se bedroom 2" picking the bedroom, "split AC" not being a crack, the LLM's JSON checks, a retry when its type contradicts the words said, a fallback to the keyword parser when the native library is missing, and invented numbers (digits and number words) in the summary.
+Notes / failures: parser accuracy on real speech is not measured here. Speech recognition and Qwen3-0.6B timing on the phones are still to log. Recognition now uses only Android's on-device recogniser, so which phones offer it, and for which languages, also needs checking on each phone.
+
+### VoiceGuide: release build with the LLM on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: `./gradlew assembleRelease -Pgharparakh.abis=x86_64` (R8) installed on the emulator; the Qwen3-0.6B pack downloaded from the litert-community repo (SHA-256 matched `docs/licenses.md`) and pushed to `files/models/`. Typed "big crack on the kitchen wall" with the LLM switched on, and "is kamre mein seelan hai" with the keyword parser.
+Result: the first release build aborted natively on the first LLM call: R8 had renamed LiteRT-LM getters that its JNI code calls by name (`NoSuchMethodError SamplerConfig.getTopK()`). A keep rule for `com.google.ai.edge.litertlm.**` fixed it. After that: pack hash check 4.2 s, model load 15.3 s, one generation 49.2 s, 64.6 s end to end; the result was a crack in the Kitchen on the wall with the note as said. The keyword parser answered in 14 ms and put the "kamra" sentence in the current room. Release APK for x86_64 grew from 15.8 MB to 33.3 MB with the LiteRT-LM native library.
+Notes / failures: emulator timings on the laptop CPU under emulation, not phone numbers; to measure on the iQOO Z10 and the Galaxy F34. The emulator's on-device recogniser returned a generic error for held-to-talk with no audio input.
 
 ## Live Scan
 
@@ -172,6 +190,11 @@ _No results yet._
 Setup: Live Scan on the emulator's virtual room scene; camera, microphone and rotation vector together.
 Result: runs without crashing; status shows fps, model and scene times, app heap 22 to 24 MB, battery 25 °C, thermal none, headroom 0.90; a CSV row per second goes to `files/telemetry/`. Emulator speed (1 fps, model 2 to 3.5 s) says nothing about a phone.
 Notes / failures: detection boxes spilled over the controls below the preview (now clipped). The surface model marked the virtual scene's hazy window and wood floor as possible damp, the known false positive on rendered scenes. Not yet run on the iQOO; the 10-minute soak and the thermal back-off under real heat are not measured.
+
+### Live Scan: review fixes on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: debug build of `livescan/core` merged with `main`, on the emulator's virtual scene. A capture at full rate. Home, wait 8 s, back. Battery temperature set with `adb shell dumpsys battery set temp` to 48.0 °C, then 45.5, then 41.5, then reset, with a capture while paused.
+Result: the capture at full rate saved a photo with 2 marked areas from a freshly analysed frame, and the screen said so. No CSV rows were written in the 8 s away, and rows resumed on return. At 48.0 °C vision paused within a second: the banner showed, the boxes went, and the CSV rows logged no fps or model time with `PAUSED`. A capture while paused saved the photo with 0 marked areas, not the old boxes. At 45.5 °C it went to `HALF`, not `FULL` (hysteresis), and at 41.5 °C back to `FULL`. Emulator rate 1 to 3 fps, surface model 590 to 950 ms per frame, scene models about 1.0 to 1.3 s.
+Notes / failures: the first try still logged the last frame's numbers while paused, because a frame already being analysed finished after the pause; frames are now dropped while paused. Battery temperature was simulated; real heat on the iQOO and the 10-minute soak are still to run.
 
 ## Device audit
 

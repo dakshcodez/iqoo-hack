@@ -112,4 +112,16 @@ class LatencyTracker(private val name: String) {
             if (count % 100 == 0) Log.d(LOG_TAG, "$name latency avg=%.1fms last=%.1fms".format(averageMs, lastMs))
         }
     }
+
+    /**
+     * Records a latency measured elsewhere (an event that ends on another thread, such as speech
+     * recognition) and logs it, with [detail] for context. For rare events, so every one is logged.
+     */
+    @Synchronized
+    fun record(ms: Double, detail: String = "") {
+        lastMs = ms
+        totalMs += ms
+        count++
+        Log.i(LOG_TAG, "$name latency %.1fms avg=%.1fms n=$count $detail".format(ms, averageMs).trim())
+    }
 }

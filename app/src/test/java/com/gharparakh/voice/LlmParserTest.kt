@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A scripted model: returns its replies in order and records the prompts it saw. */
-class FakeLlm(vararg replies: String, private val error: Exception? = null) : LlmEngine {
+class FakeLlm(vararg replies: String, private val error: Throwable? = null) : LlmEngine {
     private val queue = ArrayDeque(replies.toList())
     val prompts = mutableListOf<String>()
     override val label = "fake"
@@ -84,6 +84,24 @@ class LlmParserTest {
         assertEquals(VoiceIntent.CapturePhoto, r.intent)
         assertTrue(r.llmFailure!!.contains("model not loaded"))
         assertEquals(1, llm.prompts.size)
+    }
+
+    @Test fun aTypeThatContradictsTheWordsIsRetried() = runTest {
+        val llm = FakeLlm(
+            """{"intent":"add_finding","type":"crack","note":"seelan"}""",
+            """{"intent":"add_finding","type":"damp_patch","note":"seelan"}""",
+        )
+        val r = LlmParser(llm).parse("yahan seelan hai", ctx)
+        assertEquals(ParserKind.LLM, r.parser)
+        assertEquals(FindingType.DAMP_PATCH, (r.intent as VoiceIntent.AddFinding).type)
+        assertTrue(llm.prompts[1].contains("does not match"))
+    }
+
+    @Test fun aMissingNativeLibraryFallsBackToKeywords() = runTest {
+        val llm = FakeLlm(error = UnsatisfiedLinkError("no litertlm_jni"))
+        val r = LlmParser(llm).parse("deewar mein daraar hai", ctx)
+        assertEquals(ParserKind.KEYWORD, r.parser)
+        assertEquals(FindingType.CRACK, (r.intent as VoiceIntent.AddFinding).type)
     }
 
     @Test fun modelSayingUnknownFallsBack() = runTest {

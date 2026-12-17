@@ -5,9 +5,8 @@
     <string name="voice_grant">Allow microphone</string>
     <string name="voice_hold_to_talk">Hold to talk</string>
     <string name="voice_listening">Listening… let go when done</string>
-    <string name="voice_no_stt">This phone has no speech recogniser. Type the finding instead.</string>
-    <string name="voice_stt_on_device">Speech: on-device recogniser</string>
-    <string name="voice_stt_prefer_offline">Speech: phone recogniser, offline preferred. Offline is not guaranteed on every phone.</string>
+    <string name="voice_no_stt">This phone has no on-device speech recogniser, so the microphone is off: GharParakh never sends your voice to an online recogniser. Type the finding instead.</string>
+    <string name="voice_stt_on_device">Speech: on-device recogniser. Your voice stays on this phone.</string>
     <string name="voice_lang_en">English</string>
     <string name="voice_lang_hi">हिन्दी</string>
     <string name="voice_type_hint">Or type it, e.g. kitchen mein seelan hai</string>
@@ -70,4 +69,14 @@
     <string name="voice_summary_confirm">Confirm summary</string>
     <string name="voice_summary_confirmed">Confirmed for this session. The signed report does not include summaries yet.</string>
     <string name="voice_limits">A voice finding is what you said, saved only after you confirm. Speech recognition can mishear, so check the card first.</string>
+    <string name="voice_err_network">the recogniser tried to use the network</string>
+    <string name="voice_err_audio">microphone problem</string>
+    <string name="voice_err_no_match">no words recognised</string>
+    <string name="voice_err_no_speech">no speech heard</string>
+    <string name="voice_err_permission">no microphone permission</string>
+    <string name="voice_err_busy">recogniser busy</string>
+    <string name="voice_err_language">language pack not on this phone</string>
+    <string name="voice_err_other">recogniser error</string>
+    <string name="voice_stt_pack_hint">Download the offline speech pack for this language in the phone\'s settings (usually under Languages, Speech or Google voice typing). That is a one-time setup; after it, recognition works in airplane mode.</string>
+    <string name="voice_no_room">Not saved: no room is chosen. Name the room ("kitchen mein seelan") or pick one first.</string>
 </resources>

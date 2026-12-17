@@ -111,6 +111,9 @@ class VisionAnalyzer(
             if (!settings.live && !once) return
             if (now - lastRun < settings.minIntervalMs && !once) return
             settings.analyseOnce = false
+            // After a pause or a long back-off interval, the smoother's history shows another
+            // view: start it again so old boxes are not carried into this frame.
+            if (now - lastRun > STALE_AFTER_MS) smoother.reset()
             lastRun = now
             val t0 = SystemClock.elapsedRealtimeNanos()
 
@@ -196,6 +199,10 @@ class VisionAnalyzer(
     }
 
     fun reset() = smoother.reset()
+
+    private companion object {
+        const val STALE_AFTER_MS = 1500L
+    }
 
     /**
      * Stops the scene thread. [afterScene] runs on it once any in-flight pass is done, so the

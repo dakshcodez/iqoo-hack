@@ -23,16 +23,26 @@ object ThermalGovernor {
     const val MIN_HALF_INTERVAL_MS = 66L
     const val PAUSED_INTERVAL_MS = Long.MAX_VALUE / 4
 
-    fun decide(level: ThermalLevel, batteryC: Float?): BackoffDecision {
+    /** A battery threshold must be undercut by this much before the rate steps back up, so 42.9 ↔ 43.0 °C does not flip every second. */
+    const val BATTERY_HYSTERESIS_C = 1f
+
+    /**
+     * [current] is the rate in force now, for hysteresis on the battery signal: once halved or
+     * paused by temperature, the rate only recovers below the threshold minus
+     * [BATTERY_HYSTERESIS_C]. The thermal status has its own steps and needs none.
+     */
+    fun decide(level: ThermalLevel, batteryC: Float?, current: VisionRate = VisionRate.FULL): BackoffDecision {
         val byStatus = when (level) {
             ThermalLevel.NONE, ThermalLevel.LIGHT -> VisionRate.FULL
             ThermalLevel.MODERATE -> VisionRate.HALF
             ThermalLevel.SEVERE, ThermalLevel.CRITICAL -> VisionRate.PAUSED
         }
+        fun over(threshold: Float, rate: VisionRate) =
+            batteryC != null && batteryC >= threshold - (if (current.ordinal >= rate.ordinal) BATTERY_HYSTERESIS_C else 0f)
         val byBattery = when {
             batteryC == null -> VisionRate.FULL
-            batteryC >= BATTERY_PAUSE_C -> VisionRate.PAUSED
-            batteryC >= BATTERY_HALF_C -> VisionRate.HALF
+            over(BATTERY_PAUSE_C, VisionRate.PAUSED) -> VisionRate.PAUSED
+            over(BATTERY_HALF_C, VisionRate.HALF) -> VisionRate.HALF
             else -> VisionRate.FULL
         }
         return if (byBattery.ordinal > byStatus.ordinal) {

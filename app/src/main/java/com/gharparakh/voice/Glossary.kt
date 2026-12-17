@@ -42,7 +42,7 @@ object Glossary {
     // ---- Defects --------------------------------------------------------------------------------
 
     private val crack = listOf(
-        "crack*", "fissure*", "fracture*", "hairline", "split*",
+        "crack*", "fissure*", "fracture*", "hairline", "split", "splits",
         "daraar*", "darar*", "darrar*", "daraad*", "chatak*", "phat gay*", "fat gay*", "phata hua", "fata hua",
         "phati hui", "fati hui", "दरार*", "क्रैक*", "क्रेक*", "फटा", "फटी", "फटे", "फट गया", "फट गई", "फट गयी", "चटक*",
     )
@@ -152,9 +152,17 @@ object Glossary {
         "BAL" to listOf("balcony", "balconi", "balkani", "balkoni", "chhajja", "terrace", "बालकनी", "छज्जा"),
         "BA" to listOf("bathroom*", "bath room", "bath", "toilet*", "washroom*", "restroom", "wc", "snanghar",
             "gusalkhana", "ghusalkhana", "बाथरूम", "टॉयलेट", "शौचालय", "स्नानघर", "गुसलखाना", "वॉशरूम"),
-        "BR" to listOf("bedroom*", "bed room", "kamra", "kamre", "kamara", "shayan kaksh", "कमरा", "कमरे",
-            "बेडरूम", "शयनकक्ष", "शयन कक्ष"),
+        "BR" to listOf("bedroom*", "bed room", "shayan kaksh", "बेडरूम", "शयनकक्ष", "शयन कक्ष"),
     )
+
+    /**
+     * "Kamra" just means "room": "is kamre mein seelan hai" names no room (the current one is
+     * meant). Only with a number ("doosra kamra", "kamra 2") does it pick a numbered bedroom.
+     */
+    val genericRoomWords: List<String> = listOf("kamra", "kamre", "kamara", "कमरा", "कमरे")
+
+    /** Words right after a room that make it the starting point, not the target: "kitchen se bedroom". */
+    val fromWords: Set<String> = setOf("se", "से")
 
     /** Number words next to a room word: "bedroom 2", "doosra kamra", "बेडरूम दो". */
     val numberWords: Map<String, Int> = mapOf(

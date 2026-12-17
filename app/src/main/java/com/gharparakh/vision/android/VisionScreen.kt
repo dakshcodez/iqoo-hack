@@ -134,6 +134,24 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
 class VisionCamera internal constructor(val imageCapture: ImageCapture) {
     internal var surfaceRequest by mutableStateOf<SurfaceRequest?>(null)
     internal var camera by mutableStateOf<Camera?>(null)
+    internal var analysis: ImageAnalysis? = null
+    internal var attachAnalyzer: (ImageAnalysis) -> Unit = {}
+    private var analysing = true
+
+    /**
+     * Detaches the analyzer while vision is paused (thermal back-off), so CameraX stops
+     * converting every frame to RGBA, and attaches it again on resume. Main thread.
+     */
+    fun setAnalysing(on: Boolean) {
+        analysing = on
+        val a = analysis ?: return
+        if (on) attachAnalyzer(a) else a.clearAnalyzer()
+    }
+
+    internal fun bound(a: ImageAnalysis) {
+        analysis = a
+        if (analysing) attachAnalyzer(a)
+    }
 }
 
 /**
@@ -172,7 +190,8 @@ fun rememberVisionCamera(vm: VisionViewModel): VisionCamera {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
-                .also { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.attachAnalyzer = { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.bound(analysis)
             provider?.unbindAll()
             cam.camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, cam.imageCapture)
         }, ContextCompat.getMainExecutor(context))
