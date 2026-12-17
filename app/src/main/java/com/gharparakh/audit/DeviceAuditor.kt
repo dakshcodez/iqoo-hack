@@ -464,7 +464,8 @@ class DeviceAuditor(
             val input = ByteBuffer.allocateDirect(CrackClassifier.SIZE * CrackClassifier.SIZE * 3 * 4).order(ByteOrder.nativeOrder())
             val fb = input.asFloatBuffer()
             for (i in 0 until fb.capacity()) fb.put(i, ((i * 31) % 256).toFloat()) // fixed pattern, not a real photo
-            val output = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            // Room for the 1-output crack model and the 3-class ok/crack/damp model alike.
+            val output = ByteBuffer.allocateDirect(4 * MAX_OUTPUTS).order(ByteOrder.nativeOrder())
             repeat(ML_WARMUP) { model.run(listOf(input), listOf(output)) }
             val wall = mutableListOf<Double>()
             val native = mutableListOf<Double>()
@@ -523,6 +524,7 @@ class DeviceAuditor(
         const val RATE_WINDOW_MS = 5_000L
         const val ML_WARMUP = 3
         const val ML_RUNS = 20
+        const val MAX_OUTPUTS = 8
         val CAPTURE_RATES = listOf(8_000, 16_000, 22_050, 44_100, 48_000, 96_000)
         val RATE_SENSORS = listOf(
             Sensor.TYPE_ACCELEROMETER to "accelerometer",
