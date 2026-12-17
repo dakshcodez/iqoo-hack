@@ -31,7 +31,7 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
 | SpatialPin: QR room tags, printable sheet, room list, floor plan with pins | On `main`. QR tags checked on the Galaxy F34; floor plan and PDF plan checked on the emulator. Imported plan images not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
-| VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10; detection quality on real flats not yet measured |
+| VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10 and the Galaxy F34. On real walls the damp score over-fires (whole-view rule added); detection quality on real flats not yet measured |
 | GeoMeasure | On `main`: level, flatness, crack width from a card or the printed marker (corners in any order). Not yet measured on a phone |
 | VoiceGuide | On `main`: on-device speech only, keyword parser, Qwen3-0.6B parser and summary draft from a model pack. LLM checked in a release build on the emulator |
 | Device audit | On `main`; run on the iQOO Z10 (see `docs/device-audit.md`) |
@@ -219,7 +219,8 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
   - An older 1-output crack model is still accepted; then the damp rule runs instead.
 - **Tiles:** each frame is cut into overlapping squares (3 across, 25% overlap) and each square is scored.
   - Crack squares at or above 0.6 and damp squares at or above 0.7 are kept. Touching squares merge into one box, scored by its best square.
-  - If more than half the squares score as cracks, the frame is a busy texture and no crack boxes are drawn. Damp may cover most of the frame.
+  - If more than half the squares score as cracks, the frame is a busy texture and no crack boxes are drawn.
+  - If more than half the squares judged for damp score as damp, no damp box is drawn and the screen asks the user to step back: a damp patch must stand out from clean wall around it. On the Galaxy F34, plain white walls indoors scored 90 to 100% damp across the whole view.
 - **Scene context:** two Google models (Apache-2.0) run on their own thread about once a second, on CPU through the LiteRT `Interpreter`. Each defect frame uses the latest result.
   - DeepLabV3+ ADE20K-32 segmenter: wall, floor, ceiling, door, window, cabinet ... per pixel.
   - EfficientDet-Lite0 COCO detector: sink, toilet, fridge, oven, microwave, TV, furniture.

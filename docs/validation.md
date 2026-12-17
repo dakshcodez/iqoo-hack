@@ -24,6 +24,11 @@ Setup: `TapFeatureParityTest` runs the Kotlin onset detector and `tapfeat-v1` ex
 Result: onset sample indices identical; all 42 features within 1e-6.
 Notes / failures: this checks that training and the app compute the same features. It says nothing about accuracy. No real tap recordings exist yet, so there is **no TapSound accuracy number**.
 
+### TapSound: first knocks on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: release build, Tap test, phone on the floor, knocks with a coin about 1 s apart within 30 cm. Spot A: a floor tile known to be solid. Spot B: a wooden surface as a hollow stand-in (no known hollow tile nearby).
+Result: noise floor -50 to -52 dBFS on VOICE_RECOGNITION at 48 kHz; result 224 to 236 ms after the tap, processing 17 to 29 ms. Spot A: Solid, 76% (median of 3 taps); one knock clipped the microphone and the new message said it was not counted. Spot B: Hollow, 77% (median of 3), saved as a Hollow tile finding with its recording. Opening the screen and the Live Scan screen each logged one stray "Hollow 80%" from handling sounds before any knock.
+Notes / failures: one solid and one hollow spot, and the hollow one was wood, not a tile; this shows the path works on the phone, not accuracy. The uncalibrated rule calls stray handling sounds hollow; a "New spot" before knocking avoids it. Recorded taps on real hollow tiles are still needed to fit the rule.
+
 ## VisionInspect
 
 ### VisionInspect: crack patch classifier on held-out METU crops (2026-12-17, dev laptop CPU, Prakartii)
@@ -96,6 +101,11 @@ Setup: same release build. Camera scan in the Living room with the phone lying o
 Result: the camera ran at 16 to 18 fps (analysis frames), every frame was skipped as blurred or dark so the surface model did not run, and the scene models took 560 ms per pass. Capture saved the photo as a finding with 0 marked areas. The device audit on the same phone timed the surface model at 6.84 ms median per 224x224 tile on the CPU.
 Notes / failures: this checks the capture path on real hardware, not detection; a run pointed at real walls is still to do.
 
+### VisionInspect: real walls on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: release build from `main` after PR #19, Camera scan in Live mode, phone held 30 to 50 cm from plain white plastered walls in indoor light at night. Screenshots over adb every few seconds; one capture.
+Result: the surface model ran at 143 to 192 ms per frame (all tiles), 5 to 8 fps; the segmenter named the view "Wall". On a plain wall with a soft shadow the whole frame was marked "Possible damp on wall" at 100%, and the capture saved it as a Damp-like patch finding (deleted in review before signing). On a second, evenly lit stretch of plain wall with pen marks, most of the frame was again marked possible damp at 90 to 95%; the pen lines were not marked as cracks. A desk, a shelf and a chair got no boxes. After the whole-view rule (DECISIONS.md), one small "possible damp 84%" box still appeared on plain wall in one sampled frame; the same plain wall could not be re-checked because it then read as blurred (a featureless wall has almost no texture for the sharpness check) and the model did not run. In that blurred view the segmenter's chips read Wall, Furniture and Mirror.
+Notes / failures: a false-positive rate this high would mark most walls in a demo; the whole-view rule hides the worst of it but does not fix the model. The damp class needs phone photos of clean walls as negatives. No real crack or damp patch was available to test true positives.
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
@@ -117,6 +127,11 @@ Result: 15 tests pass: valid bundle; one changed character fails the hash and th
 Setup: instrumented `ReportPdfTest` builds a signed bundle with a drawn photo and overlay, three rooms and eight findings (one with a 40-sentence note), in English and in Hindi, makes the PDF and renders every page back with `PdfRenderer` to PNG for a visual check. JVM `PdfSourceReaderTest` covers the hash checks. Then in the app: "Share PDF copy" on a report signed before the PDF existed, and "Share as PDF" in the Verifier.
 Result: 3/3 instrumented and 5/5 JVM tests pass. 5 pages each; the long note breaks across pages; the overlay sits on its photo; Hindi labels, dates and Devanagari render correctly. In the app the PDF for a one-photo report was made in 231 ms (534 kB before the image size was lowered to 1.8 px per point), the camera photo came out upright, and the share sheet opened from both screens. After the tamper test the Verifier hides "Share as PDF".
 Notes / failures: the first Hindi run came out in English: inside `Configuration().apply { }`, a bare `locale` named the Configuration's own field. Fixed. Not yet tried on a phone.
+
+### TrustReport: a report with photos and recordings, signed and checked on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: release build. Inspection "F34 phone check" with 4 findings after review (a voice crack, a voice plumbing fault, a camera capture, a hollow tap) and 3 evidence files (photo, overlay, tap recording). Signed with a real fingerprint, then Verify on this phone, then the tamper test.
+Result: key generated in the TEE in 285 ms with a 5-certificate chain; signing 16 ms after the fingerprint; report.json 4,035 bytes; bundle 4.0 MB; PDF copy made in 527 ms, 264 kB. Verifier: Valid, all checks pass, evidence 3/3 unchanged, key in secure hardware (TEE), signing phone samsung SM-E346B. Tamper test ('F' to 'G' in the flat label): Invalid, hash and signature checks fail, evidence still 3/3.
+Notes / failures: the PDF could not be pulled to the laptop (app-private storage in a release build), so its layout was not re-checked on the phone. The second phone as the verifier is still to do.
 
 ## Build
 
@@ -220,6 +235,11 @@ Notes / failures: detection boxes spilled over the controls below the preview (n
 Setup: debug build of `livescan/core` merged with `main`, on the emulator's virtual scene. A capture at full rate. Home, wait 8 s, back. Battery temperature set with `adb shell dumpsys battery set temp` to 48.0 °C, then 45.5, then 41.5, then reset, with a capture while paused.
 Result: the capture at full rate saved a photo with 2 marked areas from a freshly analysed frame, and the screen said so. No CSV rows were written in the 8 s away, and rows resumed on return. At 48.0 °C vision paused within a second: the banner showed, the boxes went, and the CSV rows logged no fps or model time with `PAUSED`. A capture while paused saved the photo with 0 marked areas, not the old boxes. At 45.5 °C it went to `HALF`, not `FULL` (hysteresis), and at 41.5 °C back to `FULL`. Emulator rate 1 to 3 fps, surface model 590 to 950 ms per frame, scene models about 1.0 to 1.3 s.
 Notes / failures: the first try still logged the last frame's numbers while paused, because a frame already being analysed finished after the pause; frames are now dropped while paused. Battery temperature was simulated; real heat on the iQOO and the 10-minute soak are still to run.
+
+### Live Scan: 77 s on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: release build, Live Scan from a signed inspection (nothing saved), phone held at a wall, on charge at 100%. Telemetry CSV pulled from `files/telemetry/`.
+Result: 74 rows over 77.6 s. Analysis fps median 5 (4 to 18); surface model median 170.6 ms per frame (159.8 to 205.1); scene models median 298 ms (230 to 640); app heap median 25 MB (max 38.5); free memory 844 to 1,089 MB; battery 32.2 °C throughout, thermal status NONE, headroom 0.65 to 0.75, rate FULL the whole time.
+Notes / failures: too short and too cool to exercise the back-off; the 10-minute soak is still to run, ideally off the charger.
 
 ## Device audit
 
