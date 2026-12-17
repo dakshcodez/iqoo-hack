@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
@@ -111,6 +112,11 @@ class SignShareViewModel(
         _state.update { it.copy(summary = summary, done = done) }
     }
 
+    /** The user may add a fingerprint in Settings and come back, so this is re-read on resume. */
+    fun refreshAvailability(availability: SigningAvailability) {
+        _state.update { it.copy(availability = availability) }
+    }
+
     fun sign(unlock: suspend (Signature) -> AuthOutcome) {
         if (_state.value.step != null) return
         _state.update { it.copy(error = null) }
@@ -136,6 +142,10 @@ fun SignShareScreen(inspectionId: String, onBack: () -> Unit, onVerify: (uri: St
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val done = state.done
+    LifecycleResumeEffect(vm) {
+        vm.refreshAvailability(signingAvailability(context))
+        onPauseOrDispose { }
+    }
 
     val promptTitle = stringResource(R.string.sign_prompt_title)
     val promptSubtitle = stringResource(R.string.sign_prompt_subtitle)
