@@ -130,6 +130,46 @@ class LlmParserTest {
         assertTrue(llm.prompts.isEmpty())
     }
 
+    @Test fun aReplyCutOffWhileThinkingFallsBack() = runTest {
+        // Ran out of tokens inside <think>: a JSON-looking guess in there is not an answer.
+        val llm = FakeLlm(
+            "<think>maybe {\"intent\":\"set_room\",\"room\":\"KIT\"} or",
+            "<think>still thinking",
+        )
+        val r = LlmParser(llm).parse("nal tapak raha hai", ctx)
+        assertEquals(ParserKind.KEYWORD, r.parser)
+        assertEquals(FindingType.OTHER, (r.intent as VoiceIntent.AddFinding).type)
+        assertTrue(r.llmFailure!!.contains("no JSON"))
+    }
+
+    @Test fun anInventedTypeIsRetriedThenTheKeywordTypeIsUsed() = runTest {
+        val llm = FakeLlm(
+            """{"intent":"add_finding","type":"plumbing","note":"nal tapak raha hai"}""",
+            """{"intent":"add_finding","type":"leak","note":"nal tapak raha hai"}""",
+        )
+        val r = LlmParser(llm).parse("bathroom ka nal tapak raha hai", ctx.copy(rooms = ctx.rooms + RoomRef("BA1", "Bathroom 1")))
+        assertEquals(ParserKind.KEYWORD, r.parser)
+        val i = r.intent as VoiceIntent.AddFinding
+        assertEquals(FindingType.OTHER, i.type)
+        assertEquals("BA1", i.roomCode)
+        assertTrue(llm.prompts[1].contains("plumbing"))
+    }
+
+    @Test fun fencedJsonWithTrailingExplanationIsUsed() = runTest {
+        val llm = FakeLlm(
+            "```json\n{\"intent\":\"add_finding\",\"type\":\"damp_patch\",\"note\":\"seelan\",}\n```\n" +
+                "Note: I used {damp_patch} because seelan means damp.",
+        )
+        val r = LlmParser(llm).parse("yahan seelan hai", ctx)
+        assertEquals(ParserKind.LLM, r.parser)
+        assertEquals(FindingType.DAMP_PATCH, (r.intent as VoiceIntent.AddFinding).type)
+    }
+
+    @Test fun promptListsEverySurfaceTheValidatorAccepts() {
+        val p = IntentPrompt.system(ctx)
+        Glossary.surfaces.forEach { (label, _) -> assertTrue(label, p.contains(label)) }
+    }
+
     @Test fun promptListsTheRoomsAndTypesOfThisInspection() {
         val p = IntentPrompt.system(ctx)
         assertTrue(p.contains("KIT = Kitchen"))
@@ -215,6 +255,40 @@ class IntentValidatorTest {
         assertNull(i.surface)
         val j = valid("""{"intent":"add_finding","type":"crack","surface":"wall"}""", "deewar mein crack") as VoiceIntent.AddFinding
         assertEquals("wall", j.surface)
+    }
+
+    @Test fun thinkTagsAreSkippedEvenWithBracesInside() {
+        val raw = "<think>The JSON should look like {\"intent\": ...}. Kitchen is KIT.</think>\n{\"intent\":\"capture_photo\"}"
+        assertEquals("""{"intent":"capture_photo"}""", IntentValidator.extractJson(raw))
+        assertEquals("""{"intent":"capture_photo"}""", IntentValidator.extractJson("<THINK></THINK>{\"intent\":\"capture_photo\"}"))
+        assertNull(IntentValidator.extractJson("<think>{\"intent\":\"capture_photo\"}"))
+    }
+
+    @Test fun trailingCommaAndMisspelledNamesAreAccepted() {
+        assertEquals(VoiceIntent.CapturePhoto, valid("""{"intent":"capture_photo",}""", "photo"))
+        val i = valid("""{"intent":"Add Finding","type":"hollow-tile","note":"tile khokhli"}""", "tile khokhli") as VoiceIntent.AddFinding
+        assertEquals(FindingType.HOLLOW_TILE, i.type)
+        assertEquals(VoiceIntent.ReadSummary, valid("""{"intent":"read-summary"}""", "summary"))
+    }
+
+    @Test fun nullWrittenAsAStringMeansAbsent() {
+        val i = valid("""{"intent":"add_finding","type":"crack","note":"crack","room":"null","surface":"none"}""", "crack here") as VoiceIntent.AddFinding
+        assertNull(i.roomCode)
+        assertNull(i.surface)
+        invalid("""{"intent":"set_room","room":"none"}""", "go somewhere")
+    }
+
+    @Test fun invalidEnumValuesAreRejectedWithTheValueInTheReason() {
+        assertTrue(invalid("""{"intent":"add_finding","type":"plumbing"}""", "nal tapak").contains("plumbing"))
+        assertTrue(invalid("""{"intent":"report_defect","type":"crack"}""", "crack").contains("report_defect"))
+        assertTrue(invalid("""{"intent":"add_finding","type":"crack","room":"Terrace"}""", "terrace crack").contains("Terrace"))
+    }
+
+    @Test fun newSurfacesAreKept() {
+        val i = valid("""{"intent":"add_finding","type":"crack","note":"platform mein crack","surface":"platform"}""", "platform mein crack") as VoiceIntent.AddFinding
+        assertEquals("platform", i.surface)
+        val j = valid("""{"intent":"add_finding","type":"other","note":"railing hil rahi","surface":"railing"}""", "railing hil rahi") as VoiceIntent.AddFinding
+        assertEquals("railing", j.surface)
     }
 
     @Test fun intentRoundTripsThroughJson() {

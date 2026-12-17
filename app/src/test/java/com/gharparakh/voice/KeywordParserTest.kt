@@ -263,6 +263,31 @@ class KeywordParserTest {
         assertIntent("kitchen se bedroom 2 mein chalo", VoiceIntent.SetRoom("BR2"))
     }
 
+    @Test fun wordsInsideLongerWordsDoNotCount() {
+        assertFinding("stainless steel sink is leaking", FindingType.OTHER) // not a stain
+        assertFinding("the cornice moulding is chipped", FindingType.FINISH_DEFECT) // not mould
+        assertFinding("bathroom mein paani jama hai", FindingType.UNEVEN_SURFACE, room = "BA1") // jama is not jam
+    }
+
+    @Test fun phrasesWithTheirOwnNegationAreDefects() {
+        assertFinding("no earthing in this socket", FindingType.OTHER)
+        assertFinding("no slope in the balcony", FindingType.UNEVEN_SURFACE, room = "BAL")
+        assertNone("no water stains here", NoIntentReason.NEGATED)
+        assertNone("the tap is not leaking", NoIntentReason.NEGATED)
+    }
+
+    @Test fun contextDecidesTheTypeOfStainsAndDamage() {
+        assertFinding("stain on the ceiling", FindingType.DAMP_PATCH, surface = "ceiling")
+        assertFinding("stain on the wall", FindingType.FINISH_DEFECT, surface = "wall")
+        assertFinding("broken tile", FindingType.FINISH_DEFECT, surface = "tile")
+        assertFinding("broken door handle", FindingType.OTHER, surface = "door")
+    }
+
+    @Test fun switchingRoomIsNotASwitchFault() {
+        assertIntent("switch to the kitchen", VoiceIntent.SetRoom("KIT"))
+        assertFinding("kitchen ka switch kharab hai", FindingType.OTHER, room = "KIT")
+    }
+
     @Test fun splitAcIsNotACrack() {
         assertTrue(parse("split AC not cooling").intent !is VoiceIntent.AddFinding || (parse("split AC not cooling").intent as VoiceIntent.AddFinding).type != FindingType.CRACK)
         assertFinding("split in the wall", FindingType.CRACK)

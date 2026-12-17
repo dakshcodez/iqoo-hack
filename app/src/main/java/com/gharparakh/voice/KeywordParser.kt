@@ -97,22 +97,23 @@ class KeywordParser : IntentParser {
             return DefectHit(type, hits.all { isNegated(tokens, it) })
         }
         val out = Glossary.defectPriority.mapNotNull { (type, phrases) -> hit(type, phrases) }.toMutableList()
-        // A leak is damp unless a fixture is named, then it is a plumbing fault (OTHER).
-        val plumbing = TextMatch.findAny(tokens, Glossary.plumbingWords) != null
-        val leakType = if (plumbing) FindingType.OTHER else FindingType.DAMP_PATCH
-        hit(leakType, Glossary.leakWords)?.let { leak ->
-            val existing = out.indexOfFirst { it.type == leakType }
-            if (existing < 0) out += leak
-            else if (out[existing].negated && !leak.negated) out[existing] = leak
+        // Leaks, damage words and stains take their type from what else is said (see the glossary).
+        for (c in Glossary.contextualDefects) {
+            val type = if (TextMatch.findAny(tokens, c.context) != null) c.withContext else c.otherwise
+            hit(type, c.words)?.let { h ->
+                val existing = out.indexOfFirst { it.type == type }
+                if (existing < 0) out += h
+                else if (out[existing].negated && !h.negated) out[existing] = h
+            }
         }
         val order = Glossary.defectPriority.map { it.first }
         return out.sortedBy { order.indexOf(it.type) }
     }
 
     private fun isNegated(tokens: List<String>, hit: TextMatch.Hit): Boolean {
-        // Phrases such as "level nahi" carry their own negation and mean a defect.
+        // Phrases such as "level nahi" or "no earthing" carry their own negation and mean a defect.
         val phraseTokens = tokens.subList(hit.start, hit.end)
-        if (phraseTokens.any { it in Glossary.negationAfter }) return false
+        if (phraseTokens.any { it in Glossary.negationAfter || it in Glossary.negationBefore }) return false
         val before = tokens.subList(maxOf(0, hit.start - 2), hit.start)
         if (before.any { it in Glossary.negationBefore }) return true
         val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 2))
