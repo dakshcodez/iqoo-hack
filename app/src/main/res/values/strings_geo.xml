@@ -12,7 +12,10 @@
     <string name="geo_tilt_axes">pitch %1$.2f° · roll %2$.2f°</string>
     <string name="geo_add_point">Add point</string>
     <string name="geo_clear_points">Clear</string>
-    <string name="geo_points">%1$d points recorded</string>
+    <plurals name="geo_points">
+        <item quantity="one">%1$d point recorded</item>
+        <item quantity="other">%1$d points recorded</item>
+    </plurals>
     <string name="geo_flatness_result">Spread %1$.2f° (about %2$.1f mm per metre); largest lean %3$.1f mm per metre</string>
     <string name="geo_save">Save as finding</string>
     <string name="geo_sensor_info">Sensor: %1$s at %2$.0f Hz (measured)</string>

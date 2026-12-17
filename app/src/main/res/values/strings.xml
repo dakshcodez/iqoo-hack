@@ -4,13 +4,11 @@
     <string name="back">Back</string>
 
     <!-- Home -->
-    <string name="home_tagline">Offline home inspector</string>
     <string name="action_new_inspection">New inspection</string>
     <string name="action_verify_report">Verify a report</string>
     <string name="action_device_audit">Device audit</string>
     <string name="action_about">About and limits</string>
     <string name="home_recent">Recent inspections</string>
-    <string name="home_recent_empty">No inspections yet.</string>
     <string name="status_draft">In progress</string>
     <string name="status_signed">Signed</string>
 
@@ -32,7 +30,6 @@
     <string name="room_balcony">Balcony</string>
 
     <!-- Room hub -->
-    <string name="hub_current_room">Current room</string>
     <string name="hub_scan_room_tag">Scan room QR</string>
     <string name="tool_tap">Tap test</string>
     <string name="tool_vision">Camera scan</string>
@@ -49,7 +46,6 @@
     <string name="title_measure">GeoMeasure</string>
     <string name="title_voice">VoiceGuide</string>
     <string name="title_live">Live Scan</string>
-    <string name="title_room_tag">Room tag</string>
     <string name="title_sign">Sign and share</string>
     <string name="title_verify">Verify a report</string>
     <string name="title_audit">Device audit</string>

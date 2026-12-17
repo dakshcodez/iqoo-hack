@@ -11,7 +11,10 @@
     <string name="geo_tilt_axes">पिच %1$.2f° · रोल %2$.2f°</string>
     <string name="geo_add_point">पॉइंट जोड़ें</string>
     <string name="geo_clear_points">साफ़ करें</string>
-    <string name="geo_points">%1$d पॉइंट दर्ज हुए</string>
+    <plurals name="geo_points">
+        <item quantity="one">%1$d पॉइंट दर्ज हुआ</item>
+        <item quantity="other">%1$d पॉइंट दर्ज हुए</item>
+    </plurals>
     <string name="geo_flatness_result">अंतर %1$.2f° (लगभग %2$.1f mm प्रति मीटर); सबसे ज़्यादा झुकाव %3$.1f mm प्रति मीटर</string>
     <string name="geo_save">खामी के रूप में सहेजें</string>
     <string name="geo_sensor_info">सेंसर: %1$s, %2$.0f Hz (मापा गया)</string>

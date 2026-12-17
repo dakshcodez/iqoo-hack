@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,7 +110,7 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
                 }
             }
             val r = if (points >= 2) flatness.result() else null
-            Text(stringResource(R.string.geo_points, points))
+            Text(pluralStringResource(R.plurals.geo_points, points, points))
             r?.let {
                 Text(stringResource(R.string.geo_flatness_result, it.spreadDeg, it.spreadMmPerMetre, it.maxAbsLeanMmPerMetre))
                 Button(onClick = {

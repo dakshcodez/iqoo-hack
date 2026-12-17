@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -157,7 +158,7 @@ internal fun VerdictCard(result: TapResult?, running: Boolean) {
             } else {
                 Text(verdictText(result.verdict), color = fg, fontSize = 44.sp, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.tap_confidence, pct(result.confidence)), color = fg, fontSize = 20.sp)
-                Text(stringResource(R.string.tap_spot_summary, verdictText(result.verdict), pct(result.confidence), result.tapCount), color = fg, fontSize = 14.sp)
+                Text(pluralStringResource(R.plurals.tap_spot_summary, result.tapCount, verdictText(result.verdict), pct(result.confidence), result.tapCount), color = fg, fontSize = 14.sp)
             }
         }
     }
@@ -233,7 +234,7 @@ private fun CollectPanel(state: TapUiState, vm: TapViewModel) {
                     Text(stringResource(R.string.tap_collect_stop))
                 }
             }
-            state.collectDir?.let { Text(stringResource(R.string.tap_collect_count, state.collected, it), style = MaterialTheme.typography.bodySmall) }
+            state.collectDir?.let { Text(pluralStringResource(R.plurals.tap_collect_count, state.collected, state.collected, it), style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

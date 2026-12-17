@@ -2,8 +2,6 @@
 <!-- TapSound strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
 <resources>
     <string name="tap_hint">Tap the tile or wall with a coin about once a second. Three taps on one spot give a steadier result.</string>
-    <string name="tap_start">Start listening</string>
-    <string name="tap_stop">Stop</string>
     <string name="tap_new_spot">New spot</string>
     <string name="tap_save_finding">Save as finding</string>
     <string name="tap_saved">Saved</string>
@@ -12,7 +10,10 @@
     <string name="tap_verdict_hollow">Hollow</string>
     <string name="tap_verdict_uncertain">Uncertain</string>
     <string name="tap_confidence">%1$d%% confidence</string>
-    <string name="tap_spot_summary">This spot: %1$s, %2$d%% (median of %3$d taps)</string>
+    <plurals name="tap_spot_summary">
+        <item quantity="one">This spot: %1$s, %2$d%% (%3$d tap)</item>
+        <item quantity="other">This spot: %1$s, %2$d%% (median of %3$d taps)</item>
+    </plurals>
     <string name="tap_last_tap">Last tap: %1$s, %2$d%%</string>
     <string name="tap_model">Model: %1$s %2$s</string>
     <string name="tap_model_uncalibrated">The default rule is not yet calibrated on real tiles. Treat results as a guide only.</string>
@@ -22,14 +23,16 @@
     <string name="tap_mic_permission">Tap test needs the microphone. Audio stays on this phone.</string>
     <string name="tap_grant">Allow microphone</string>
     <string name="tap_collect_title">Record training taps</string>
-    <string name="tap_collect_label">Label</string>
     <string name="tap_collect_spot">Spot ID</string>
     <string name="tap_collect_surface">Surface</string>
     <string name="tap_collect_tool">Tool</string>
     <string name="tap_collect_position">Phone position</string>
     <string name="tap_collect_start">Start recording taps</string>
     <string name="tap_collect_stop">Stop recording</string>
-    <string name="tap_collect_count">%1$d taps saved in %2$s</string>
+    <plurals name="tap_collect_count">
+        <item quantity="one">%1$d tap saved in %2$s</item>
+        <item quantity="other">%1$d taps saved in %2$s</item>
+    </plurals>
     <string name="tap_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="tap_save_failed">Could not save the finding. Try again.</string>
     <string name="tap_mic_silenced">The microphone is being used by another app (a call or voice note?). Tap results are paused until it is free.</string>

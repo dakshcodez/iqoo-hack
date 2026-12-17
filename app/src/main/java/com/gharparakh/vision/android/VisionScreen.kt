@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,7 +119,7 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             }
             when (state.saveOutcome) {
                 SaveOutcome.SAVED -> state.lastCapture?.let {
-                    Text(stringResource(R.string.vision_captured, it.detections.size), style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.vision_captured, it.detections.size, it.detections.size), style = MaterialTheme.typography.bodySmall)
                 }
                 SaveOutcome.SIGNED -> Text(stringResource(R.string.vision_save_signed), color = MaterialTheme.colorScheme.error)
                 SaveOutcome.FAILED -> Text(stringResource(R.string.vision_save_failed), color = MaterialTheme.colorScheme.error)
