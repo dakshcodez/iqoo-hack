@@ -2,4 +2,6 @@
 <paths>
     <!-- Signed report bundles shared through the share sheet. -->
     <files-path name="reports" path="reports/" />
+    <!-- Throwaway files made only to share or print, such as the room QR sheet. -->
+    <cache-path name="shared" path="shared/" />
 </paths>
