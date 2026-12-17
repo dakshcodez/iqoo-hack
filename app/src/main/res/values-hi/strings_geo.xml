@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_level_title">लेवल और समतलता</string>
+    <string name="geo_no_sensor">इस फ़ोन में ग्रैविटी या एक्सेलेरोमीटर सेंसर नहीं है।</string>
+    <string name="geo_mode_wall">दीवार</string>
+    <string name="geo_mode_floor">फ़र्श</string>
+    <string name="geo_wall_hint">फ़ोन का पिछला हिस्सा दीवार से सटाकर रखें। उसी दीवार पर कई जगह \"पॉइंट जोड़ें\" दबाएँ।</string>
+    <string name="geo_floor_hint">फ़ोन को फ़र्श या काउंटर पर सीधा रखें।</string>
+    <string name="geo_tilt_value">%1$.1f° (%2$.0f mm प्रति मीटर)</string>
+    <string name="geo_not_on_surface">%1$.0f° झुका है। मापने के लिए फ़ोन को सतह पर सीधा रखें।</string>
+    <string name="geo_tilt_axes">पिच %1$.2f° · रोल %2$.2f°</string>
+    <string name="geo_add_point">पॉइंट जोड़ें</string>
+    <string name="geo_clear_points">साफ़ करें</string>
+    <string name="geo_points">%1$d पॉइंट दर्ज हुए</string>
+    <string name="geo_flatness_result">अंतर %1$.2f° (लगभग %2$.1f mm प्रति मीटर); सबसे ज़्यादा झुकाव %3$.1f mm प्रति मीटर</string>
+    <string name="geo_save">खामी के रूप में सहेजें</string>
+    <string name="geo_sensor_info">सेंसर: %1$s, %2$.0f Hz (मापा गया)</string>
+    <string name="geo_level_limits">यह फ़ोन के सेंसर से की गई शुरुआती जाँच है, सर्वेयर का लेवल नहीं। फ़ोन कवर और असमान पीठ से गलती बढ़ती है।</string>
+    <string name="geo_tap_corners">कार्ड के चारों कोनों पर किसी भी क्रम में टैप करें (4 में से %1$d)</string>
+    <string name="geo_tap_crack">अब दरार के दोनों किनारों पर, उसके आर-पार टैप करें</string>
+    <string name="geo_measured">माप हो गया। पॉइंट बदलने के लिए \"फिर से\" दबाएँ।</string>
+    <string name="geo_width_manual">टैप से चौड़ाई: %1$.2f mm (%2$.2f से %3$.2f mm)</string>
+    <string name="geo_width_auto">अपने-आप चौड़ाई: अधिकतम %1$.2f mm (%2$.2f से %3$.2f mm), माध्य %4$.2f mm</string>
+    <string name="geo_auto_failed">यहाँ अपने-आप दरार नहीं मिली; टैप वाली चौड़ाई ली गई है।</string>
+    <string name="geo_redo">फिर से</string>
+    <string name="geo_width_limits">अनुमानित माप, ढाँचे से जुड़े फ़ैसलों के लिए नहीं। कार्ड दरार के पास दीवार पर सीधा रखा होना चाहिए। फ़ोटो की क्षमता से पतली बाल जैसी दरारें नापी नहीं जा सकतीं।</string>
+    <string name="geo_tab_level">लेवल</string>
+    <string name="geo_tab_width">दरार की चौड़ाई</string>
+    <string name="geo_take_photo">फ़ोटो लें</string>
+    <string name="geo_choose_photo">फ़ोटो चुनें</string>
+    <string name="geo_photo_hint">दरार के पास दीवार पर बैंक कार्ड या छपा हुआ मार्कर सपाट रखें, फिर सीधे सामने से साफ़ फ़ोटो लें।</string>
+    <string name="geo_saved">इस कमरे में सेव हो गया</string>
+    <string name="geo_photo_failed">यह फ़ोटो खुल नहीं सकी।</string>
+    <string name="geo_save_signed">यह निरीक्षण पहले ही साइन हो चुका है, इसमें नई समस्याएँ नहीं जोड़ी जा सकतीं। नया निरीक्षण शुरू करें।</string>
+    <string name="geo_save_failed">माप सेव नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="geo_ref_card">बैंक कार्ड</string>
+    <string name="geo_ref_marker">छपा हुआ मार्कर 50 mm</string>
+    <string name="geo_marker_searching">छपा हुआ मार्कर ढूँढ रहे हैं…</string>
+    <string name="geo_marker_found">छपा हुआ मार्कर अपने-आप मिल गया। देखें कि पीली रेखा उसके कोनों पर है; खुद कोने चुनने के लिए "फिर से" दबाएँ।</string>
+    <string name="geo_marker_not_found">छपा हुआ मार्कर नहीं मिला। कार्ड या मार्कर के चारों कोनों पर टैप करें।</string>
+    <string name="geo_saves_auto">सहेजने पर अपने-आप मापी चौड़ाई (अधिकतम और दायरा) सहेजी जाती है।</string>
+    <string name="geo_saves_tapped">सहेजने पर टैप से मापी चौड़ाई सहेजी जाती है, क्योंकि अपने-आप माप नहीं हो पाया।</string>
+    <string name="geo_saved_note">सहेज लिया। फिर से मापने के लिए "फिर से" दबाएँ।</string>
+</resources>
