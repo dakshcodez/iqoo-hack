@@ -34,7 +34,8 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | VisionInspect | On `main`. Crack model on CPU; not yet run on the iQOO Z10 |
 | GeoMeasure | In review (PR #3) |
 | VoiceGuide, Live Scan, device audit | Placeholder screens |
-| Review screen, About/Models screen | Not built |
+| Finding detail and review screen | Branch `inspect/review`: open, correct and delete findings, set severity, review before signing |
+| About/Models screen | Not built |
 
 ## 2. Stack
 
@@ -147,7 +148,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
   "language": "en",
   "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual"}],
   "findings": [{
-    "id": "uuid", "room": "BR2", "type": "hollow_tile", "source": "tap",
+    "id": "uuid", "room": "BR2", "type": "hollow_tile", "originalType": "other (only if the user changed the type)", "source": "tap",
     "confidence": 0.82, "severity": "medium", "surface": "north wall",
     "plan": {"x": 0.31, "y": 0.64}, "note": "near window",
     "createdAt": "...", "model": "tap-rule-v1",
@@ -288,7 +289,7 @@ fun interface ModelLoader { fun load(modelFile: File, info: ModelInfo, preferred
 ```
 Inspection(id, flatLabel, startedAt, endedAt?, language, appVersion, deviceModel, status[draft|signed])
 Room(id, inspectionId, code, name, tagSource[nfc|qr|manual]?, floorPlanPath?)
-Finding(id, roomId, type, severity, confidence?, source[vision|tap|voice|manual|measure],
+Finding(id, roomId, type, originalType?, severity, confidence?, source[vision|tap|voice|manual|measure],
         planX?, planY?, surfaceLabel?, note, createdAt, modelName?, modelVersion?)
 Media(id, findingId, kind[photo|overlay|audio|plan], path, sha256, createdAt)
 Measurement(id, findingId, kind[crack_width|tilt|flatness], value, unit, low, high, method)
@@ -298,11 +299,14 @@ TapSample(id, label?, spotId, surface, tool, wavPath, features, createdAt)   // 
 
 - Finding types: `crack`, `hollow_tile`, `damp_patch`, `uneven_surface`, `finish_defect`, `other`.
 - Severity (`low`, `medium`, `high`) is set by the user. The app may suggest one but never finalises it.
-- Once an inspection is signed it is read-only. Further changes need a new inspection, which produces a new report.
+- The user may correct a finding's type. The type the app first recorded is kept in `originalType` and written to `report.json`, so a model's name and confidence are never shown next to a type the model did not report as if it had.
+- Once an inspection is signed it is read-only: `FindingRepository` refuses adds, edits and deletes. Further changes need a new inspection, which produces a new report.
+- Deleting a finding removes its media and measurement rows (foreign keys cascade) and any evidence file no other finding uses (files are named by hash, so one photo can back two findings).
+- Schema changes ship with a Room migration (version 2 added `originalType`), so inspections already on a phone survive an update.
 
 ## 8. Screens
 
-Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Review (edit findings, confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
+Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Finding (evidence with overlay toggle and evidence hashes, playback of tap audio, measurements, model and confidence; set severity, correct type, edit note, delete) → Review (every finding room by room; counts findings without severity and with uncertain model results; never blocks signing; confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
 
 ## 9. Device audit
 
@@ -335,5 +339,6 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |
+| Repository rules and model loading | Instrumented tests (`app/src/androidTest`) on the emulator or a phone: review edits, original type, delete with shared evidence files, refusals after signing, stale model copy replaced |
 | Keystore, biometric, camera, mic, QR | Manual checks on both phones, logged in `docs/validation.md` |
 | Live Scan stability | 10-minute soak on the iQOO Z10: crashes, peak memory, temperature, fps |

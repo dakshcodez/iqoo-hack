@@ -63,6 +63,8 @@ data class ReportFinding(
     /** Room code, matching [ReportRoom.code]. */
     val room: String,
     val type: String,
+    /** The type the app first recorded, present only if the user changed it. */
+    val originalType: String? = null,
     val source: String,
     val confidence: Float? = null,
     val severity: String? = null,

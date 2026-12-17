@@ -67,6 +67,12 @@ interface FindingDao {
 
     @Query("SELECT * FROM findings WHERE inspectionId = :inspectionId ORDER BY createdAt")
     suspend fun listForInspection(inspectionId: String): List<Finding>
+
+    @Query("SELECT * FROM findings WHERE id = :id")
+    suspend fun get(id: String): Finding?
+
+    @Query("SELECT * FROM findings WHERE id = :id")
+    fun observe(id: String): Flow<Finding?>
 }
 
 @Dao
@@ -75,6 +81,10 @@ interface MediaDao {
 
     @Query("SELECT * FROM media WHERE findingId = :findingId ORDER BY createdAt")
     suspend fun listForFinding(findingId: String): List<Media>
+
+    /** How many media rows point at a file; files are named by hash, so one file can back several findings. */
+    @Query("SELECT COUNT(*) FROM media WHERE path = :path")
+    suspend fun countWithPath(path: String): Int
 }
 
 @Dao
