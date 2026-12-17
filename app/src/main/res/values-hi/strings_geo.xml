@@ -23,4 +23,11 @@
     <string name="geo_auto_failed">यहाँ अपने-आप दरार नहीं मिली; टैप वाली चौड़ाई ली गई है।</string>
     <string name="geo_redo">फिर से</string>
     <string name="geo_width_limits">अनुमानित माप, ढाँचे से जुड़े फ़ैसलों के लिए नहीं। कार्ड दरार के पास दीवार पर सीधा रखा होना चाहिए। फ़ोटो की क्षमता से पतली बाल जैसी दरारें नापी नहीं जा सकतीं।</string>
+    <string name="geo_tab_level">लेवल</string>
+    <string name="geo_tab_width">दरार की चौड़ाई</string>
+    <string name="geo_take_photo">फ़ोटो लें</string>
+    <string name="geo_choose_photo">फ़ोटो चुनें</string>
+    <string name="geo_photo_hint">दरार के पास दीवार पर बैंक कार्ड या छपा हुआ मार्कर सपाट रखें, फिर सीधे सामने से साफ़ फ़ोटो लें।</string>
+    <string name="geo_saved">इस कमरे में सेव हो गया</string>
+    <string name="geo_photo_failed">यह फ़ोटो खुल नहीं सकी।</string>
 </resources>

@@ -24,4 +24,11 @@
     <string name="geo_auto_failed">Auto width could not find the crack here; the tapped width is used.</string>
     <string name="geo_redo">Redo</string>
     <string name="geo_width_limits">Approximate, not for structural decisions. The card must lie flat on the wall next to the crack. Hairline cracks below the photo\'s resolution cannot be measured.</string>
+    <string name="geo_tab_level">Level</string>
+    <string name="geo_tab_width">Crack width</string>
+    <string name="geo_take_photo">Take photo</string>
+    <string name="geo_choose_photo">Choose photo</string>
+    <string name="geo_photo_hint">Put a bank card or the printed marker flat on the wall next to the crack, then take a sharp photo straight on.</string>
+    <string name="geo_saved">Saved to this room</string>
+    <string name="geo_photo_failed">Could not open that photo.</string>
 </resources>
