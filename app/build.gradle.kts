@@ -77,12 +77,14 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
+    implementation(libs.androidx.camera.view) // PreviewView, used by VisionInspect
     implementation(libs.androidx.biometric)
     implementation(libs.zxing.core)
 
-    // LiteRT runs the crack classifier; litert-gpu carries the GPU accelerator library.
+    // LiteRT 2.x: the classic CPU Interpreter (org.tensorflow.lite) plus CompiledModel/Accelerator
+    // for GPU and NPU. The old org.tensorflow.lite.gpu.GpuDelegate is not in 2.x.
     implementation(libs.litert)
-    implementation(libs.litert.gpu)
+
     // Add when the first geometry code needs it (large, so not bundled until used):
     // implementation(libs.opencv)
 

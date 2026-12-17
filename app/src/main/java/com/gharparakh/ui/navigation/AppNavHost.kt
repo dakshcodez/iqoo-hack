@@ -1,6 +1,11 @@
 package com.gharparakh.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -12,6 +17,7 @@ import com.gharparakh.inspect.RoomHubScreen
 import com.gharparakh.report.SignShareScreen
 import com.gharparakh.report.VerifierScreen
 import com.gharparakh.roomtag.RoomTagScanScreen
+import com.gharparakh.roomtag.RoomTagSheetScreen
 import com.gharparakh.tap.TapScreen
 import com.gharparakh.ui.home.AboutScreen
 import com.gharparakh.ui.home.HomeScreen
@@ -20,32 +26,45 @@ import com.gharparakh.vision.VisionScreen
 import com.gharparakh.voice.VoiceScreen
 import kotlinx.serialization.Serializable
 
+/** Saved-state key the room tag screen uses to hand the chosen room back to the room hub. */
+private const val CHOSEN_ROOM_KEY = "chosenRoomId"
+
 // Type-safe routes. Module screens take (inspectionId, roomId) so they can attach findings.
 @Serializable object HomeRoute
 @Serializable object NewInspectionRoute
 @Serializable data class RoomHubRoute(val inspectionId: String)
 @Serializable data class RoomTagScanRoute(val inspectionId: String)
+@Serializable data class RoomTagSheetRoute(val inspectionId: String)
 @Serializable data class TapRoute(val inspectionId: String, val roomId: String)
 @Serializable data class VisionRoute(val inspectionId: String, val roomId: String)
 @Serializable data class MeasureRoute(val inspectionId: String, val roomId: String)
 @Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
 @Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
 @Serializable data class SignShareRoute(val inspectionId: String)
-@Serializable object VerifierRoute
+/** [uri] is a report file to open straight away, or null to show the file picker. */
+@Serializable data class VerifierRoute(val uri: String? = null)
 @Serializable object AuditRoute
 @Serializable object AboutRoute
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.popBackStack() }
+
+    // A .gpr file opened from another app goes straight to the Verifier.
+    val incoming by incomingReport.collectAsStateWithLifecycle()
+    LaunchedEffect(incoming) {
+        val uri = incoming ?: return@LaunchedEffect
+        incomingReport.value = null
+        nav.navigate(VerifierRoute(uri.toString()))
+    }
 
     NavHost(navController = nav, startDestination = HomeRoute) {
         composable<HomeRoute> {
             HomeScreen(
                 onNewInspection = { nav.navigate(NewInspectionRoute) },
                 onOpenInspection = { nav.navigate(RoomHubRoute(it)) },
-                onVerify = { nav.navigate(VerifierRoute) },
+                onVerify = { nav.navigate(VerifierRoute()) },
                 onAudit = { nav.navigate(AuditRoute) },
                 onAbout = { nav.navigate(AboutRoute) },
             )
@@ -60,8 +79,11 @@ fun AppNavHost() {
         }
         composable<RoomHubRoute> { entry ->
             val inspectionId = entry.toRoute<RoomHubRoute>().inspectionId
+            val chosenRoomId by entry.savedStateHandle.getStateFlow<String?>(CHOSEN_ROOM_KEY, null).collectAsStateWithLifecycle()
             RoomHubScreen(
                 inspectionId = inspectionId,
+                chosenRoomId = chosenRoomId,
+                onChosenRoomHandled = { entry.savedStateHandle[CHOSEN_ROOM_KEY] = null },
                 onBack = back,
                 onScanRoomTag = { nav.navigate(RoomTagScanRoute(inspectionId)) },
                 onTap = { roomId -> nav.navigate(TapRoute(inspectionId, roomId)) },
@@ -72,14 +94,32 @@ fun AppNavHost() {
                 onFinish = { nav.navigate(SignShareRoute(inspectionId)) },
             )
         }
-        composable<RoomTagScanRoute> { e -> RoomTagScanScreen(e.toRoute<RoomTagScanRoute>().inspectionId, back) }
+        composable<RoomTagScanRoute> { e ->
+            val inspectionId = e.toRoute<RoomTagScanRoute>().inspectionId
+            RoomTagScanScreen(
+                inspectionId = inspectionId,
+                onBack = back,
+                onRoomChosen = { roomId ->
+                    nav.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_ROOM_KEY, roomId)
+                    nav.popBackStack()
+                },
+                onOpenSheet = { nav.navigate(RoomTagSheetRoute(inspectionId)) },
+            )
+        }
+        composable<RoomTagSheetRoute> { e -> RoomTagSheetScreen(e.toRoute<RoomTagSheetRoute>().inspectionId, back) }
         composable<TapRoute> { e -> e.toRoute<TapRoute>().let { TapScreen(it.inspectionId, it.roomId, back) } }
         composable<VisionRoute> { e -> e.toRoute<VisionRoute>().let { VisionScreen(it.inspectionId, it.roomId, back) } }
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
         composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
         composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
-        composable<SignShareRoute> { e -> SignShareScreen(e.toRoute<SignShareRoute>().inspectionId, back) }
-        composable<VerifierRoute> { VerifierScreen(back) }
+        composable<SignShareRoute> { e ->
+            SignShareScreen(
+                inspectionId = e.toRoute<SignShareRoute>().inspectionId,
+                onBack = back,
+                onVerify = { uri -> nav.navigate(VerifierRoute(uri)) },
+            )
+        }
+        composable<VerifierRoute> { e -> VerifierScreen(e.toRoute<VerifierRoute>().uri, back) }
         composable<AuditRoute> { AuditScreen(back) }
         composable<AboutRoute> { AboutScreen(back) }
     }
