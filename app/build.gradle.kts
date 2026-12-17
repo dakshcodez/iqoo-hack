@@ -98,6 +98,8 @@ dependencies {
     // LiteRT 2.x: the classic CPU Interpreter (org.tensorflow.lite) plus CompiledModel/Accelerator
     // for GPU and NPU. The old org.tensorflow.lite.gpu.GpuDelegate is not in 2.x.
     implementation(libs.litert)
+    // VoiceGuide: on-device LLM runtime (Apache-2.0). The model itself is a model pack, not in the APK.
+    implementation(libs.litertlm.android)
 
     // Add when the first geometry code needs it (large, so not bundled until used):
     // implementation(libs.opencv)

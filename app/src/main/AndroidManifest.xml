@@ -9,6 +9,13 @@
     <!-- Sensor rates above 200 Hz on Android 12+. Whether the phones honour it is UNVERIFIED. -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
 
+    <!-- VoiceGuide: lets SpeechRecognizer see the phone's recognition service on Android 11+ (package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />

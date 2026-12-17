@@ -1,0 +1,297 @@
+package com.gharparakh.voice.android
+
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gharparakh.AppContainer
+import com.gharparakh.data.FlatRoom
+import com.gharparakh.data.Finding
+import com.gharparakh.data.FindingSource
+import com.gharparakh.data.FindingType
+import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.telemetry.LatencyTracker
+import com.gharparakh.voice.FindingFact
+import com.gharparakh.voice.KeywordParser
+import com.gharparakh.voice.LlmParser
+import com.gharparakh.voice.LlmSummaryDrafter
+import com.gharparakh.voice.ParseResult
+import com.gharparakh.voice.ParserKind
+import com.gharparakh.voice.RoomRef
+import com.gharparakh.voice.SummaryDraft
+import com.gharparakh.voice.SummaryInput
+import com.gharparakh.voice.TemplateSummaryDrafter
+import com.gharparakh.voice.VoiceContext
+import com.gharparakh.voice.VoiceIntent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/** Where the LLM model pack stands. */
+sealed interface LlmStatus {
+    data object Checking : LlmStatus
+    data class Missing(val path: String) : LlmStatus
+    data class HashMismatch(val path: String) : LlmStatus
+    /** Pack present and hash checked; [loadMs] is set once it has loaded in this session. */
+    data class Ready(val hashMs: Long, val loadMs: Long? = null, val loading: Boolean = false) : LlmStatus
+    data class Failed(val message: String) : LlmStatus
+}
+
+enum class SaveOutcome { SAVED, SIGNED, FAILED }
+
+/** A one-line message after confirming an intent. */
+sealed interface VoiceNotice {
+    data class Saved(val type: FindingType, val roomName: String) : VoiceNotice
+    data object Signed : VoiceNotice
+    data object SaveFailed : VoiceNotice
+    /** A finding with no room named and no current room: nothing was saved. */
+    data object NoRoom : VoiceNotice
+    data class RoomChanged(val roomName: String) : VoiceNotice
+    data object GoTap : VoiceNotice
+    data object GoPhoto : VoiceNotice
+    data object GoFinish : VoiceNotice
+}
+
+data class VoiceUiState(
+    val languageTag: String = "en-IN",
+    val sttMode: String = AndroidSpeechToText.MODE_NONE,
+    val listening: Boolean = false,
+    val partial: String = "",
+    val transcript: String = "",
+    val sttLatencyMs: Long? = null,
+    /** A [android.speech.SpeechRecognizer] error code from the last attempt, or null. */
+    val sttError: Int? = null,
+    val parsing: Boolean = false,
+    val pending: ParseResult? = null,
+    val pendingTranscript: String = "",
+    val notice: VoiceNotice? = null,
+    val rooms: List<FlatRoom> = emptyList(),
+    val currentRoomId: String? = null,
+    val llm: LlmStatus = LlmStatus.Checking,
+    val useLlm: Boolean = false,
+    val llmLabel: String? = null,
+    val summaryLanguage: String = "en",
+    val summary: SummaryDraft? = null,
+    val summaryBusy: Boolean = false,
+    val summaryLlmFailure: String? = null,
+    val summaryLatencyMs: Double? = null,
+) {
+    val currentRoom: FlatRoom? get() = rooms.firstOrNull { it.id == currentRoomId }
+}
+
+/**
+ * VoiceGuide screen logic. Speech and the LLM run off the main thread; database writes on IO.
+ * Nothing is saved until the user confirms the parsed intent.
+ */
+class VoiceViewModel(private val app: Application, private val container: AppContainer) : ViewModel() {
+
+    private val _state = MutableStateFlow(VoiceUiState())
+    val state: StateFlow<VoiceUiState> = _state.asStateFlow()
+
+    private val keyword = KeywordParser()
+    private val sttLatency = LatencyTracker("voice-stt")
+    private val parseLatency = LatencyTracker("voice-parse")
+    private var engine: LiteRtLmEngine? = null
+    private var inspectionId: String? = null
+
+    init {
+        viewModelScope.launch {
+            val status = withContext(Dispatchers.IO) {
+                runCatching { ModelPackChecker.check(app) }.getOrElse { ModelPackStatus.Missing(it.message ?: "?") }
+            }
+            _state.update {
+                when (status) {
+                    is ModelPackStatus.Missing -> it.copy(llm = LlmStatus.Missing(status.expectedPath), useLlm = false)
+                    is ModelPackStatus.HashMismatch -> it.copy(llm = LlmStatus.HashMismatch(status.path), useLlm = false)
+                    is ModelPackStatus.Ready -> {
+                        engine = LiteRtLmEngine(status.file, app.cacheDir)
+                        it.copy(llm = LlmStatus.Ready(status.hashMs), useLlm = true, llmLabel = engine?.label)
+                    }
+                    ModelPackStatus.Checking -> it
+                }
+            }
+        }
+    }
+
+    fun bind(inspectionId: String, roomId: String) {
+        if (this.inspectionId == inspectionId) return
+        this.inspectionId = inspectionId
+        _state.update { it.copy(currentRoomId = roomId) }
+        viewModelScope.launch {
+            container.inspections.observeRooms(inspectionId).collect { rooms -> _state.update { it.copy(rooms = rooms) } }
+        }
+        viewModelScope.launch {
+            val lang = withContext(Dispatchers.IO) { container.inspections.snapshot(inspectionId)?.inspection?.language }
+            if (lang != null) _state.update { it.copy(summaryLanguage = lang, languageTag = if (lang == "hi") "hi-IN" else "en-IN") }
+        }
+    }
+
+    // ---- Speech --------------------------------------------------------------------------------
+
+    fun setSttMode(mode: String) = _state.update { it.copy(sttMode = mode) }
+    fun setLanguage(tag: String) = _state.update { it.copy(languageTag = tag) }
+
+    fun onSpeech(event: SpeechToText.Event) {
+        when (event) {
+            SpeechToText.Event.Ready -> _state.update { it.copy(listening = true, partial = "", sttError = null, notice = null) }
+            is SpeechToText.Event.Partial -> _state.update { it.copy(partial = event.text) }
+            is SpeechToText.Event.Final -> {
+                _state.update { it.copy(listening = false, partial = "", transcript = event.text, sttLatencyMs = event.latencyMs) }
+                event.latencyMs?.let { sttLatency.record(it.toDouble(), "mode=${_state.value.sttMode} lang=${_state.value.languageTag}") }
+                if (event.text.isNotBlank()) parse(event.text)
+            }
+            is SpeechToText.Event.Error -> _state.update { it.copy(listening = false, partial = "", sttError = event.code) }
+        }
+    }
+
+    fun stoppedListening() = _state.update { it.copy(listening = false) }
+    fun setTranscript(text: String) = _state.update { it.copy(transcript = text) }
+
+    // ---- Parsing -------------------------------------------------------------------------------
+
+    fun setUseLlm(on: Boolean) = _state.update { it.copy(useLlm = on && it.llm is LlmStatus.Ready) }
+
+    fun parse(text: String = _state.value.transcript) {
+        if (text.isBlank() || _state.value.parsing) return
+        val s = _state.value
+        val ctx = voiceContext(s)
+        val llmEngine = engine.takeIf { s.useLlm }
+        _state.update { it.copy(parsing = true, notice = null, pending = null) }
+        if (llmEngine != null && !llmEngine.loaded) markLlmLoading(true)
+        viewModelScope.launch {
+            val result = if (llmEngine != null) LlmParser(llmEngine, keyword).parse(text, ctx) else keyword.parse(text, ctx)
+            parseLatency.record(result.latencyMs, "parser=${result.parser} llmFailure=${result.llmFailure}")
+            if (llmEngine != null) markLlmLoading(false, llmEngine.lastLoadMs)
+            _state.update { it.copy(parsing = false, pending = result, pendingTranscript = text) }
+        }
+    }
+
+    private fun markLlmLoading(loading: Boolean, loadMs: Long? = null) = _state.update { s ->
+        val llm = s.llm as? LlmStatus.Ready ?: return@update s
+        s.copy(llm = llm.copy(loading = loading, loadMs = loadMs ?: llm.loadMs))
+    }
+
+    private fun voiceContext(s: VoiceUiState) = VoiceContext(
+        rooms = s.rooms.map { RoomRef(it.code, it.name) },
+        currentRoomCode = s.currentRoom?.code,
+    )
+
+    /** Replaces the pending intent after the user edited it in the card. */
+    fun editPending(intent: VoiceIntent) = _state.update { s -> s.copy(pending = s.pending?.copy(intent = intent)) }
+
+    fun cancelPending() = _state.update { it.copy(pending = null) }
+
+    fun confirmPending() {
+        val s = _state.value
+        val result = s.pending ?: return
+        val intent = result.intent ?: return
+        _state.update { it.copy(pending = null) }
+        when (intent) {
+            is VoiceIntent.AddFinding -> save(intent, result.parser)
+            is VoiceIntent.SetRoom -> {
+                val room = s.rooms.firstOrNull { it.code.equals(intent.roomCode, ignoreCase = true) } ?: return
+                _state.update { it.copy(currentRoomId = room.id, notice = VoiceNotice.RoomChanged(room.name)) }
+            }
+            VoiceIntent.StartTapMode -> _state.update { it.copy(notice = VoiceNotice.GoTap) }
+            VoiceIntent.CapturePhoto -> _state.update { it.copy(notice = VoiceNotice.GoPhoto) }
+            VoiceIntent.FinishInspection -> _state.update { it.copy(notice = VoiceNotice.GoFinish) }
+            VoiceIntent.ReadSummary -> draftSummary(withLlm = false)
+        }
+    }
+
+    private fun save(intent: VoiceIntent.AddFinding, parser: ParserKind) {
+        val s = _state.value
+        val inspection = inspectionId ?: return
+        val room = s.rooms.firstOrNull { it.code.equals(intent.roomCode, ignoreCase = true) } ?: s.currentRoom
+        if (room == null) {
+            _state.update { it.copy(notice = VoiceNotice.NoRoom) }
+            return
+        }
+        val finding = Finding(
+            id = UUID.randomUUID().toString(),
+            inspectionId = inspection,
+            roomId = room.id,
+            type = intent.type,
+            source = FindingSource.VOICE,
+            surfaceLabel = intent.surface,
+            note = intent.note,
+            createdAt = System.currentTimeMillis(),
+            // Which parser read the words, so a reviewer can tell keyword matches from LLM output.
+            modelName = if (parser == ParserKind.LLM) VoiceLlmModel.INFO.name else "voice-keyword",
+            modelVersion = if (parser == ParserKind.LLM) VoiceLlmModel.INFO.version else "1",
+        )
+        viewModelScope.launch {
+            val notice = withContext(Dispatchers.IO) {
+                try {
+                    container.findings.add(finding)
+                    VoiceNotice.Saved(intent.type, room.name)
+                } catch (e: IllegalStateException) {
+                    Log.w(LOG_TAG, "voice finding refused: ${e.message}")
+                    VoiceNotice.Signed
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "voice finding not saved", e)
+                    VoiceNotice.SaveFailed
+                }
+            }
+            _state.update { it.copy(notice = notice) }
+        }
+    }
+
+    // ---- Summary -------------------------------------------------------------------------------
+
+    fun setSummaryLanguage(lang: String) = _state.update { it.copy(summaryLanguage = lang) }
+
+    fun draftSummary(withLlm: Boolean) {
+        val inspection = inspectionId ?: return
+        if (_state.value.summaryBusy) return
+        val lang = _state.value.summaryLanguage
+        val llmEngine = engine.takeIf { withLlm && _state.value.llm is LlmStatus.Ready }
+        _state.update { it.copy(summaryBusy = true, summaryLlmFailure = null) }
+        if (llmEngine != null && !llmEngine.loaded) markLlmLoading(true)
+        viewModelScope.launch {
+            val input = withContext(Dispatchers.IO) { summaryInput(inspection) }
+            if (input == null) {
+                _state.update { it.copy(summaryBusy = false) }
+                return@launch
+            }
+            val (draft, failure, latency) = if (llmEngine != null) {
+                LlmSummaryDrafter(llmEngine).draft(input, lang).let { Triple(it.draft, it.llmFailure, it.latencyMs) }
+            } else {
+                Triple(TemplateSummaryDrafter.draft(input, lang), null, null)
+            }
+            if (llmEngine != null) markLlmLoading(false, llmEngine.lastLoadMs)
+            _state.update { it.copy(summary = draft, summaryBusy = false, summaryLlmFailure = failure, summaryLatencyMs = latency) }
+        }
+    }
+
+    private suspend fun summaryInput(inspectionId: String): SummaryInput? {
+        val snap = container.inspections.snapshot(inspectionId) ?: return null
+        val codeOf = snap.rooms.associate { it.id to it.code }
+        return SummaryInput(
+            flatLabel = snap.inspection.flatLabel,
+            rooms = snap.rooms.map { RoomRef(it.code, it.name) },
+            findings = snap.findings.map { fw ->
+                val f = fw.finding
+                FindingFact(f.type, codeOf[f.roomId] ?: "?", f.source, f.severity, f.surfaceLabel)
+            },
+        )
+    }
+
+    fun editSummary(text: String) = _state.update { s -> s.copy(summary = s.summary?.copy(text = text, confirmedByUser = false)) }
+
+    /**
+     * Marks the draft as confirmed. It stays in this screen only: report.json has a summary field
+     * but no data-layer hook stores one yet (see the VoiceGuide note in ARCHITECTURE.md 5.5).
+     */
+    fun confirmSummary() = _state.update { s -> s.copy(summary = s.summary?.copy(confirmedByUser = true)) }
+
+    override fun onCleared() {
+        engine?.close()
+        engine = null
+    }
+}

@@ -1,0 +1,177 @@
+package com.gharparakh.voice
+
+import com.gharparakh.data.FindingType
+
+/**
+ * Words the keyword parser listens for, in English, Hindi (Devanagari) and Hinglish (romanised
+ * Hindi as speech engines and people type it). Spellings are normalised by [TextMatch.normalise],
+ * so a nukta or chandrabindu variant does not need its own entry. A trailing `*` matches any ending.
+ *
+ * Written from how we and our families describe flat defects, not copied from any app.
+ */
+object Glossary {
+
+    // ---- Commands -------------------------------------------------------------------------------
+
+    val finishInspection = listOf(
+        "finish inspection", "end inspection", "complete inspection", "stop inspection",
+        "inspection complete", "inspection done", "inspection finished", "inspection over",
+        "inspection khatam", "inspection khatm", "inspection khatam karo", "inspection poora", "inspection pura",
+        "inspection band karo", "jaanch khatam", "janch khatam", "jaanch poori", "jaanch puri", "janch puri",
+        "निरीक्षण समाप्त", "निरीक्षण पूरा", "निरीक्षण खत्म", "जांच खत्म", "जांच पूरी", "जांच समाप्त",
+        "इंस्पेक्शन खत्म", "इंस्पेक्शन पूरा",
+    )
+
+    val readSummary = listOf(
+        "summar*", "read summary", "read the summary", "read report", "what did we find", "what have we found",
+        "saransh", "saaransh", "summary sunao", "summary batao", "report sunao", "report padho",
+        "kya kya mila", "सारांश", "समरी", "क्या क्या मिला", "रिपोर्ट सुनाओ", "रिपोर्ट पढ़ो",
+    )
+
+    val startTapMode = listOf(
+        "tap mode", "tap test", "tap testing", "tapping", "start tap*", "tap karo", "tap shuru", "tap check",
+        "knock test", "knocking", "coin test", "sound test", "thok*", "thak thak", "thapthap*",
+        "ठोक*", "टैप मोड", "टैप टेस्ट", "टैप करो", "टैप शुरू", "थपथप*",
+    )
+
+    val capturePhoto = listOf(
+        "photo*", "picture", "pic", "take a pic", "click", "capture", "camera", "snap*", "selfie",
+        "tasveer", "tasvir", "photu", "फोटो", "तस्वीर", "कैमरा", "फ़ोटो",
+    )
+
+    // ---- Defects --------------------------------------------------------------------------------
+
+    private val crack = listOf(
+        "crack*", "fissure*", "fracture*", "hairline", "split", "splits",
+        "daraar*", "darar*", "darrar*", "daraad*", "chatak*", "phat gay*", "fat gay*", "phata hua", "fata hua",
+        "phati hui", "fati hui", "दरार*", "क्रैक*", "क्रेक*", "फटा", "फटी", "फटे", "फट गया", "फट गई", "फट गयी", "चटक*",
+    )
+
+    private val hollow = listOf(
+        "hollow*", "drummy", "debond*", "loose tile*", "tile loose", "tiles loose", "tile is loose", "tiles are loose",
+        "tile hil*", "tile is moving", "tiles are moving", "tile dheeli", "tiles dheeli", "tile dheela",
+        "khokhl*", "khokl*", "khokhal*", "khokal*", "dhap dhap", "khali awaz", "khaali awaz", "khali aawaz",
+        "khaali aawaz", "khali awaaz", "khaali awaaz", "khokhli awaz",
+        "खोखल*", "खोखली", "खोखला", "खोखले", "खाली आवाज", "टाइल हिल*", "ढीली टाइल", "टाइल ढीली",
+    )
+
+    /** Damp words that are damp whatever else is said. */
+    private val dampStrong = listOf(
+        "damp*", "seepage", "seep*", "moist*", "wet", "mould*", "mold*", "fungus", "fungal", "efflorescence",
+        "water stain*", "water mark*", "water patch*", "salt patch*",
+        "seelan", "silan", "seelapan", "seelen", "seel aa*", "nami", "namee", "geela", "geeli", "gila", "gili",
+        "geele", "paani ka daag", "pani ka daag", "paani ke daag", "pani ke daag",
+        "सीलन", "सीलापन", "सील", "नमी", "गीला", "गीली", "गीले", "पानी का दाग", "पानी के दाग",
+    )
+
+    /** Leak words: damp in a wall or ceiling, but a plumbing fault when a fixture is named. */
+    private val leak = listOf(
+        "leak*", "drip*", "tapak*", "tapk*", "chu raha", "choo raha", "chu rahi", "choo rahi",
+        "risaav", "risav", "rissaav", "rissav", "riss raha", "ris raha",
+        "टपक*", "चू रहा", "चू रही", "रिसाव", "रिस रहा", "लीक*",
+    )
+
+    private val plumbingFixture = listOf(
+        "nal", "nall", "tap", "taps", "faucet*", "pipe*", "flush*", "basin", "sink", "geyser", "commode",
+        "drain*", "nali", "naali", "shower", "valve", "washbasin",
+        "नल", "पाइप*", "फ्लश", "नाली", "बेसिन", "सिंक", "गीजर", "शावर", "कमोड",
+    )
+
+    private val uneven = listOf(
+        "uneven*", "not level", "out of level", "slope*", "sloping", "slant*", "tilt*", "bump*", "undulat*",
+        "not flat", "not straight", "lippage", "wavy",
+        "ooncha neecha", "uncha neecha", "uncha nicha", "ooncha nicha", "unchi neechi", "unchi nichi",
+        "tedha", "tedhi", "tedhe", "terha", "terhi", "terhe", "jhuka", "jhuki", "jhuke",
+        "level nahi", "level nahin", "seedha nahi", "sidha nahi", "seedhi nahi", "sidhi nahi", "barabar nahi", "baraabar nahi",
+        "sapaat nahi", "sapat nahi",
+        "ऊंचा नीचा", "उंचा नीचा", "ऊंची नीची", "टेढा", "टेढी", "टेढे", "झुका", "झुकी", "झुके",
+        "लेवल नहीं", "सीधा नहीं", "सीधी नहीं", "बराबर नहीं", "सपाट नहीं",
+    )
+
+    private val finish = listOf(
+        "paint*", "peel*", "chip*", "scratch*", "flak*", "blister*", "stain*", "rough", "grout*", "gap*",
+        "putty", "finishing", "dent*", "broken", "damaged tile*", "patchy",
+        "ukhad*", "ukhd*", "chhil*", "chil raha", "khurach*", "khurech*", "daag", "dag", "rang", "pent",
+        "toota", "tooti", "toote", "tuta", "tuti", "tute",
+        "उखड*", "छिल*", "खरोंच", "दाग", "रंग", "पेंट*", "टूट*",
+    )
+
+    private val other = listOf(
+        "problem*", "issue*", "defect*", "fault*", "damage*", "not working", "kharab", "kharaab", "dikkat",
+        "gadbad", "samasya", "kaam nahi", "kaam nahin", "switch*", "socket*", "wiring", "bijli", "short circuit",
+        "खराब", "दिक्कत", "गडबड", "समस्या", "काम नहीं", "बिजली", "स्विच", "सॉकेट",
+        // Fixtures that do not work: doors, windows, railings, cupboards, fittings.
+        "loose", "wobbl*", "shaky", "jam*", "stuck", "squeak*", "creak*",
+        "not closing", "does not close", "doesn't close", "won't close", "not shutting", "doesn't shut",
+        "not opening", "does not open", "doesn't open", "won't open", "not locking", "lock not working",
+        "dheela", "dheeli", "dheele", "hil raha", "hil rahi", "hil rahe", "hilta", "hilti", "atak*", "phans*", "fans gay*",
+        "band nahi hota", "band nahi hoti", "khulta nahi", "khulti nahi", "khul nahi",
+        "ढीला", "ढीली", "ढीले", "हिल रहा", "हिल रही", "हिलता", "हिलती", "जाम", "अटक*", "फंस*",
+        "बंद नहीं होता", "बंद नहीं होती", "खुलता नहीं", "खुलती नहीं",
+    )
+
+    /** Checked in this order when more than one type is heard: the most specific wins. */
+    val defectPriority: List<Pair<FindingType, List<String>>> = listOf(
+        FindingType.HOLLOW_TILE to hollow,
+        FindingType.DAMP_PATCH to dampStrong,
+        FindingType.CRACK to crack,
+        FindingType.UNEVEN_SURFACE to uneven,
+        FindingType.FINISH_DEFECT to finish,
+        FindingType.OTHER to other,
+    )
+
+    val leakWords: List<String> = leak
+    val plumbingWords: List<String> = plumbingFixture
+
+    /** Words that cancel a defect when they sit right before it ("no crack", "bina daraar"). */
+    val negationBefore = setOf("no", "without", "zero", "bina", "बिना", "never")
+
+    /** Words that cancel a defect when they follow it ("daraar nahi hai"). */
+    val negationAfter = setOf("nahi", "nahin", "nai", "nahee", "नहीं", "नही", "not", "isn't")
+
+    // ---- Surfaces -------------------------------------------------------------------------------
+
+    /** Canonical English label (stored in Finding.surfaceLabel) to the words that mean it. */
+    val surfaces: List<Pair<String, List<String>>> = listOf(
+        "wall" to listOf("wall*", "deewar*", "diwar*", "deevar*", "divar*", "दीवार*", "दिवार*"),
+        "floor" to listOf("floor*", "farsh", "zameen", "jameen", "फर्श", "जमीन", "फ्लोर"),
+        "ceiling" to listOf("ceiling", "roof", "chhat", "chhath", "chhaat", "छत", "सीलिंग"),
+        "window" to listOf("window*", "khidki", "khirki", "खिडकी", "विंडो"),
+        "door" to listOf("door*", "darwaza", "darwaaza", "darvaza", "दरवाज*", "डोर"),
+        "tile" to listOf("tile*", "tiles", "टाइल*"),
+        "skirting" to listOf("skirting"),
+    )
+
+    // ---- Rooms ----------------------------------------------------------------------------------
+
+    /** Room code prefix (as in inspect/NewInspectionScreen DEFAULT_ROOMS) to the words that mean it. */
+    val roomKinds: List<Pair<String, List<String>>> = listOf(
+        "LIV" to listOf("living*", "hall", "lounge", "drawing room", "drawing", "baithak", "baithak khana",
+            "बैठक", "हॉल", "हाल", "लिविंग*", "ड्राइंग*"),
+        "KIT" to listOf("kitchen*", "rasoi", "rasoighar", "rasoi ghar", "रसोई*", "किचन"),
+        "BAL" to listOf("balcony", "balconi", "balkani", "balkoni", "chhajja", "terrace", "बालकनी", "छज्जा"),
+        "BA" to listOf("bathroom*", "bath room", "bath", "toilet*", "washroom*", "restroom", "wc", "snanghar",
+            "gusalkhana", "ghusalkhana", "बाथरूम", "टॉयलेट", "शौचालय", "स्नानघर", "गुसलखाना", "वॉशरूम"),
+        "BR" to listOf("bedroom*", "bed room", "shayan kaksh", "बेडरूम", "शयनकक्ष", "शयन कक्ष"),
+    )
+
+    /**
+     * "Kamra" just means "room": "is kamre mein seelan hai" names no room (the current one is
+     * meant). Only with a number ("doosra kamra", "kamra 2") does it pick a numbered bedroom.
+     */
+    val genericRoomWords: List<String> = listOf("kamra", "kamre", "kamara", "कमरा", "कमरे")
+
+    /** Words right after a room that make it the starting point, not the target: "kitchen se bedroom". */
+    val fromWords: Set<String> = setOf("se", "से")
+
+    /** Number words next to a room word: "bedroom 2", "doosra kamra", "बेडरूम दो". */
+    val numberWords: Map<String, Int> = mapOf(
+        "one" to 1, "first" to 1, "1st" to 1, "ek" to 1, "pehla" to 1, "pahla" to 1, "pehle" to 1, "pahle" to 1,
+        "एक" to 1, "पहला" to 1, "पहले" to 1,
+        "two" to 2, "second" to 2, "2nd" to 2, "do" to 2, "doosra" to 2, "dusra" to 2, "doosre" to 2,
+        "dusre" to 2, "दो" to 2, "दूसरा" to 2, "दूसरे" to 2,
+        "three" to 3, "third" to 3, "3rd" to 3, "teen" to 3, "teesra" to 3, "tisra" to 3, "teesre" to 3,
+        "तीन" to 3, "तीसरा" to 3, "तीसरे" to 3,
+        "four" to 4, "fourth" to 4, "char" to 4, "chaar" to 4, "chautha" to 4, "चार" to 4, "चौथा" to 4,
+    )
+}

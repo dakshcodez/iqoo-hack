@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_mic_permission">आपकी बात सुनने के लिए VoiceGuide को माइक्रोफ़ोन चाहिए। आप नीचे लिखकर भी बता सकते हैं।</string>
+    <string name="voice_grant">माइक्रोफ़ोन की अनुमति दें</string>
+    <string name="voice_hold_to_talk">दबाकर बोलें</string>
+    <string name="voice_listening">सुन रहा है… बोलने के बाद छोड़ें</string>
+    <string name="voice_no_stt">इस फ़ोन में ऑन-डिवाइस वाक् पहचान नहीं है, इसलिए माइक्रोफ़ोन बंद है: घरपरख आपकी आवाज़ किसी ऑनलाइन सेवा को कभी नहीं भेजता। खामी टाइप करें।</string>
+    <string name="voice_stt_on_device">वाक् पहचान: फ़ोन पर ही। आपकी आवाज़ इसी फ़ोन पर रहती है।</string>
+    <string name="voice_lang_en">English</string>
+    <string name="voice_lang_hi">हिन्दी</string>
+    <string name="voice_type_hint">या लिखें, जैसे: रसोई में सीलन है</string>
+    <string name="voice_understand">समझें</string>
+    <string name="voice_stt_error">बोली पहचानी नहीं गई (%1$s)। फिर बोलें या लिखें।</string>
+    <string name="voice_stt_latency">बोलना रुकने के %1$d ms बाद टेक्स्ट मिला</string>
+    <string name="voice_parsing">समझ रहा है…</string>
+    <string name="voice_llm_loading">फ़ोन पर भाषा मॉडल लोड हो रहा है…</string>
+    <string name="voice_current_room">दर्ज हो रहा है: %1$s</string>
+
+    <string name="voice_intent_add">खामी जोड़ें: %1$s</string>
+    <string name="voice_intent_room">कमरा: %1$s</string>
+    <string name="voice_intent_surface">सतह: %1$s</string>
+    <string name="voice_intent_note">नोट: %1$s</string>
+    <string name="voice_intent_set_room">कमरा बदलें: %1$s</string>
+    <string name="voice_intent_tap">टैप जांच शुरू करें</string>
+    <string name="voice_intent_photo">फ़ोटो लें</string>
+    <string name="voice_intent_finish">जांच पूरी करें</string>
+    <string name="voice_intent_summary">सारांश सुनें</string>
+    <string name="voice_also_heard">यह भी सुना: %1$s</string>
+    <string name="voice_parser_keyword">शब्द-सूची पार्सर · %1$s ms</string>
+    <string name="voice_parser_llm">फ़ोन पर LLM (%1$s) · %2$s ms</string>
+    <string name="voice_llm_fell_back">LLM का जवाब नहीं लिया (%1$s), शब्द-सूची पार्सर ने जवाब दिया</string>
+    <string name="voice_confirm">पक्का करें</string>
+    <string name="voice_edit">बदलें</string>
+    <string name="voice_cancel">रद्द करें</string>
+    <string name="voice_edit_type">प्रकार</string>
+    <string name="voice_edit_room">कमरा</string>
+    <string name="voice_edit_note">नोट</string>
+
+    <string name="voice_none_empty">कुछ सुनाई नहीं दिया।</string>
+    <string name="voice_none_not_understood">समझ नहीं आया। खामी का नाम बोलें, जैसे दरार, सीलन या खोखली टाइल।</string>
+    <string name="voice_none_negated">यह “कोई खामी नहीं” जैसा लगा, इसलिए कुछ सेव नहीं होगा।</string>
+    <string name="voice_none_ambiguous">कौन सा कमरा? %1$s</string>
+    <string name="voice_none_unknown_room">यह कमरा इस जांच में नहीं है।</string>
+
+    <string name="voice_saved">सेव हुआ: %2$s में %1$s</string>
+    <string name="voice_signed">यह जांच साइन हो चुकी है और बदली नहीं जा सकती। खामी जोड़ने के लिए नई जांच शुरू करें।</string>
+    <string name="voice_save_failed">खामी सेव नहीं हो सकी।</string>
+    <string name="voice_room_changed">अब %1$s में दर्ज हो रहा है</string>
+    <string name="voice_go_tap">टैप जांच के लिए वापस जाकर कमरे में Tap खोलें।</string>
+    <string name="voice_go_photo">फ़ोटो के लिए वापस जाकर कमरे में Photo खोलें।</string>
+    <string name="voice_go_finish">जांच पूरी करने के लिए वापस जाकर Sign and share खोलें। पहले खामियां जांच लें।</string>
+
+    <string name="voice_llm_switch">फ़ोन पर भाषा मॉडल इस्तेमाल करें</string>
+    <string name="voice_llm_checking">भाषा मॉडल पैक जांचा जा रहा है…</string>
+    <string name="voice_llm_missing">भाषा मॉडल पैक नहीं है, इसलिए शब्द-सूची पार्सर चल रहा है। जोड़ने के लिए मॉडल फ़ाइल यहां कॉपी करें: %1$s</string>
+    <string name="voice_llm_mismatch">भाषा मॉडल फ़ाइल SHA-256 जांच में फ़ेल हुई, इसलिए लोड नहीं होगी।</string>
+    <string name="voice_llm_ready">मॉडल पैक जांचा गया: %1$s</string>
+    <string name="voice_llm_loaded">%1$d ms में लोड हुआ</string>
+    <string name="voice_llm_failed">भाषा मॉडल शुरू नहीं हो सका: %1$s</string>
+
+    <string name="voice_summary_heading">सारांश</string>
+    <string name="voice_summary_hint">केवल सेव की गई खामियों से बना मसौदा, बोली गई बातों से नहीं। पक्का करने से पहले पढ़ें और सुधारें।</string>
+    <string name="voice_summary_template">सारांश का मसौदा</string>
+    <string name="voice_summary_llm">LLM से मसौदा</string>
+    <string name="voice_summary_by_template">खामियों से टेम्पलेट द्वारा बनाया गया</string>
+    <string name="voice_summary_by_llm">खामियों से फ़ोन पर LLM द्वारा बनाया गया · %1$s ms</string>
+    <string name="voice_summary_llm_failed">LLM का मसौदा नहीं लिया (%1$s), टेम्पलेट वाला दिखाया गया</string>
+    <string name="voice_summary_confirm">सारांश पक्का करें</string>
+    <string name="voice_summary_confirmed">इस सत्र के लिए पक्का हुआ। साइन की गई रिपोर्ट में अभी सारांश शामिल नहीं होता।</string>
+    <string name="voice_limits">आवाज़ से दर्ज खामी वही है जो आपने कहा, और पक्का करने के बाद ही सेव होती है। पहचान में गलती हो सकती है, इसलिए पहले कार्ड जांचें।</string>
+    <string name="voice_err_network">पहचानने वाले ने नेटवर्क इस्तेमाल करना चाहा</string>
+    <string name="voice_err_audio">माइक्रोफ़ोन में दिक्कत</string>
+    <string name="voice_err_no_match">कोई शब्द नहीं पहचाना</string>
+    <string name="voice_err_no_speech">कोई आवाज़ नहीं सुनी</string>
+    <string name="voice_err_permission">माइक्रोफ़ोन की अनुमति नहीं</string>
+    <string name="voice_err_busy">पहचानने वाला व्यस्त है</string>
+    <string name="voice_err_language">इस भाषा का पैक फ़ोन पर नहीं है</string>
+    <string name="voice_err_other">पहचान में गड़बड़ी</string>
+    <string name="voice_stt_pack_hint">फ़ोन की सेटिंग में इस भाषा का ऑफ़लाइन वाक् पैक डाउनलोड करें (आमतौर पर भाषाएँ, वाक् या Google voice typing में)। यह एक बार की तैयारी है; उसके बाद पहचान हवाई जहाज़ मोड में भी चलती है।</string>
+    <string name="voice_no_room">सहेजा नहीं गया: कोई कमरा चुना नहीं है। कमरे का नाम बोलें ("रसोई में सीलन") या पहले कमरा चुनें।</string>
+</resources>
