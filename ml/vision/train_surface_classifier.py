@@ -1,9 +1,12 @@
-"""Train the 3-class surface patch classifier (ok / crack / damp) and export it to LiteRT.
+"""Train the surface patch classifier (ok / crack / damp, and from v3 flaking) and export it to LiteRT.
 
 Input: the patch set from make_patches.py (manifest.csv with path, split, label, source, group).
-Model: MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + 3-way softmax.
-Input is a 224x224 RGB float tensor in 0..255 (the model rescales internally), output is
-[p_ok, p_crack, p_damp].
+Model: MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + softmax over
+--classes. Input is a 224x224 RGB float tensor in 0..255 (the model rescales internally), output
+is one probability per class in --classes order, e.g. [p_ok, p_crack, p_damp, p_flaking].
+
+--init-from copies the backbone of an earlier model (a 3-class one is fine) and trains a new head,
+so a 4-class model starts from what the 3-class one already learnt.
 
 The script writes, next to the .tflite files, a model card with:
 - the test confusion matrix and per-class precision and recall,
@@ -30,7 +33,7 @@ import tensorflow as tf
 
 IMG = 224
 SEED = 1234
-CLASSES = ["ok", "crack", "damp"]
+CLASSES = ["ok", "crack", "damp"]  # replaced by --classes in main()
 
 
 def read_manifest(root: Path) -> dict[str, list[dict]]:
@@ -94,7 +97,8 @@ def predict(model, rows, batch) -> np.ndarray:
 def report(rows, probs) -> dict:
     y = np.array([r["y"] for r in rows])
     pred = probs.argmax(1)
-    cm = np.zeros((3, 3), int)
+    k = len(CLASSES)
+    cm = np.zeros((k, k), int)
     for t, p in zip(y, pred):
         cm[t, p] += 1
     per = {}
@@ -153,7 +157,11 @@ def main() -> None:
     ap.add_argument("--resume-epochs", type=int, default=0,
                     help="reload surface_mnv3s.keras and fine-tune this many more epochs with more layers unfrozen")
     ap.add_argument("--eval-only", action="store_true", help="reload surface_mnv3s.keras from --out")
+    ap.add_argument("--classes", default="ok,crack,damp")
+    ap.add_argument("--init-from", type=Path, help="earlier .keras model whose backbone weights start this one")
+    ap.add_argument("--fine-unfreeze", type=float, default=0.5, help="fraction of the backbone trained after the head")
     args = ap.parse_args()
+    CLASSES[:] = args.classes.split(",")
     tf.keras.utils.set_random_seed(SEED)
     args.out.mkdir(parents=True, exist_ok=True)
     m = read_manifest(args.patches)
@@ -168,7 +176,7 @@ def main() -> None:
         print(f"oversample {src}: +{len(extra)} rows", flush=True)
         train = train + extra
     counts = Counter(r["y"] for r in train)
-    weights = {c: len(train) / (3 * counts[c]) for c in counts}
+    weights = {c: len(train) / (len(CLASSES) * counts[c]) for c in counts}
     print("train", dict(counts), "val", len(val), "test", len(test), "class weights", weights, flush=True)
 
     ckpt = args.out / "surface_mnv3s.keras"
@@ -195,11 +203,16 @@ def main() -> None:
     else:
         tr, va = make_ds(train, args.batch, True), make_ds(val, args.batch, False)
         model, base = build_model()
+        if args.init_from:
+            old = tf.keras.models.load_model(args.init_from)
+            old_base = next(l for l in old.layers if isinstance(l, tf.keras.Model))
+            base.set_weights(old_base.get_weights())
+            print("backbone from", args.init_from, flush=True)
         base.trainable = False
         model.compile(tf.keras.optimizers.Adam(1e-3), "sparse_categorical_crossentropy", metrics=["accuracy"])
         model.fit(tr, validation_data=va, epochs=args.head_epochs, class_weight=weights, verbose=2)
         base.trainable = True
-        for layer in base.layers[: int(len(base.layers) * 0.5)]:
+        for layer in base.layers[: int(len(base.layers) * (1 - args.fine_unfreeze))]:
             layer.trainable = False
         for layer in base.layers:
             if isinstance(layer, tf.keras.layers.BatchNormalization):
@@ -217,9 +230,14 @@ def main() -> None:
     card = {
         "name": "surface-mnv3s",
         "version": dt.date.today().strftime("%Y%m%d"),
-        "task": "patch classification ok/crack/damp; input 224x224 RGB float 0..255; output [p_ok, p_crack, p_damp]",
-        "architecture": "MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + softmax(3)",
-        "data": "see ml/vision/make_patches.py: METU (CC BY 4.0), SDNET2018 (CC BY 4.0), Poly Haven textures and indoor HDRIs (CC0), synthetic cracks, damp and look-alikes",
+        "task": f"patch classification {'/'.join(CLASSES)}; input 224x224 RGB float 0..255; output [{', '.join('p_' + c for c in CLASSES)}]",
+        "classes": CLASSES,
+        "architecture": f"MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + softmax({len(CLASSES)})",
+        "init_from": str(args.init_from) if args.init_from else None,
+        "data": ("see ml/vision/make_patches.py, add_real_sets.py and harvest_rooms.py: METU (CC BY 4.0), SDNET2018 (CC BY 4.0), "
+                 "Poly Haven textures and indoor HDRIs (CC0), Roboflow mould (CC BY 4.0), synthetic cracks, damp and look-alikes; "
+                 "from v3 also BD3 (MIT, phone photos of IISc Bangalore buildings) and wall/floor/ceiling tiles cut from "
+                 "DataCluster Labs photos of Indian homes (CC0)"),
         "split_counts": {s: dict(Counter(r["label"] for r in m[s])) for s in ("train", "val", "test")},
         "train_used": len(train),
         "epochs": {"head": args.head_epochs, "fine": args.fine_epochs, "resumed": args.resume_epochs},
@@ -230,9 +248,10 @@ def main() -> None:
         "file": {"file": f.name, "bytes": f.stat().st_size, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()},
         "limits": [
             "Test holds whole SDNET source photos, Poly Haven textures and scenes never seen in training; METU is train/val only.",
-            "Damp is synthetic only (drawn stains). Damp scores do not measure real damp detection.",
-            "Synthetic cracks are drawn; real-crack performance is the sdnet* rows of by_source.",
-            "No photos of Indian flats yet. Real performance must be measured on our own labelled phone photos (docs/validation.md).",
+            "Damp training data is drawn stains plus real mould and BD3 algae photos; real seepage stains are scarce. Read the by_source rows, not the overall accuracy.",
+            "Synthetic cracks are drawn; real-crack performance is the sdnet* and bd3-* rows of by_source.",
+            "Indian-home 'ok' tiles come from lived-in rooms and may hold a few unlabelled defects.",
+            "None of this is our own labelled phone footage of a flat; on-phone accuracy is measured separately (docs/validation.md).",
         ],
         "trained_at": dt.datetime.now().isoformat(timespec="seconds"),
     }
