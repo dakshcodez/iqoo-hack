@@ -91,6 +91,11 @@ Result:
 
 Notes / failures: the detector does not know doors, windows, taps, switchboards or fans; the segmenter covers doors and windows. Item checks shown in the app are fixed text per item, not model output.
 
+### VisionInspect: capture on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: same release build. Camera scan in the Living room with the phone lying on a desk (camera facing down, dark), Live mode, then Capture.
+Result: the camera ran at 16 to 18 fps (analysis frames), every frame was skipped as blurred or dark so the surface model did not run, and the scene models took 560 ms per pass. Capture saved the photo as a finding with 0 marked areas. The device audit on the same phone timed the surface model at 6.84 ms median per 224x224 tile on the CPU.
+Notes / failures: this checks the capture path on real hardware, not detection; a run pointed at real walls is still to do.
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
@@ -124,6 +129,11 @@ Notes / failures: emulator only; to repeat on the Galaxy F34 and the iQOO Z10. O
 Setup: `main` at 5815a44 (VoiceGuide with LiteRT-LM, VisionInspect scene models, Live Scan and the floor plan merged). `./gradlew assembleRelease`, size from `ls -l`.
 Result: release APK 37,936,067 bytes (37.9 MB) for arm64, up from 13.4 MB in the entry above. The growth is the LiteRT-LM native library and the bundled scene models (wall/floor segmenter, object detector). The Qwen3 model pack (343 MB) is not in the APK.
 Notes / failures: the release build with the LLM was run on the emulator (x86_64) in the VoiceGuide entry; the arm64 APK still has to be installed and run on both phones.
+
+### Build: a blank screen after a double Back (2026-12-17, Galaxy F34 5G SM-E346B, Daksh)
+Setup: release build. On New inspection, keys typed with no text field focused (`adb shell input text`) pressed the focused Back button twice during the exit animation.
+Result: the app showed an empty screen: the second pop removed the start screen. Reproduced 3 times. After the fix (Back pops only when there is a screen behind it) the same keys land on the home screen, 3 of 3 runs. A fast double tap on Back takes the same path.
+Notes / failures: found by driving the phone over adb, not by a user.
 
 ## About screen
 
@@ -189,6 +199,11 @@ Setup: `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.*'` on `voice/
 Result: before the glossary changes 61 / 110 passed; after them 110 / 110 pass. All 75 VoiceGuide JVM tests pass (coverage 2, keyword parser 31, intent validator 15, LLM parser 17, summary 10).
 Notes / failures: 110 / 110 means the glossary covers the sentences we thought of, not that it understands inspectors. The set was written alongside the fixes, so it is not a held-out test. Accuracy on real speech, through the on-device recogniser and with other people's wording, is still to measure on the phones. The main baseline failures were plumbing and electrical faults and pooling water read as a room change, ceiling stains read as finish defects, broken handles read as finish defects, "switch to the kitchen" read as a switch fault, and self-negating phrases ("no earthing", "no slope") read as negations.
 
+### VoiceGuide: the LLM in the release build on a phone (2026-12-17, Galaxy F34 5G SM-E346B, Exynos 1280, Android 16, Daksh)
+Setup: release arm64 APK from `main` after PRs #16 to #18, installed with `adb install -r`; the Qwen3-0.6B pack pushed with `adb push` (343,490,560 bytes, 7.2 s over USB). VoiceGuide, typed commands, LLM switch on, current room Living room. Times from the app's `GharParakh` log lines.
+Result: the screen showed the on-device recogniser as available. The pack check passed and the model loaded in 3,767 ms on the CPU. "big crack on the kitchen wall near the window": generation 25,800 ms, 29,597 ms from Understand to the result, parsed as Crack in the Kitchen on the wall with the full sentence as the note; saved. "bathroom ka nal tapak raha hai" with the model already loaded: generation 22,527 ms, 22,543 ms in all, parsed as Other in Bathroom 1, note "nal tapak raha hai"; saved.
+Notes / failures: two runs, not an average. The second sentence is one of the prompt's own examples, so it shows the path works, not that the model understands Hinglish. 22 to 30 s per command is too slow to use while walking a flat; the keyword parser (14 ms on the emulator) stays the default answer and the LLM is the slower second opinion. The iQOO Z10 (Snapdragon 7s Gen 3) is still to measure.
+
 ## Live Scan
 
 ### Live Scan: first run (2026-12-17, Android emulator sdk_gphone64_x86_64, Prakartii)
@@ -207,3 +222,8 @@ Notes / failures: the first try still logged the last frame's numbers while paus
 Setup: Home → Device audit → Run audit; files pulled from `files/audit/`.
 Result: SoC QTI SM7635, 7401 MiB RAM, 8 cores. Back camera LEVEL_3, max 4096x3072, flash. Accelerometer and gyroscope 398.9 Hz, rotation vector 99.7 Hz (measured over 5 s). UNPROCESSED audio supported. No amplitude control and no haptic primitives or predefined effects. No NFC. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 59 ms, ECDSA sign median 12.7 ms. Surface model 4.96 ms median per 224x224 tile on CPU (20 runs after 3 warm-up). Thermal none, headroom 0.77, battery 34.6 °C. Whole audit 17.9 s.
 Notes / failures: the noise floor read -inf: every source returned exact zeros because WhatsApp held the microphone at the time; the audit now reports the silence and tries the next source. GPU and NPU not attempted.
+
+### Device audit: in-app audit (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
+Setup: release arm64 build; Home → Device audit → Run audit, phone on a desk; files pulled from `files/audit/` (raw output in `docs/device-audit.md`).
+Result: SoC Samsung s5e8825 (Exynos 1280), 5388 MiB RAM, 8 cores. Back camera LIMITED, max 4080x3060, flash. Accelerometer and gyroscope 498.9 / 499.0 Hz, rotation vector 124.9 Hz. UNPROCESSED audio not supported; VOICE_RECOGNITION gave 83 ms of start-up zeros, then a noise floor of -36.1 dBFS (the room was not quiet). No amplitude control, no haptic primitives or effects. NFC present and on. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 44.9 ms, sign median 7.2 ms. Surface model 6.84 ms median per tile on the CPU. Thermal none, headroom 0.603, battery 30.2 °C. Whole audit 21.0 s.
+Notes / failures: the release build named the tap classifier "f34", an R8-renamed class name; the audit now writes the model's own name and version. A noise floor taken in a quiet room is still to do. GPU and NPU not attempted.
