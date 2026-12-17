@@ -31,4 +31,6 @@
     <string name="geo_photo_hint">Put a bank card or the printed marker flat on the wall next to the crack, then take a sharp photo straight on.</string>
     <string name="geo_saved">Saved to this room</string>
     <string name="geo_photo_failed">Could not open that photo.</string>
+    <string name="geo_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
+    <string name="geo_save_failed">Could not save the measurement. Try again.</string>
 </resources>

@@ -58,12 +58,23 @@ fun MeasureScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
     }
     var tab by rememberSaveable { mutableStateOf(0) }
     val savedText = stringResource(R.string.geo_saved)
+    val signedText = stringResource(R.string.geo_save_signed)
+    val failedText = stringResource(R.string.geo_save_failed)
 
     fun saved(block: suspend () -> Unit) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { block() } }
-                .onSuccess { snackbar.showSnackbar(savedText) }
-                .onFailure { Log.w(LOG_TAG, "measurement not saved", it) }
+            val message = try {
+                withContext(Dispatchers.IO) { block() }
+                savedText
+            } catch (e: IllegalStateException) {
+                // FindingRepository refuses findings once the inspection is signed.
+                Log.w(LOG_TAG, "measurement refused: ${e.message}")
+                signedText
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "measurement not saved", e)
+                failedText
+            }
+            snackbar.showSnackbar(message)
         }
     }
 
@@ -93,7 +104,7 @@ private fun CrackWidthTab(
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var jpeg by remember { mutableStateOf<ByteArray?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val shotFile = remember { File(context.cacheDir, "geo/crack.jpg").apply { parentFile?.mkdirs() } }
+    val shotFile = remember { File(context.cacheDir, "shared/geo_crack.jpg").apply { parentFile?.mkdirs() } }
     val shotUri = remember { FileProvider.getUriForFile(context, "${context.packageName}.files", shotFile) }
 
     fun open(uri: Uri) {

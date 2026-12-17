@@ -30,4 +30,6 @@
     <string name="geo_photo_hint">दरार के पास दीवार पर बैंक कार्ड या छपा हुआ मार्कर सपाट रखें, फिर सीधे सामने से साफ़ फ़ोटो लें।</string>
     <string name="geo_saved">इस कमरे में सेव हो गया</string>
     <string name="geo_photo_failed">यह फ़ोटो खुल नहीं सकी।</string>
+    <string name="geo_save_signed">यह निरीक्षण पहले ही साइन हो चुका है, इसमें नई समस्याएँ नहीं जोड़ी जा सकतीं। नया निरीक्षण शुरू करें।</string>
+    <string name="geo_save_failed">माप सेव नहीं हो सका। फिर से कोशिश करें।</string>
 </resources>
