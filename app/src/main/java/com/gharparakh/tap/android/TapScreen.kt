@@ -28,7 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import com.gharparakh.livescan.WhileResumed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,14 +72,14 @@ fun TapPanel(
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
-    // Listening is tied to this screen being shown.
-    DisposableEffect(granted) {
+    // Listening is tied to this screen being shown and in the foreground: it stops when the user
+    // switches app or locks the phone, not only when they leave the screen.
+    WhileResumed(granted, start = {
         if (granted) {
             @Suppress("MissingPermission")
             vm.start()
         }
-        onDispose { vm.stop() }
-    }
+    }, stop = { vm.stop() })
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -98,6 +98,9 @@ fun TapPanel(
             Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
         VerdictCard(state.spot, state.running)
+        if (state.lastClipped) {
+            Text(stringResource(R.string.tap_clipped), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
         state.lastTap?.let { Text(stringResource(R.string.tap_last_tap, verdictText(it.verdict), pct(it.confidence))) }
 
         SpectrogramStrip(vm.spectrogram, state.spectrogramVersion, Modifier.fillMaxWidth().height(120.dp))

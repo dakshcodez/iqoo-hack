@@ -197,6 +197,9 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
                         Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                     } else {
                         TapChip(tState.spot?.verdict, tState.spot?.confidence, tState.running)
+                        if (tState.lastClipped) {
+                            Text(stringResource(R.string.tap_clipped), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     tilt?.let { t ->
                         Text(

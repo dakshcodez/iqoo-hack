@@ -83,7 +83,7 @@ class RuleClassifier(val params: Params = Params()) : TapClassifier {
  * # comments
  * model tap-logreg
  * version 3
- * features tapfeat-v1
+ * features tapfeat-v2
  * bias -0.42
  * feature decay_ms 24.1 9.7 1.83      (name, mean, std, weight)
  * ```

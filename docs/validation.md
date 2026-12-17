@@ -167,6 +167,11 @@ Setup: `GeoTest` checks level angles from gravity vectors, mm-per-metre conversi
 Result: all 12 tests pass.
 Notes / failures: synthetic only. Tilt accuracy against a spirit level and crack width against a feeler gauge on a real wall are not measured yet; until then the app shows width ranges and calls tilt a screening check.
 
+### GeoMeasure and TapSound: sensing correctness fixes (2026-12-17, JVM, Prakartii)
+Setup: new JVM tests on synthetic signals and vectors, each written to fail on the old code before the fix: `OnsetDetectorTest.aBeatingRingFromOneKnockTriggersOnce`, `TapFeaturesTest.featuresDoNotDependOnTheSampleRate`, `TapPipelineTest.aClippedTapIsUncertainAndLeftOutOfTheSpot`, `GeoTest.floorSlopeCombinesBothAxes`, `GeoTest.rateMeterIgnoresTheTimeTheSensorWasStopped`, `GeoTest.cardScaleRejectsOutlinesThatAreNotACard`, and `ForegroundOnlyTest`. The parity fixture was regenerated for `tapfeat-v2`.
+Result: before the fixes, a two-mode ring (1000 and 1002 Hz, tau 120 ms) gave 2 onsets 275 ms apart. The same tap at 44.1 and 48 kHz gave MFCCs up to 2 units apart (zero-crossing rate 0.062 against 0.068 per sample). A clipped tap measured a decay of 62 ms against 36 ms unclipped, and a centroid of 3125 Hz against 1500 Hz. A 3° + 3° floor tilt read 3.0° against 4.24°. A concave outline and a near-collinear outline were both accepted. After the fixes: 1 onset; MFCCs within 0.25 (Python port: within 0.08 over three synthetic taps); clipped taps Uncertain and kept out of the spot; slope 4.24°; bad outlines rejected. Full `testDebugUnitTest` passes.
+Notes / failures: synthetic only, and **no accuracy claim**. The 50 ms re-arm, the 0.99 clip level and the outline limits are not yet checked against real taps or photos. The floor reading logged above (pitch -2.25°, roll 3.0°, shown as 3.0°) would show about 3.7° with the combined slope; that figure is computed from the logged angles, not re-measured. The lifecycle change (mic and sensors stop on pause) is tested on the JVM through `ForegroundOnly` only. It has not yet been checked on a phone, for example with `dumpsys media.audio_policy` after pressing Home.
+
 ## VoiceGuide
 
 ### VoiceGuide: JVM tests of the parsers and the summary check (2026-12-17, laptop, Daksh)

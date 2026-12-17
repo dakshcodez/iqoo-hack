@@ -29,6 +29,19 @@ class TapFeaturesTest {
     }
 
     @Test
+    fun featuresDoNotDependOnTheSampleRate() {
+        // AudioCapture falls back to 44.1 kHz, and recorder apps may save either rate. A model
+        // trained on one rate must see the same features at the other.
+        val a = TapFeatureExtractor(48_000).extract(Synth.tap(48_000, 1500.0, 15.0, lengthMs = 200.0))
+        val b = TapFeatureExtractor(44_100).extract(Synth.tap(44_100, 1500.0, 15.0, lengthMs = 200.0))
+        TapFeatures.NAMES.forEachIndexed { i, name ->
+            if (name.contains("mfcc")) assertEquals(name, a.values[i], b.values[i], 0.25)
+        }
+        assertEquals(a.values[7], b.values[7], 0.01 * a.values[7])
+        assertEquals("crossings per second of a 1.5 kHz tone", 3000.0, a.values[7], 30.0)
+    }
+
+    @Test
     fun dominantFrequencyFindsTheRingingTone() {
         for (freq in listOf(400.0, 1500.0, 6000.0)) {
             val got = extractor.extract(window(freq, 20.0)).dominantHz

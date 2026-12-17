@@ -51,6 +51,20 @@ class OnsetDetectorTest {
     }
 
     @Test
+    fun aBeatingRingFromOneKnockTriggersOnce() {
+        // A hollow tile often rings in two close modes. Their beat dips the envelope below the
+        // threshold for a few frames after the 250 ms debounce, and that dip must not re-arm the
+        // detector: it is still the same knock.
+        val signal = Synth.noise(sr, 2.0, 0.001)
+        val ring = FloatArray((sr * 0.6).toInt()) { i ->
+            val t = i.toDouble() / sr
+            (0.25 * kotlin.math.exp(-t / 0.12) * (kotlin.math.sin(2 * Math.PI * 1000 * t) + kotlin.math.sin(2 * Math.PI * 1002 * t))).toFloat()
+        }
+        Synth.mix(signal, ring, sr / 2)
+        assertEquals(1, detectAll(signal).size)
+    }
+
+    @Test
     fun quietTapsInLoudNoiseAreIgnored() {
         // Taps whose energy sits below the noise floor must not trigger.
         val signal = Synth.noise(sr, 3.0, 0.05)

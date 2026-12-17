@@ -10,7 +10,7 @@ Two input layouts are accepted, and both can be mixed in one run:
 2. The app's own export from the tap collection screen: a folder with manifest.csv
    (columns: file,label,spot,surface,tool,position,pre_samples) and one WAV per tap.
 
-Output: one CSV row per tap with metadata columns followed by the tapfeat-v1 features.
+Output: one CSV row per tap with metadata columns followed by the tapfeat-v2 features.
 
     python dataset.py data/taps/ -o build/tap_features.csv
 """
@@ -46,6 +46,15 @@ def read_wav(path: Path) -> tuple[int, np.ndarray]:
     return sr, x
 
 
+CLIP_LEVEL = 0.99  # mirrors TapClipping in TapPipeline.kt
+CLIP_MIN_SAMPLES = 3
+
+
+def is_clipped(post: np.ndarray) -> bool:
+    """True if the tap hit the top of the recorder's range: its features are distorted."""
+    return int(np.count_nonzero(np.abs(post) >= np.float32(CLIP_LEVEL))) >= CLIP_MIN_SAMPLES
+
+
 def from_long_recording(path: Path):
     parts = path.stem.split("_")
     if len(parts) < 4 or parts[0] not in ("solid", "hollow"):
@@ -54,8 +63,11 @@ def from_long_recording(path: Path):
     label, spot, surface, tool = parts[:4]
     sr, x = read_wav(path)
     taps = onset.cut_windows(x, sr, onset.detect_onsets(x, sr))
-    print(f"{path.name}: {len(taps)} taps at {sr} Hz", file=sys.stderr)
+    clipped = sum(1 for _, post in taps if is_clipped(post))
+    print(f"{path.name}: {len(taps)} taps at {sr} Hz, {clipped} clipped and skipped", file=sys.stderr)
     for o, post in taps:
+        if is_clipped(post):
+            continue
         yield [path.name, o, label, spot, surface, tool, ""], features.extract(post, sr)
 
 
@@ -66,7 +78,7 @@ def from_app_export(folder: Path):
             pre = int(row["pre_samples"])
             post_len = int(round(sr * onset.POST_MS / 1000.0))
             post = x[pre : pre + post_len]
-            if len(post) < post_len:
+            if len(post) < post_len or is_clipped(post):
                 continue
             yield [row["file"], pre, row["label"], row["spot"], row["surface"], row["tool"], row.get("position", "")], \
                 features.extract(post, sr)
