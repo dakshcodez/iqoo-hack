@@ -36,6 +36,20 @@ class LlmParserTest {
         assertEquals(1, llm.prompts.size)
     }
 
+    @Test fun aNamedRoomWinsWhenTheModelLeavesItOut() = runTest {
+        // Reproduces Qwen3-0.6B on the iQOO Z10: "kitchen" was dropped and the finding went to the current room.
+        val llm = FakeLlm("""{"intent":"add_finding","type":"crack","note":"crack on the kitchen wall near the window","surface":"wall"}""")
+        val r = LlmParser(llm).parse("there is a big crack on the kitchen wall near the window", ctx)
+        assertEquals(ParserKind.LLM, r.parser)
+        assertEquals("KIT", (r.intent as VoiceIntent.AddFinding).roomCode)
+    }
+
+    @Test fun noRoomNamedKeepsTheModelsChoice() = runTest {
+        val llm = FakeLlm("""{"intent":"add_finding","type":"crack","note":"crack near the window"}""")
+        val r = LlmParser(llm).parse("crack near the window", ctx)
+        assertNull((r.intent as VoiceIntent.AddFinding).roomCode)
+    }
+
     @Test fun chatterAroundTheJsonIsTolerated() = runTest {
         val llm = FakeLlm("<think>\n</think>\nSure! ```json\n{\"intent\": \"capture_photo\"}\n```")
         assertEquals(VoiceIntent.CapturePhoto, LlmParser(llm).parse("photo lo", ctx).intent)

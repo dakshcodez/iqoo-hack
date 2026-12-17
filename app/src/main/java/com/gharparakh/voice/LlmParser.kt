@@ -40,7 +40,7 @@ class LlmParser(
                 break // a load or runtime failure will not fix itself on retry
             }
             when (val outcome = IntentValidator.check(raw, transcript, context)) {
-                is IntentValidator.Outcome.Valid -> return ParseResult(outcome.intent, ParserKind.LLM, latencyMs = elapsed())
+                is IntentValidator.Outcome.Valid -> return ParseResult(groundRoom(outcome.intent, transcript, context), ParserKind.LLM, latencyMs = elapsed())
                 is IntentValidator.Outcome.Invalid -> {
                     failure = outcome.reason
                     user = IntentPrompt.retry(transcript, outcome.reason)
@@ -49,6 +49,17 @@ class LlmParser(
         }
         val kw = fallback.parseNow(transcript, context)
         return kw.copy(latencyMs = elapsed(), llmFailure = failure)
+    }
+
+    /**
+     * Rooms are facts, not language: a room the user named outright ("kitchen wall") wins over
+     * whatever the small model put in `room`, including leaving it out, which would otherwise
+     * file the finding in the current room. Measured on the iQOO Z10: Qwen3-0.6B dropped "kitchen".
+     */
+    private fun groundRoom(intent: VoiceIntent, transcript: String, context: VoiceContext): VoiceIntent {
+        if (intent !is VoiceIntent.AddFinding) return intent
+        val named = fallback.roomNamedIn(transcript, context) ?: return intent
+        return if (named.equals(intent.roomCode, ignoreCase = true)) intent else intent.copy(roomCode = named)
     }
 }
 
@@ -70,6 +81,7 @@ object IntentPrompt {
             Use only rooms from this list and only words the user said. If unsure, reply {"intent":"unknown"}.
             Examples:
             "crack in the wall near the window" -> {"intent":"add_finding","type":"crack","note":"crack in the wall near the window","surface":"wall"}
+            "big crack on the kitchen wall" -> {"intent":"add_finding","type":"crack","note":"big crack on the kitchen wall","room":"KIT","surface":"wall"}
             "kitchen mein seelan hai" -> {"intent":"add_finding","type":"damp_patch","note":"seelan","room":"KIT"}
             "ab bedroom 2 mein chalo" -> {"intent":"set_room","room":"BR2"}
             "फोटो लो" -> {"intent":"capture_photo"}

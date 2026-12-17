@@ -23,6 +23,10 @@ class KeywordParser : IntentParser {
         return result.copy(latencyMs = (System.nanoTime() - start) / 1_000_000.0)
     }
 
+    /** The one room the transcript names explicitly, or null if none or more than one could be meant. */
+    fun roomNamedIn(transcript: String, context: VoiceContext): String? =
+        (resolveRoom(TextMatch.tokens(TextMatch.normalise(transcript)), context) as? RoomMatch.Found)?.code
+
     private fun parseInner(transcript: String, context: VoiceContext): ParseResult {
         val tokens = TextMatch.tokens(TextMatch.normalise(transcript))
         if (tokens.isEmpty()) return ParseResult.none(ParserKind.KEYWORD, NoIntentReason.EMPTY)
