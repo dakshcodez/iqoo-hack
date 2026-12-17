@@ -133,6 +133,20 @@ class FindingRepository(private val db: GharParakhDatabase, private val mediaSto
     }
 
     /**
+     * Places the finding's pin on the floor plan (plan coordinates 0..1), or clears it with nulls.
+     * Throws IllegalStateException if the inspection is signed.
+     */
+    suspend fun setPlan(findingId: String, x: Float?, y: Float?) {
+        require((x == null) == (y == null)) { "both coordinates or neither" }
+        require(x == null || (x in 0f..1f && y!! in 0f..1f)) { "plan coordinates are 0..1" }
+        db.withTransaction {
+            val finding = checkNotNull(db.findings().get(findingId)) { "Finding not found" }
+            requireDraft(finding.inspectionId)
+            db.findings().update(finding.copy(planX = x, planY = y))
+        }
+    }
+
+    /**
      * Deletes a finding with its media rows and measurements (foreign keys cascade), then any
      * evidence file no other finding uses. Throws IllegalStateException if the inspection is signed.
      */
