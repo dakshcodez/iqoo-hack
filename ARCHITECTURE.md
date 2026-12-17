@@ -8,7 +8,7 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 
 ```
                  ┌──────────────────────────── Phone (offline) ────────────────────────────┐
- Camera ───────► │ vision/   crack classifier + damp check ──┐                               │
+ Camera ───────► │ vision/   surface model + scene context ──┐                               │
  Microphone ───► │ tap/      onset → features → classifier ──┤                               │
  IMU ──────────► │ geo/      level, flatness, crack width ──┼──► Finding ──► data/ (Room + files)
  QR room tag ──► │ roomtag/  room id ────────────────────────┤                    │          │
@@ -31,7 +31,7 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | TrustReport: sign, bundle, verify, tamper test | On `main`, checked on the Galaxy F34. PDF not built |
 | SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
-| VisionInspect | On `main`. Crack model on CPU; not yet run on the iQOO Z10 |
+| VisionInspect | On `main`; PR #5 adds the 3-class surface model, scene context (segmenter + household detector) and item checks. CPU; not yet run on the iQOO Z10 |
 | GeoMeasure | In review (PR #3) |
 | VoiceGuide, Live Scan, device audit | Placeholder screens |
 | Finding detail and review screen | Branch `inspect/review`: open, correct and delete findings, set severity, review before signing |
@@ -63,7 +63,7 @@ app/src/main/java/com/gharparakh/
   App.kt, MainActivity.kt
   ui/          theme, navigation, shared components (big buttons, confidence chip, level bubble)
   inspect/     inspection setup, room hub, findings list, floor plan with pins, review screen
-  vision/      tile grid, crack patch classifier wrapper, damp rule, temporal smoothing, overlay, capture
+  vision/      tile grid, surface classifier and scene-model wrappers, surface gating, damp rule, smoothing, overlay, capture
   tap/         audio capture, ring buffer, onset detection, features, classifiers, spectrogram
   voice/       push-to-talk, speech-to-text engines, keyword parser, LLM intent parser, summary drafter
   geo/         level and tilt, flatness check, marker detection, crack width measurement
@@ -203,15 +203,34 @@ Key generation tries StrongBox (when the phone has it), then the TEE, then the T
 Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live in `vision/android/`.
 
 - **Camera:** preview, analysis and capture all use 4:3, so overlay boxes line up with the preview. Analysis runs at about 960x720, RGBA, `STRATEGY_KEEP_ONLY_LATEST`, on one executor owned by the view model.
-- **Model: a patch classifier, not a detector.** The only crack data with a clear licence (METU Concrete Crack Images, CC BY 4.0) is labelled per crop, not with boxes. `crack-mnv3s` is MobileNetV3-Small with a sigmoid head: input float32 224x224 RGB in 0..255, output p(crack). Trained by `ml/vision/train_crack_classifier.py`, shipped as fp16 (1.9 MB) in `assets/models/`, with `ml/vision/model_card.json`. `ModelRegistry` checks its SHA-256 before loading.
-- **Tiles:** each frame is cut into overlapping squares (3 across, 25% overlap), each square is scored, squares at or above 0.6 are kept, and touching squares merge into one box scored by its best square. If more than half the squares are positive, the frame is a busy texture (tile pattern, wood grain) the model was not trained on, and no crack boxes are drawn.
-- **Possible damp:** a colour and texture rule, not a model: a smooth patch clearly darker than the wall around it, in neutral-to-warm colours. Its score is capped at 0.5 and it is always labelled "possible damp", never a diagnosis. Thresholds are UNVERIFIED.
+- **Surface model: a patch classifier, not a detector.** The crack data with clear licences is labelled per crop, not with boxes.
+  - `surface-mnv3s` is MobileNetV3-Small with a 3-way softmax.
+  - Input: float32 224x224 RGB in 0..255. Output: [p_ok, p_crack, p_damp].
+  - Trained by `ml/vision/train_surface_classifier.py` on the patch set from `ml/vision/make_patches.py`. The data is METU and SDNET2018 cracks, real mould and water-stain photos, CC0 textures and rooms, and drawn cracks, stains and look-alikes, held out by source.
+  - Shipped as fp16 (1.9 MB) under a hash-versioned file name, with `ml/vision/model_card.json`. `ModelRegistry` checks the SHA-256 before loading.
+  - An older 1-output crack model is still accepted; then the damp rule runs instead.
+- **Tiles:** each frame is cut into overlapping squares (3 across, 25% overlap) and each square is scored.
+  - Crack squares at or above 0.6 and damp squares at or above 0.7 are kept. Touching squares merge into one box, scored by its best square.
+  - If more than half the squares score as cracks, the frame is a busy texture and no crack boxes are drawn. Damp may cover most of the frame.
+- **Scene context:** two Google models (Apache-2.0) run on their own thread about once a second, on CPU through the LiteRT `Interpreter`. Each defect frame uses the latest result.
+  - DeepLabV3+ ADE20K-32 segmenter: wall, floor, ceiling, door, window, cabinet ... per pixel.
+  - EfficientDet-Lite0 COCO detector: sink, toilet, fridge, oven, microwave, TV, furniture.
+  - A tile gets no defect score unless it is at least 40% wall, floor or ceiling and less than 30% window, mirror or curtain.
+  - Tiles more than 25% blown out (luma at or above 240) are skipped as well.
+  - Boxes are labelled with the surface they sit on ("possible crack on wall").
+  - The screen lists the items in view, with fixed inspection checks we wrote for each item, in English and Hindi.
+- **Possible damp:** comes from the model. It is always labelled "possible damp", never a diagnosis. The colour-and-texture rule (score capped at 0.5) is the fallback when no damp-capable model is loaded.
 - **Frame filtering:** frames with a Laplacian variance below a threshold are skipped as blurred; low mean brightness suggests the torch.
 - **Temporal smoothing:** a box must match (same class, IoU >= 0.3) in 3 consecutive frames before it is drawn, and is held for 2 frames after it was last seen.
-- **Overlay:** drawn in a Compose `Canvas` over the centre-cropped preview, with label and score. A status line shows fps, model time and the backend that actually compiled.
-- **Capture:** `ImageCapture` saves the full-resolution photo without the overlay, and the overlay is drawn on the matching analysis frame as a separate PNG. One capture becomes a `CRACK` and/or `DAMP_PATCH` finding (or `OTHER` if nothing was detected), with both images as evidence through `MediaFileStore`. The temporary files are deleted afterwards.
+- **Overlay:** drawn in a Compose `Canvas` over the centre-cropped preview, with label, surface and score. A status line shows fps, model time, scene-model time and the backend that actually compiled.
+- **Capture:** `ImageCapture` saves the full-resolution photo without the overlay, and the overlay is drawn on the matching analysis frame as a separate PNG.
+  - One capture becomes a `CRACK` and/or `DAMP_PATCH` finding (or `OTHER` if nothing was detected), with both images as evidence through `MediaFileStore`.
+  - The finding note records the surface and the items in view. The temporary files are deleted afterwards.
 - **Fallback:** Still mode analyses one frame on request when live inference is too slow.
-- **Known limit:** METU crops are clean bare concrete, and its held-out score says nothing about tiled or painted walls in real flats (`docs/validation.md`).
+- **Known limits** (`docs/validation.md`):
+  - Real-photo accuracy is reported only for SDNET walls, decks and pavements.
+  - Damp has been checked on only a few hundred real mould photos.
+  - No photos of Indian flats yet, and no phone latency yet.
 
 ### 5.4 SpatialPin (P1)
 
@@ -334,7 +353,7 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | Layer | How |
 | --- | --- |
 | DSP, features, classifiers | JVM unit tests on synthetic taps, plus a Kotlin/Python feature parity test on a shared WAV fixture in `app/src/test/resources/tap/`. Recorded taps are added as fixtures once collected |
-| Vision logic | JVM tests: tile grid and merging, busy-texture rule, smoothing, damp rule |
+| Vision logic | JVM tests: tile grid and merging, busy-texture rule, smoothing, damp rule, surface / glass / exposure gates, scene summary |
 | GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, crack width on a drawn card and crack |
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |

@@ -8,6 +8,7 @@ import com.gharparakh.data.FindingType
 import com.gharparakh.data.MediaFileStore
 import com.gharparakh.data.MediaKind
 import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.vision.DampHeuristic
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
 import kotlinx.coroutines.Dispatchers
@@ -51,20 +52,26 @@ class VisionFindingWriter(
 
     private fun findingsFor(c: CaptureResult): List<Finding> {
         val byClass = c.detections.groupBy { it.cls }
+        val inView = c.scene.items.takeIf { it.isNotEmpty() }
+            ?.joinToString(", ", prefix = "; in view: ") { it.name.lowercase() }.orEmpty()
         if (byClass.isEmpty()) {
-            return listOf(finding(FindingType.OTHER, null, "Photo captured; no automatic detection", null))
+            return listOf(finding(FindingType.OTHER, null, "Photo captured; no automatic detection$inView", null))
         }
         return byClass.map { (cls, dets) ->
             val best = dets.maxBy { it.score }
+            val where = best.surface?.let { " on ${it.name.lowercase()}" }.orEmpty()
             when (cls) {
                 DefectClass.CRACK -> finding(
                     FindingType.CRACK, best.score,
-                    "Camera: possible crack in ${dets.size} area(s), best score ${pct(best)}", best,
+                    "Camera: possible crack$where in ${dets.size} area(s), best score ${pct(best)}$inView", best,
                 )
-                DefectClass.POSSIBLE_DAMP -> finding(
-                    FindingType.DAMP_PATCH, best.score,
-                    "Camera: possible damp (colour heuristic, not a diagnosis), score ${pct(best)}", best,
-                )
+                DefectClass.POSSIBLE_DAMP -> {
+                    val how = if (best.source.startsWith(DampHeuristic.SOURCE)) "colour heuristic" else "surface model"
+                    finding(
+                        FindingType.DAMP_PATCH, best.score,
+                        "Camera: possible damp$where ($how, not a diagnosis), score ${pct(best)}$inView", best,
+                    )
+                }
             }
         }
     }

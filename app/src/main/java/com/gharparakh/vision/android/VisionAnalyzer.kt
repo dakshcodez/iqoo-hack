@@ -12,6 +12,10 @@ import com.gharparakh.vision.BlurMeter
 import com.gharparakh.vision.DampHeuristic
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
+import com.gharparakh.vision.ExposureFilter
+import com.gharparakh.vision.SceneSummary
+import com.gharparakh.vision.SurfaceFilter
+import com.gharparakh.vision.SurfaceMask
 import com.gharparakh.vision.TemporalSmoother
 import com.gharparakh.vision.TileGrid
 import com.gharparakh.vision.TileMerger
@@ -39,6 +43,10 @@ data class VisionFrame(
     val fps: Double,
     val backend: String,
     val modelLabel: String,
+    /** Items in view (walls, sink, door ...), from the scene models; empty when they are missing. */
+    val scene: SceneSummary = SceneSummary.EMPTY,
+    /** Time of the last scene-model pass (segmenter + detector), ms. */
+    val sceneMs: Double? = null,
 )
 
 /** Settings the screen or the thermal governor may change while running. */
@@ -49,20 +57,28 @@ class VisionSettings {
     /** Minimum time between analysed frames (the thermal back-off raises it). */
     @Volatile var minIntervalMs: Long = 0
     @Volatile var crackThreshold: Float = 0.6f
+    /** Model damp probability for a "possible damp" tile. UNVERIFIED: the model saw only drawn stains. */
+    @Volatile var dampThreshold: Float = 0.7f
     /** Frames with a Laplacian variance below this are skipped. UNVERIFIED: tune on the iQOO Z10. */
     @Volatile var blurThreshold: Double = 40.0
     @Volatile var dampEnabled: Boolean = true
+    /** How often the scene models run; their result is reused in between. */
+    @Volatile var sceneIntervalMs: Long = 1000
+    @Volatile var sceneEnabled: Boolean = true
 }
 
 /**
  * CameraX analyzer for VisionInspect (ARCHITECTURE.md 5.3). Runs on the single analysis executor
  * with STRATEGY_KEEP_ONLY_LATEST, so a slow frame never queues more work. Per frame: upright
- * bitmap, blur check, crack classifier over a tile grid, "possible damp" heuristic, temporal
- * smoothing. Without a model file it still runs the damp heuristic and reports modelLabel "none".
+ * bitmap, blur check, surface classifier (ok / crack / damp) over a tile grid, temporal smoothing.
+ * Damp tiles are shown as "possible damp", never as a diagnosis. Without a model file, or with
+ * an older crack-only model, it runs the damp heuristic instead and reports what it used.
  */
 class VisionAnalyzer(
     private val classifier: CrackClassifier?,
     private val settings: VisionSettings,
+    private val segmenter: SurfaceSegmenter? = null,
+    private val detector: HouseholdDetector? = null,
     private val grid: TileGrid = TileGrid(tilesAcross = 3, overlap = 0.25f),
     private val onFrame: (VisionFrame, Bitmap?) -> Unit,
 ) : ImageAnalysis.Analyzer {
@@ -73,6 +89,17 @@ class VisionAnalyzer(
     /** Model time for all tiles of one frame. */
     private val modelLatency = LatencyTracker("crack-model-frame")
     private val modelLabel = classifier?.let { "${it.modelName}/${it.modelVersion}" } ?: "none"
+    private val sceneLatency = LatencyTracker("scene-models")
+    /**
+     * The scene models are slower than the defect model, so they run on their own thread on a
+     * copy of the frame, and each defect frame uses the latest finished result.
+     */
+    private val sceneExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "vision-scene") }
+    private val sceneBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var lastScene = 0L
+    @Volatile private var sceneMs: Double? = null
+    @Volatile private var mask: SurfaceMask? = null
+    @Volatile private var scene = SceneSummary.EMPTY
 
     /** When true the next analysed upright bitmap is passed to onFrame (for saving the overlay). */
     @Volatile var wantBitmap = false
@@ -100,32 +127,63 @@ class VisionAnalyzer(
             var busy = false
             var modelMs: Double? = null
             val skipped = blur < settings.blurThreshold
+            if (!skipped && settings.sceneEnabled && (segmenter != null || detector != null) &&
+                (now - lastScene >= settings.sceneIntervalMs || once) && sceneBusy.compareAndSet(false, true)) {
+                lastScene = now
+                val copy = Bitmap.createScaledBitmap(upright, SurfaceSegmenter.SIZE, SurfaceSegmenter.SIZE, true)
+                sceneExecutor.execute {
+                    try {
+                        sceneLatency.measure {
+                            val m = segmenter?.segment(copy)
+                            scene = SceneSummary.of(m, detector?.detect(copy).orEmpty())
+                            mask = m
+                        }
+                        sceneMs = sceneLatency.lastMs
+                    } catch (e: Throwable) {
+                        android.util.Log.w(com.gharparakh.telemetry.LOG_TAG, "scene models failed", e)
+                    } finally {
+                        copy.recycle()
+                        sceneBusy.set(false)
+                    }
+                }
+            }
+            val surfaces = if (settings.sceneEnabled) mask else null
             if (!skipped) {
                 if (classifier != null) {
                     val tiles = grid.tiles(upright.width, upright.height)
-                    val scores = modelLatency.measure {
-                        FloatArray(tiles.size) { i ->
+                    val all = modelLatency.measure {
+                        Array(tiles.size) { i ->
                             val t = tiles[i]
                             val crop = Bitmap.createBitmap(upright, t.x, t.y, t.size, t.size)
-                            classifier.classify(crop).also { crop.recycle() }
+                            classifier.scores(crop).also { crop.recycle() }
                         }
                     }
                     modelMs = modelLatency.lastMs
-                    busy = TileMerger.isBusyTexture(scores, settings.crackThreshold)
-                    raw += TileMerger.merge(tiles, scores, settings.crackThreshold, DefectClass.CRACK, modelLabel)
+                    // Furniture, appliances and windows get no defect score (SurfaceFilter).
+                    // Blown-out tiles (windows, lamps) cannot be judged either (ExposureFilter).
+                    val crack = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].crack }, surfaces), img)
+                    busy = TileMerger.isBusyTexture(crack, settings.crackThreshold)
+                    raw += TileMerger.merge(tiles, crack, settings.crackThreshold, DefectClass.CRACK, modelLabel)
+                    if (settings.dampEnabled && classifier.hasDamp) {
+                        val wet = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].damp }, surfaces), img)
+                        raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
+                    }
                 }
-                if (settings.dampEnabled) raw += damp.detect(img)
+                // The heuristic is the fallback when no model scores damp (rule 4).
+                if (settings.dampEnabled && classifier?.hasDamp != true) raw += damp.detect(img)
             }
-            val shown = smoother.update(raw)
+            val shown = smoother.update(SurfaceFilter.label(raw, surfaces))
 
             val fps = fpsCounter.tick(now)
             val frame = VisionFrame(
-                detections = if (once && !settings.live) raw else shown,
+                detections = if (once && !settings.live) SurfaceFilter.label(raw, surfaces) else shown,
                 frameWidth = upright.width, frameHeight = upright.height,
                 blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy,
                 modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
                 fps = fps.toDouble(),
                 backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
+                scene = if (settings.sceneEnabled) scene else SceneSummary.EMPTY,
+                sceneMs = sceneMs,
             )
             if (wantBitmap) {
                 wantBitmap = false
@@ -138,6 +196,15 @@ class VisionAnalyzer(
     }
 
     fun reset() = smoother.reset()
+
+    /**
+     * Stops the scene thread. [afterScene] runs on it once any in-flight pass is done, so the
+     * caller can close the scene models there without racing that pass.
+     */
+    fun shutdownScene(afterScene: () -> Unit) {
+        sceneExecutor.execute(afterScene)
+        sceneExecutor.shutdown()
+    }
 
     private fun uprightBitmap(proxy: ImageProxy): Bitmap {
         val bmp = proxy.toBitmap()
