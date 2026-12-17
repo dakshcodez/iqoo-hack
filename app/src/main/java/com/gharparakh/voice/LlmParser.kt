@@ -94,12 +94,14 @@ object IntentPrompt {
     fun system(context: VoiceContext): String {
         val types = context.allowedTypes.joinToString(", ") { it.wireName }
         val rooms = context.rooms.joinToString("; ") { "${it.code} = ${it.name}" }
+        val surfaces = Glossary.surfaces.joinToString(", ") { it.first }
         return """
             You turn one spoken command from a flat inspector into JSON. The speech may be English, Hindi or Hinglish.
             Reply with ONE JSON object and nothing else.
             Keys: intent, type, note, room, surface.
             intent is one of: add_finding, set_room, start_tap_mode, capture_photo, finish_inspection, read_summary, unknown.
-            For add_finding: type is one of: $types. note copies the defect words the user said. room only if the user named a room. surface is one of wall, floor, ceiling, window, door, tile, skirting, only if said.
+            For add_finding: type is one of: $types. note copies the defect words the user said. room only if the user named a room. surface is one of $surfaces, only if said.
+            Leaks at a tap or pipe, blocked drains, electrical faults and fittings that do not work are other. Water standing on a floor is uneven_surface.
             For set_room: room is a room code.
             Room codes: $rooms. Current room: ${context.currentRoomCode ?: "none"}.
             Use only rooms from this list and only words the user said. If unsure, reply {"intent":"unknown"}.
@@ -107,6 +109,7 @@ object IntentPrompt {
             "crack in the wall near the window" -> {"intent":"add_finding","type":"crack","note":"crack in the wall near the window","surface":"wall"}
             "big crack on the kitchen wall" -> {"intent":"add_finding","type":"crack","note":"big crack on the kitchen wall","room":"KIT","surface":"wall"}
             "kitchen mein seelan hai" -> {"intent":"add_finding","type":"damp_patch","note":"seelan","room":"KIT"}
+            "bathroom ka nal tapak raha hai" -> {"intent":"add_finding","type":"other","note":"nal tapak raha hai"}
             "ab bedroom 2 mein chalo" -> {"intent":"set_room","room":"BR2"}
             "फोटो लो" -> {"intent":"capture_photo"}
         """.trimIndent()
