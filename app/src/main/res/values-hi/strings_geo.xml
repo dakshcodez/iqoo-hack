@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_level_title">लेवल और समतलता</string>
+    <string name="geo_no_sensor">इस फ़ोन में ग्रैविटी या एक्सेलेरोमीटर सेंसर नहीं है।</string>
+    <string name="geo_mode_wall">दीवार</string>
+    <string name="geo_mode_floor">फ़र्श</string>
+    <string name="geo_wall_hint">फ़ोन का पिछला हिस्सा दीवार से सटाकर रखें। उसी दीवार पर कई जगह \"पॉइंट जोड़ें\" दबाएँ।</string>
+    <string name="geo_floor_hint">फ़ोन को फ़र्श या काउंटर पर सीधा रखें।</string>
+    <string name="geo_tilt_value">%1$.1f° (%2$.0f mm प्रति मीटर)</string>
+    <string name="geo_tilt_axes">पिच %1$.2f° · रोल %2$.2f°</string>
+    <string name="geo_add_point">पॉइंट जोड़ें</string>
+    <string name="geo_clear_points">साफ़ करें</string>
+    <string name="geo_points">%1$d पॉइंट दर्ज हुए</string>
+    <string name="geo_flatness_result">अंतर %1$.2f° (लगभग %2$.1f mm प्रति मीटर); सबसे ज़्यादा झुकाव %3$.1f mm प्रति मीटर</string>
+    <string name="geo_save">खामी के रूप में सहेजें</string>
+    <string name="geo_sensor_info">सेंसर: %1$s, %2$.0f Hz (मापा गया)</string>
+    <string name="geo_level_limits">यह फ़ोन के सेंसर से की गई शुरुआती जाँच है, सर्वेयर का लेवल नहीं। फ़ोन कवर और असमान पीठ से गलती बढ़ती है।</string>
+    <string name="geo_tap_corners">कार्ड के चारों कोनों पर टैप करें: ऊपर-बाएँ, ऊपर-दाएँ, नीचे-दाएँ, नीचे-बाएँ (4 में से %1$d)</string>
+    <string name="geo_tap_crack">अब दरार के दोनों किनारों पर, उसके आर-पार टैप करें</string>
+    <string name="geo_measured">माप हो गया। पॉइंट बदलने के लिए \"फिर से\" दबाएँ।</string>
+    <string name="geo_width_manual">टैप से चौड़ाई: %1$.2f mm (%2$.2f से %3$.2f mm)</string>
+    <string name="geo_width_auto">अपने-आप चौड़ाई: अधिकतम %1$.2f mm (%2$.2f से %3$.2f mm), माध्य %4$.2f mm</string>
+    <string name="geo_auto_failed">यहाँ अपने-आप दरार नहीं मिली; टैप वाली चौड़ाई ली गई है।</string>
+    <string name="geo_redo">फिर से</string>
+    <string name="geo_width_limits">अनुमानित माप, ढाँचे से जुड़े फ़ैसलों के लिए नहीं। कार्ड दरार के पास दीवार पर सीधा रखा होना चाहिए। फ़ोटो की क्षमता से पतली बाल जैसी दरारें नापी नहीं जा सकतीं।</string>
+</resources>

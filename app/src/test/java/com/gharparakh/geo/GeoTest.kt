@@ -113,6 +113,20 @@ class GeoTest {
     }
 
     @Test
+    fun autoWidthOnASyntheticPhoto() {
+        // Photo at 8 px/mm, head-on: a card in the corner and a 1.5 mm (12 px) dark vertical line.
+        val k = 8.0
+        val w = 1200; val h = 900
+        val corners = listOf(Pt(50.0, 50.0), Pt(50 + 85.6 * k, 50.0), Pt(50 + 85.6 * k, 50 + 53.98 * k), Pt(50.0, 50 + 53.98 * k))
+        val scale = PlaneScale(corners, ScaleReference.CARD_ID1)
+        val luma = { x: Int, _: Int -> if (x in 900 until 912) 50f else 210f }
+        val r = AutoCrackWidth.measure(scale, Pt(906.0, 600.0), luma, w, h)
+        assertNotNull(r)
+        assertEquals(1.5, r!!.max.valueMm, 0.15)
+        assertTrue(r.max.lowMm < 1.5 && r.max.highMm > 1.5)
+    }
+
+    @Test
     fun edtIsExactOnASinglePoint() {
         val w = 9; val h = 9
         val mask = BooleanArray(w * h) { true }
