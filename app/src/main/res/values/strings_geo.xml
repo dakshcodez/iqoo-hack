@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GeoMeasure strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
+<resources>
+    <string name="geo_level_title">Level and flatness</string>
+    <string name="geo_no_sensor">This phone has no gravity or accelerometer sensor.</string>
+    <string name="geo_mode_wall">Wall</string>
+    <string name="geo_mode_floor">Floor</string>
+    <string name="geo_wall_hint">Hold the back of the phone flat against the wall. Tap Add point at several places on the same wall.</string>
+    <string name="geo_floor_hint">Lay the phone flat on the floor or counter.</string>
+    <string name="geo_tilt_value">%1$.1f° (%2$.0f mm per metre)</string>
+    <string name="geo_tilt_axes">pitch %1$.2f° · roll %2$.2f°</string>
+    <string name="geo_add_point">Add point</string>
+    <string name="geo_clear_points">Clear</string>
+    <string name="geo_points">%1$d points recorded</string>
+    <string name="geo_flatness_result">Spread %1$.2f° (about %2$.1f mm per metre); largest lean %3$.1f mm per metre</string>
+    <string name="geo_save">Save as finding</string>
+    <string name="geo_sensor_info">Sensor: %1$s at %2$.0f Hz (measured)</string>
+    <string name="geo_level_limits">A screening check with the phone\'s own sensors, not a surveyor\'s level. Phone cases and uneven backs add error.</string>
+    <string name="geo_tap_corners">Tap the four corners of the card: top-left, top-right, bottom-right, bottom-left (%1$d of 4)</string>
+    <string name="geo_tap_crack">Now tap the two edges of the crack, straight across it</string>
+    <string name="geo_measured">Measured. Tap Redo to change the points.</string>
+    <string name="geo_width_manual">Tapped width: %1$.2f mm (range %2$.2f to %3$.2f mm)</string>
+    <string name="geo_width_auto">Auto width: max %1$.2f mm (range %2$.2f to %3$.2f mm), median %4$.2f mm</string>
+    <string name="geo_auto_failed">Auto width could not find the crack here; the tapped width is used.</string>
+    <string name="geo_redo">Redo</string>
+    <string name="geo_width_limits">Approximate, not for structural decisions. The card must lie flat on the wall next to the crack. Hairline cracks below the photo\'s resolution cannot be measured.</string>
+    <string name="geo_tab_level">Level</string>
+    <string name="geo_tab_width">Crack width</string>
+    <string name="geo_take_photo">Take photo</string>
+    <string name="geo_choose_photo">Choose photo</string>
+    <string name="geo_photo_hint">Put a bank card or the printed marker flat on the wall next to the crack, then take a sharp photo straight on.</string>
+    <string name="geo_saved">Saved to this room</string>
+    <string name="geo_photo_failed">Could not open that photo.</string>
+    <string name="geo_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
+    <string name="geo_save_failed">Could not save the measurement. Try again.</string>
+    <string name="geo_ref_card">Bank card</string>
+    <string name="geo_ref_marker">Printed marker 50 mm</string>
+    <string name="geo_marker_searching">Looking for the printed marker…</string>
+    <string name="geo_marker_found">Printed marker found automatically. Check that the yellow outline sits on its corners; tap Redo to tap them yourself.</string>
+    <string name="geo_marker_not_found">No printed marker found. Tap the four corners of the card or marker.</string>
+</resources>
