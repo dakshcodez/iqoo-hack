@@ -3,13 +3,54 @@
 Turns tap recordings into the on-device classifier files the app loads. Everything here runs
 on a laptop, Kaggle or Colab with `pip install -r requirements.txt`.
 
+## Quick start: record on the phone, fit with one command
+
+**On the phone** (the app's collection mode):
+
+1. Open **Tap test**. Long-press the small model line ("Model: tap-rule …") at the bottom.
+   The **Record training taps** panel opens.
+2. Pick **solid** or **hollow**, type the **Spot ID** (`s01`, `s02`, `s03` for solid spots,
+   `h01`, `h02`, `h03` for hollow ones), and set surface (`floor-tile`, `wall-tile`, …), tool
+   (`coin`) and phone position (`handheld`). Use the same tool and hold for every spot.
+3. Tap **Start recording taps**. Knock about 20 times at that one spot, roughly one second apart.
+   Keep the phone still and the room quiet: every sound the detector catches is saved under this
+   label. The panel counts the saved taps. Clipped taps are not saved. Taps the app marks "did not
+   sound like a knock" are saved, and the fit drops them with the same check.
+4. Tap **Stop recording**, change the spot ID (and the label when you move to a hollow spot), then
+   **Start** again. Repeat for all six spots. Only label a spot hollow if it is known to be hollow
+   (see "Record taps" below). Write each spot's location down.
+
+**On the laptop**, with the phone on USB and USB debugging allowed, from the repo root (Git Bash):
+
+```bash
+python ml/tap/pull_and_fit.py --serial <serial from `adb devices -l`>
+```
+
+This pulls `/sdcard/Android/data/com.gharparakh/files/tapdata/` into `ml/tap/build/fit-<time>/`
+(git-ignored), builds the feature table, evaluates leave-one-spot-out, and prints the accuracy per
+model plus a per-spot table. It then writes `app/src/main/assets/models/tap-rule.txt` (the
+fitted rule, so the app drops the 20–80 % cap of the uncalibrated rule), and
+`tap-logreg.txt` only if the logistic model did at least as well as the fitted rule on held-out
+spots. Then rebuild and install the app (`./gradlew installDebug`) and copy
+`build/fit-<time>/model/report.md` into `docs/validation.md` with the recording conditions.
+
+- `--install none` shows the numbers without touching the assets.
+- If `adb pull` fails, copy `Android/data/com.gharparakh/files/tapdata` off the phone any other way
+  and run `python ml/tap/pull_and_fit.py --from-dir <that folder>`.
+- Six spots is the minimum, not a real evaluation: with 3 spots per class, one odd spot moves
+  accuracy by a third. Say so wherever the numbers are used.
+- `synth_taps.py` writes synthetic recordings in the same layout, to test this pipeline only.
+  Never report numbers from them or ship a model trained on them.
+
 | File | What it does |
 | --- | --- |
 | `features.py` | Python port of `TapFeatures.kt` (tapfeat-v2). Must stay identical to the Kotlin code |
-| `onset.py` | Python port of `OnsetDetector.kt` and `TapSegmenter.kt` |
+| `onset.py` | Python port of `OnsetDetector.kt`, `TapSegmenter.kt` and the knock gate (`TapKnockGate`) |
 | `dataset.py` | Recordings → one CSV row per tap (metadata + features) |
 | `train.py` | By-spot cross-validation of the rule and logistic models, writes model files and `report.md` |
 | `parity_fixture.py` | Regenerates the fixture that `TapFeatureParityTest.kt` checks the Kotlin code against |
+| `pull_and_fit.py` | adb pull of the phone's collected taps, then `dataset.py`, `train.py --split loso`, and install into assets |
+| `synth_taps.py` | Synthetic recordings in the app's layout, only to test the pipeline |
 
 ## 1. Record taps
 
