@@ -86,6 +86,29 @@ class GeoTest {
     }
 
     @Test
+    fun floorSlopeCombinesBothAxes() {
+        // Tilted 3 degrees about each axis at once, the floor slopes about 4.24 degrees, not 3.
+        val a = Math.toRadians(3.0)
+        val gx = -g * sin(a); val gy = g * sin(a); val gz = sqrt(g * g - gx * gx - gy * gy)
+        val expected = Math.toDegrees(kotlin.math.acos(gz / g))
+        assertEquals(expected, Level.floorSlopeDeg(gx, gy, gz), 1e-9)
+        assertEquals(0.0, Level.floorSlopeDeg(0.0, 0.0, g), 1e-9)
+        assertEquals(2.0, Level.floorSlopeDeg(0.0, g * sin(Math.toRadians(2.0)), g * cos(Math.toRadians(2.0))), 1e-9)
+    }
+
+    @Test
+    fun rateMeterIgnoresTheTimeTheSensorWasStopped() {
+        val m = RateMeter()
+        var t = 0L
+        repeat(120) { m.onEvent(t); t += 20_000_000L } // 50 Hz for 2.4 s
+        assertEquals(50.0, m.rateHz, 1.0)
+        m.reset()
+        t += 10_000_000_000L // stopped for 10 s while the app was in the background
+        repeat(60) { m.onEvent(t); t += 20_000_000L }
+        assertEquals(50.0, m.rateHz, 1.0)
+    }
+
+    @Test
     fun flatPhoneTiltedTwoDegrees() {
         val a = Math.toRadians(2.0)
         val t = Level.flat(0.0, g * sin(a), g * cos(a))
