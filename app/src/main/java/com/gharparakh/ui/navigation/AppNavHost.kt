@@ -1,6 +1,11 @@
 package com.gharparakh.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -31,21 +36,30 @@ import kotlinx.serialization.Serializable
 @Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
 @Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
 @Serializable data class SignShareRoute(val inspectionId: String)
-@Serializable object VerifierRoute
+/** [uri] is a report file to open straight away, or null to show the file picker. */
+@Serializable data class VerifierRoute(val uri: String? = null)
 @Serializable object AuditRoute
 @Serializable object AboutRoute
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.popBackStack() }
+
+    // A .gpr file opened from another app goes straight to the Verifier.
+    val incoming by incomingReport.collectAsStateWithLifecycle()
+    LaunchedEffect(incoming) {
+        val uri = incoming ?: return@LaunchedEffect
+        incomingReport.value = null
+        nav.navigate(VerifierRoute(uri.toString()))
+    }
 
     NavHost(navController = nav, startDestination = HomeRoute) {
         composable<HomeRoute> {
             HomeScreen(
                 onNewInspection = { nav.navigate(NewInspectionRoute) },
                 onOpenInspection = { nav.navigate(RoomHubRoute(it)) },
-                onVerify = { nav.navigate(VerifierRoute) },
+                onVerify = { nav.navigate(VerifierRoute()) },
                 onAudit = { nav.navigate(AuditRoute) },
                 onAbout = { nav.navigate(AboutRoute) },
             )
@@ -78,8 +92,14 @@ fun AppNavHost() {
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
         composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
         composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
-        composable<SignShareRoute> { e -> SignShareScreen(e.toRoute<SignShareRoute>().inspectionId, back) }
-        composable<VerifierRoute> { VerifierScreen(back) }
+        composable<SignShareRoute> { e ->
+            SignShareScreen(
+                inspectionId = e.toRoute<SignShareRoute>().inspectionId,
+                onBack = back,
+                onVerify = { uri -> nav.navigate(VerifierRoute(uri)) },
+            )
+        }
+        composable<VerifierRoute> { e -> VerifierScreen(e.toRoute<VerifierRoute>().uri, back) }
         composable<AuditRoute> { AuditScreen(back) }
         composable<AboutRoute> { AboutScreen(back) }
     }
