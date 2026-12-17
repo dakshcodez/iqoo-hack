@@ -150,6 +150,11 @@ Setup: release build. On New inspection, keys typed with no text field focused (
 Result: the app showed an empty screen: the second pop removed the start screen. Reproduced 3 times. After the fix (Back pops only when there is a screen behind it) the same keys land on the home screen, 3 of 3 runs. A fast double tap on Back takes the same path.
 Notes / failures: found by driving the phone over adb, not by a user.
 
+### Build: R8 release build with every module merged (2026-12-17, Android emulator sdk_gphone64_x86_64, API 36, Prakartii)
+Setup: `livescan/core` at 423733e. Read `build/outputs/mapping/release/usage.txt` and `mapping.txt` against the class and method names in the strings of `liblitert_jni.so`, `liblitertlm_jni.so` and `libLiteRt.so`. Then a release build for x86_64 (`-Pgharparakh.abis=x86_64`) installed on the emulator and taken through: Home, About, Device audit (full run), Verifier, room hub, TapSound, VisionInspect, GeoMeasure level and crack width, VoiceGuide (keyword parser, then the Qwen3 pack pushed by adb with the LLM parser), room QR scan, Live Scan, review, sign screen.
+Result: before the fix, R8 had removed `SamplerConfig.getTopK/getTopP/getTemperature/getSeed` and `LiteRtLmJniException`, which `liblitertlm_jni.so` looks up by name, and the `LiteRtException(int, String)` constructor that `liblitert_jni.so` throws with. Keep rules added in `app/proguard-rules.pro`. After the fix, the LLM parser turned "kitchen wall has a crack" into a Crack finding for the Kitchen wall in the release build, the audit's crack model ran through CompiledModel on CPU, and no screen crashed.
+Notes / failures: LLM times on this emulator (load 242 s, parse 797 s) come from a 3 GB emulator that was swapping, not from a phone. The arm64 release APK, run on the emulator through ARM translation, crashed natively in `LiteRtCreateCompiledModel` during the audit; the x86_64 build of the same code did not, so this is put down to the translation layer. To confirm on the iQOO Z10 with the arm64 APK. Signing itself was not run: enrolling an emulator fingerprint through Settings stalled. To repeat on a phone: sign, then Verifier.
+
 ## About screen
 
 ### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)

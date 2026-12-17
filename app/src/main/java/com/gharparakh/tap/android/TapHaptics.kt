@@ -27,7 +27,7 @@ class TapHaptics(context: Context) {
 
     fun onTapDetected() {
         val v = vibrator ?: return
-        if (primitives && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (primitives) {
             v.vibrate(VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.6f).compose())
         } else {
             v.vibrate(VibrationEffect.createOneShot(12, VibrationEffect.DEFAULT_AMPLITUDE))
@@ -37,7 +37,7 @@ class TapHaptics(context: Context) {
     fun onResult(verdict: TapVerdict) {
         if (verdict != TapVerdict.HOLLOW) return
         val v = vibrator ?: return
-        if (primitives && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (primitives) {
             v.vibrate(
                 VibrationEffect.startComposition()
                     .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f)

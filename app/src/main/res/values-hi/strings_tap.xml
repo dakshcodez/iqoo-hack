@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tap_hint">टाइल या दीवार पर सिक्के से लगभग हर सेकंड एक बार ठोकें। एक ही जगह पर तीन बार ठोकने से नतीजा ज़्यादा स्थिर मिलता है।</string>
-    <string name="tap_start">सुनना शुरू करें</string>
-    <string name="tap_stop">रोकें</string>
     <string name="tap_new_spot">नई जगह</string>
     <string name="tap_save_finding">खामी के रूप में सहेजें</string>
     <string name="tap_saved">सहेजा गया</string>
@@ -11,7 +9,10 @@
     <string name="tap_verdict_hollow">खोखला</string>
     <string name="tap_verdict_uncertain">अनिश्चित</string>
     <string name="tap_confidence">%1$d%% भरोसा</string>
-    <string name="tap_spot_summary">यह जगह: %1$s, %2$d%% (%3$d टैप का माध्य)</string>
+    <plurals name="tap_spot_summary">
+        <item quantity="one">यह जगह: %1$s, %2$d%% (%3$d टैप)</item>
+        <item quantity="other">यह जगह: %1$s, %2$d%% (%3$d टैप का माध्य)</item>
+    </plurals>
     <string name="tap_last_tap">पिछला टैप: %1$s, %2$d%%</string>
     <string name="tap_model">मॉडल: %1$s %2$s</string>
     <string name="tap_model_uncalibrated">डिफ़ॉल्ट नियम अभी असली टाइलों पर जाँचा नहीं गया है। नतीजों को सिर्फ़ संकेत मानें।</string>
@@ -21,14 +22,16 @@
     <string name="tap_mic_permission">टैप टेस्ट के लिए माइक्रोफ़ोन चाहिए। आवाज़ इसी फ़ोन पर रहती है।</string>
     <string name="tap_grant">माइक्रोफ़ोन की अनुमति दें</string>
     <string name="tap_collect_title">ट्रेनिंग के लिए टैप रिकॉर्ड करें</string>
-    <string name="tap_collect_label">लेबल</string>
     <string name="tap_collect_spot">जगह ID</string>
     <string name="tap_collect_surface">सतह</string>
     <string name="tap_collect_tool">औज़ार</string>
     <string name="tap_collect_position">फ़ोन की स्थिति</string>
     <string name="tap_collect_start">टैप रिकॉर्ड करना शुरू करें</string>
     <string name="tap_collect_stop">रिकॉर्डिंग रोकें</string>
-    <string name="tap_collect_count">%2$s में %1$d टैप सहेजे गए</string>
+    <plurals name="tap_collect_count">
+        <item quantity="one">%2$s में %1$d टैप सहेजा गया</item>
+        <item quantity="other">%2$s में %1$d टैप सहेजे गए</item>
+    </plurals>
     <string name="tap_save_signed">यह निरीक्षण पहले ही साइन हो चुका है, इसमें नई समस्याएँ नहीं जोड़ी जा सकतीं। नया निरीक्षण शुरू करें।</string>
     <string name="tap_save_failed">समस्या सेव नहीं हो सकी। फिर से कोशिश करें।</string>
     <string name="tap_mic_silenced">माइक्रोफ़ोन कोई दूसरा ऐप इस्तेमाल कर रहा है (कॉल या वॉइस नोट?)। माइक खाली होने तक टैप नतीजे रुके हैं।</string>

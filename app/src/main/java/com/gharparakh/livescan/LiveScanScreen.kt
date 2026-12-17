@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -243,7 +244,7 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
 private fun SaveNotice(vision: VisionSave?, visionCount: Int?, tap: TapSave?) {
     val error = MaterialTheme.colorScheme.error
     when (vision) {
-        VisionSave.SAVED -> Text(stringResource(R.string.vision_captured, visionCount ?: 0), style = MaterialTheme.typography.bodySmall)
+        VisionSave.SAVED -> Text(pluralStringResource(R.plurals.vision_captured, visionCount ?: 0, visionCount ?: 0), style = MaterialTheme.typography.bodySmall)
         VisionSave.SIGNED -> Text(stringResource(R.string.vision_save_signed), color = error)
         VisionSave.FAILED -> Text(stringResource(R.string.vision_save_failed), color = error)
         null -> Unit
