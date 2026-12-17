@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_permissions">लाइव स्कैन कैमरा और माइक्रोफ़ोन एक साथ इस्तेमाल करता है। कुछ भी फ़ोन से बाहर नहीं जाता।</string>
+    <string name="live_grant">कैमरा और माइक्रोफ़ोन की अनुमति दें</string>
+    <string name="live_tap_label">टैप:</string>
+    <string name="live_tap_waiting">फ़ोन के पास खटखटाएँ</string>
+    <string name="live_tap_off">माइक्रोफ़ोन बंद</string>
+    <string name="live_tilt">फ़ोन का झुकाव %1$.1f° / %2$.1f°</string>
+    <string name="live_vitals">ऐप %1$d MB · खाली %2$d MB · बैटरी %3$s · थर्मल %4$s · हेडरूम %5$s</string>
+    <string name="live_backoff_half">फ़ोन गर्म है (%1$s): कैमरा जाँच आधी गति पर। टैप और लेवल चालू रहते हैं।</string>
+    <string name="live_backoff_paused">फ़ोन बहुत गर्म है (%1$s): ठंडा होने तक कैमरा जाँच रुकी है। टैप और लेवल चालू रहते हैं।</string>
+    <string name="live_save_tap">टैप सहेजें</string>
+    <string name="live_limits">यहाँ के सभी आँकड़े इसी फ़ोन पर मापे गए हैं। बॉक्स और टैप नतीजे जाँच के सुझाव हैं, निदान नहीं।</string>
+</resources>

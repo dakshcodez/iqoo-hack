@@ -61,6 +61,8 @@ data class TapUiState(
     val levelDbfs: Double = Double.NEGATIVE_INFINITY,
     val noiseFloorDbfs: Double = Double.NEGATIVE_INFINITY,
     val lastTap: TapResult? = null,
+    /** The last tap clipped the microphone and was not counted. */
+    val lastClipped: Boolean = false,
     val spot: TapResult? = null,
     val tapsThisSession: Int = 0,
     val modelName: String = "",
@@ -74,6 +76,8 @@ data class TapUiState(
     val collected: Int = 0,
     val collectDir: String? = null,
     val error: String? = null,
+    /** True while Android silences our recording (another app holds the mic) or it returns only zeros. */
+    val micSilenced: Boolean = false,
     val saving: Boolean = false,
     /** Result of the last save; cleared when a new tap arrives or a new spot starts. */
     val saveOutcome: SaveOutcome? = null,
@@ -110,7 +114,6 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
     private val haptics = TapHaptics(app)
     private var capture: AudioCapture? = null
     private var pipeline: TapPipeline? = null
-    private var spec: Spectrogram? = null
     private var collector: TapCollector? = null
     private var lastEvent: TapEvent? = null
     private var blocks: Channel<FloatArray>? = null
@@ -122,27 +125,39 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.running) return
         val classifier = TapModelStore.load(getApplication())
         val ch = Channel<FloatArray>(capacity = 64)
-        blocks = ch
-        val cap = AudioCapture(getApplication(), onBlock = { buf, n ->
+        val cap = AudioCapture(getApplication(), onSilenced = { silenced ->
+            _state.update { it.copy(micSilenced = silenced) }
+        }, onBlock = { buf, n ->
             // Drop blocks rather than block the audio thread if processing falls behind.
             ch.trySend(buf.copyOf(n))
         })
         val info = try {
             cap.start()
         } catch (e: Exception) {
+            ch.close()
             _state.update { it.copy(error = e.message ?: "microphone unavailable") }
             return
         }
+        blocks = ch
         capture = cap
         sampleRate = info.sampleRate
         samplesSeen = 0
-        pipeline = TapPipeline(classifier, OnsetConfig(sampleRate = info.sampleRate))
-        spec = Spectrogram(info.sampleRate, bins = spectrogram.bins)
+        // Each session gets its own pipeline, captured by its own consumer, so blocks still queued
+        // from a stopped session can never reach the next session's detector and spot.
+        val p = TapPipeline(classifier, OnsetConfig(sampleRate = info.sampleRate))
+        val s = Spectrogram(info.sampleRate, bins = spectrogram.bins)
+        pipeline = p
+        // A restart (for example after the app was in the background) starts a new spot: the old
+        // pipeline's taps are gone, so the old spot result must not stay on screen or be saved.
+        lastEvent = null
         _state.update {
-            it.copy(running = true, capture = info, modelName = classifier.modelName, modelVersion = classifier.modelVersion, error = null)
+            it.copy(
+                running = true, capture = info, modelName = classifier.modelName, modelVersion = classifier.modelVersion,
+                error = null, spot = null, lastTap = null, lastClipped = false, saveOutcome = null,
+            )
         }
         viewModelScope.launch(Dispatchers.Default) {
-            for (block in ch) process(block)
+            for (block in ch) process(block, p, s)
         }
     }
 
@@ -179,9 +194,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun process(block: FloatArray) {
-        val p = pipeline ?: return
-        val s = spec ?: return
+    private fun process(block: FloatArray, p: TapPipeline, s: Spectrogram) {
         val events = blockLatency.measure {
             s.process(block).forEach { spectrogram.push(it) }
             p.process(block)
@@ -194,7 +207,8 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             haptics.onTapDetected()
             haptics.onResult(e.spot.verdict)
             latest = e
-            _state.value.collecting?.takeIf { it.isValid() }?.let { labels ->
+            // Clipped taps are distorted, so they are kept out of the training data too.
+            _state.value.collecting?.takeIf { it.isValid() && !e.clipped }?.let { labels ->
                 runCatching { collector?.save(e, labels) }
                     .onSuccess { file -> if (file != null) recordSample(file, e, labels) }
                     .onFailure { Log.w(LOG_TAG, "tap sample not recorded", it) }
@@ -210,6 +224,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
                 lastEvent = latest
                 next = next.copy(
                     lastTap = latest.tap,
+                    lastClipped = latest.clipped,
                     spot = latest.spot,
                     saveOutcome = null,
                     tapsThisSession = st.tapsThisSession + events.size,

@@ -1,0 +1,283 @@
+package com.gharparakh.vision
+
+/**
+ * What the camera is looking at, so findings can say where they are ("crack on wall") and the
+ * screen can show checks for the items in view. Two models feed it (see android/SceneModels.kt):
+ * - a 32-class ADE20K segmenter: wall, floor, ceiling, door, window, cabinet ... per pixel;
+ * - a COCO object detector: sink, toilet, refrigerator, oven, tv, furniture ...
+ *
+ * Neither model knows Indian flats specifically. Both are screening aids, and an item that is
+ * not recognised can still be inspected by hand.
+ */
+enum class SceneItem(val structural: Boolean = false) {
+    WALL(true), FLOOR(true), CEILING(true),
+    DOOR, WINDOW, CABINET, MIRROR, CURTAIN, SHELF,
+    SINK, TOILET, BATHTUB, REFRIGERATOR, OVEN, MICROWAVE, TV, FURNITURE, PLANT,
+}
+
+object SceneLabels {
+    /**
+     * Index -> item for the ADE20K 32-class model: 0 is "other", 1..31 are the first 31 ADE20K
+     * classes. Checked on CC0 Poly Haven room panoramas: 1 covers walls, 4 floors, 6 ceilings,
+     * 15 doors and 24 sofas. The rest follows the ADE20K order and is UNVERIFIED.
+     *
+     * "building" (2) is not a wall here: indoors it is the block across the road seen through a
+     * window, and counting it as wall let window tiles through the surface gate. "rug" (29) is not
+     * the floor either: it is fabric lying on it, and a floor check cannot judge it.
+     */
+    val ADE: Map<Int, SceneItem> = mapOf(
+        1 to SceneItem.WALL, 4 to SceneItem.FLOOR,
+        6 to SceneItem.CEILING, 8 to SceneItem.FURNITURE /* bed */, 9 to SceneItem.WINDOW,
+        11 to SceneItem.CABINET, 15 to SceneItem.DOOR, 16 to SceneItem.FURNITURE /* table */,
+        18 to SceneItem.PLANT, 19 to SceneItem.CURTAIN, 20 to SceneItem.FURNITURE /* chair */,
+        24 to SceneItem.FURNITURE /* sofa */, 25 to SceneItem.SHELF, 28 to SceneItem.MIRROR,
+        31 to SceneItem.FURNITURE /* armchair */,
+    )
+
+    /**
+     * ADE20K classes that only appear indoors through a window or an open balcony door: building,
+     * sky, tree, road, grass, sidewalk, earth, mountain, car, water, house, sea, field. Plus
+     * person (13), painting (23) and rug (29), which are in a room but are not its surfaces.
+     */
+    val ADE_NOT_SURFACE_EXTRA: Set<Int> = setOf(2, 3, 5, 7, 10, 12, 13, 14, 17, 21, 22, 23, 26, 27, 29, 30)
+
+    /**
+     * True for ADE20K indices that are named and are not a wall, floor or ceiling: windows, doors,
+     * furniture, glass, fabric and the outdoor classes. Unlabelled pixels (0) are not counted,
+     * because skirting, switchboards and grout often land there.
+     */
+    val NOT_SURFACE: BooleanArray = BooleanArray(256) { i ->
+        (ADE[i]?.let { !it.structural } ?: false) || i in ADE_NOT_SURFACE_EXTRA
+    }
+
+    /** COCO label (as in the detector's label map) -> item. Labels not listed are ignored. */
+    val COCO: Map<String, SceneItem> = mapOf(
+        "sink" to SceneItem.SINK, "toilet" to SceneItem.TOILET, "refrigerator" to SceneItem.REFRIGERATOR,
+        "oven" to SceneItem.OVEN, "microwave" to SceneItem.MICROWAVE, "toaster" to SceneItem.MICROWAVE,
+        "tv" to SceneItem.TV, "chair" to SceneItem.FURNITURE, "couch" to SceneItem.FURNITURE,
+        "bed" to SceneItem.FURNITURE, "dining table" to SceneItem.FURNITURE, "potted plant" to SceneItem.PLANT,
+    )
+}
+
+/** Per-pixel ADE20K class indices for the analysed frame, row-major, any resolution. */
+class SurfaceMask(val width: Int, val height: Int, val classes: ByteArray) {
+    init {
+        require(classes.size == width * height)
+    }
+
+    /** Fraction of pixels in [box] that are walls, floors or ceilings. */
+    fun structuralFraction(box: NRect): Float {
+        var n = 0
+        var hit = 0
+        forEachPixel(box) { item -> n++; if (item?.structural == true) hit++ }
+        return if (n == 0) 0f else hit.toFloat() / n
+    }
+
+    /** Fraction of pixels in [box] that are one of [items]. */
+    fun fractionOf(box: NRect, items: Set<SceneItem>): Float {
+        var n = 0
+        var hit = 0
+        forEachPixel(box) { item -> n++; if (item in items) hit++ }
+        return if (n == 0) 0f else hit.toFloat() / n
+    }
+
+    /** Fraction of pixels in [box] that are glass or fabric: windows, mirrors, curtains. */
+    fun glassFraction(box: NRect): Float = fractionOf(box, GLASS)
+
+    /**
+     * Fraction of pixels in [box] that the segmenter named as something other than a wall, floor
+     * or ceiling ([SceneLabels.NOT_SURFACE]): windows, doors, furniture, sky, buildings outside.
+     */
+    fun notSurfaceFraction(box: NRect): Float {
+        var n = 0
+        var hit = 0
+        forEachIndex(box) { idx -> n++; if (SceneLabels.NOT_SURFACE[idx]) hit++ }
+        return if (n == 0) 0f else hit.toFloat() / n
+    }
+
+    /** The most common structural item in [box], or null if there is none. */
+    fun dominantStructure(box: NRect): SceneItem? {
+        val counts = IntArray(SceneItem.entries.size)
+        forEachPixel(box) { item -> if (item?.structural == true) counts[item.ordinal]++ }
+        val best = counts.indices.maxBy { counts[it] }
+        return if (counts[best] == 0) null else SceneItem.entries[best]
+    }
+
+    /** Items covering at least [minFraction] of the frame, largest first. */
+    fun items(minFraction: Float = 0.03f): List<SceneItem> {
+        val counts = IntArray(SceneItem.entries.size)
+        for (b in classes) SceneLabels.ADE[b.toInt() and 0xff]?.let { counts[it.ordinal]++ }
+        return counts.indices.filter { counts[it] >= minFraction * classes.size }
+            .sortedByDescending { counts[it] }.map { SceneItem.entries[it] }
+    }
+
+    private inline fun forEachPixel(box: NRect, f: (SceneItem?) -> Unit) =
+        forEachIndex(box) { idx -> f(SceneLabels.ADE[idx]) }
+
+    private inline fun forEachIndex(box: NRect, f: (Int) -> Unit) {
+        val x0 = (box.left * width).toInt().coerceIn(0, width - 1)
+        val x1 = (box.right * width).toInt().coerceIn(x0 + 1, width)
+        val y0 = (box.top * height).toInt().coerceIn(0, height - 1)
+        val y1 = (box.bottom * height).toInt().coerceIn(y0 + 1, height)
+        for (y in y0 until y1) for (x in x0 until x1) f(classes[y * width + x].toInt() and 0xff)
+    }
+}
+
+private val GLASS = setOf(SceneItem.WINDOW, SceneItem.MIRROR, SceneItem.CURTAIN)
+
+/** One detected object, box in normalised frame coordinates. */
+data class SceneObject(val item: SceneItem, val label: String, val score: Float, val box: NRect)
+
+/** Everything known about the scene for one frame. */
+data class SceneSummary(val items: List<SceneItem>, val objects: List<SceneObject>) {
+    companion object {
+        val EMPTY = SceneSummary(emptyList(), emptyList())
+
+        fun of(mask: SurfaceMask?, objects: List<SceneObject>): SceneSummary {
+            val fromMask = mask?.items().orEmpty()
+            val fromObjects = objects.sortedByDescending { it.score }.map { it.item }
+            return SceneSummary((fromObjects + fromMask).distinct(), objects)
+        }
+    }
+}
+
+object SurfaceFilter {
+    /**
+     * Tiles whose pixels are less than this fraction wall, floor or ceiling get no crack or damp
+     * score: furniture, shelves, appliances and windows are not what a flat inspection judges, and
+     * were the main source of false boxes. UNVERIFIED value, chosen on CC0 room images.
+     */
+    const val MIN_STRUCTURAL = 0.4f
+
+    /**
+     * Tiles that are at least this much a named non-surface ([SceneLabels.NOT_SURFACE]: window,
+     * door, furniture, sky, a building outside ...) get no score either. This used to count only
+     * window, mirror and curtain, so a tile 40% wall and 60% sofa or wooden door still passed.
+     * UNVERIFIED value.
+     */
+    const val MAX_NOT_SURFACE = 0.3f
+
+    /**
+     * The surfaces each class is judged on. Cracks: walls, floors and ceilings. Damp: walls and
+     * ceilings only. The model's damp examples are mould and water-stain photos on walls plus
+     * stains drawn on textures, so on a floor it mistakes wood grain and tile colour for stains
+     * (a wooden floor was marked "possible damp"), and floor damp is better found by TapSound and
+     * by touch.
+     */
+    fun surfacesFor(cls: DefectClass): Set<SceneItem> = when (cls) {
+        DefectClass.CRACK -> STRUCTURE
+        DefectClass.POSSIBLE_DAMP -> WALL_OR_CEILING
+    }
+
+    /** True when [box] is mostly a surface [cls] is judged on and not much of anything else. */
+    fun judgeable(box: NRect, mask: SurfaceMask, cls: DefectClass): Boolean =
+        mask.fractionOf(box, surfacesFor(cls)) >= MIN_STRUCTURAL && mask.notSurfaceFraction(box) < MAX_NOT_SURFACE
+
+    /**
+     * Zeroes [scores] for tiles that are not mostly a surface [cls] is judged on. No mask: scores
+     * pass unchanged (the caller decides, with [SceneGate], whether that is allowed).
+     */
+    fun gate(tiles: List<Tile>, scores: FloatArray, mask: SurfaceMask?, cls: DefectClass = DefectClass.CRACK): FloatArray {
+        if (mask == null) return scores
+        return FloatArray(scores.size) { i -> if (judgeable(tiles[i].box, mask, cls)) scores[i] else 0f }
+    }
+
+    /** Drops detections (from the damp heuristic, which has no tiles) whose box fails [judgeable]. */
+    fun keep(dets: List<Detection>, mask: SurfaceMask?): List<Detection> =
+        if (mask == null) dets else dets.filter { judgeable(it.box, mask, it.cls) }
+
+    /** Adds the surface each detection sits on, when the mask knows it. */
+    fun label(dets: List<Detection>, mask: SurfaceMask?): List<Detection> =
+        if (mask == null) dets else dets.map { it.copy(surface = mask.dominantStructure(it.box)) }
+}
+
+private val STRUCTURE = setOf(SceneItem.WALL, SceneItem.FLOOR, SceneItem.CEILING)
+private val WALL_OR_CEILING = setOf(SceneItem.WALL, SceneItem.CEILING)
+
+/**
+ * Whether the surface mask can be used for this frame. The segmenter runs about once a second on
+ * its own thread, so the first frames after the screen opens have no mask, and a mask from long
+ * ago describes where the camera used to point.
+ */
+object SceneGate {
+    enum class Mode {
+        /** A fresh mask exists: gate tiles with it. */
+        GATED,
+        /** The segmenter is loaded but has no fresh mask yet: judge nothing rather than everything. */
+        WAITING,
+        /** No segmenter (missing or switched off): tiles pass ungated and the screen says so. */
+        OFF,
+    }
+
+    /**
+     * A mask older than this many scene intervals is stale. The camera moves while the user walks,
+     * so an old mask would put wall labels on a window. UNVERIFIED: tune with phone latency.
+     */
+    const val MAX_AGE_INTERVALS = 3
+
+    /** Never call a mask stale sooner than this, so a slow phone's segmenter is not always stale. */
+    const val MIN_MAX_AGE_MS = 2500L
+
+    fun mode(segmenterOn: Boolean, maskAgeMs: Long?, sceneIntervalMs: Long): Mode = when {
+        !segmenterOn -> Mode.OFF
+        maskAgeMs == null || maskAgeMs > maxAgeMs(sceneIntervalMs) -> Mode.WAITING
+        else -> Mode.GATED
+    }
+
+    fun maxAgeMs(sceneIntervalMs: Long): Long = maxOf(MIN_MAX_AGE_MS, MAX_AGE_INTERVALS * sceneIntervalMs)
+}
+
+object ExposureFilter {
+    /** Luma at or above this is treated as clipped (blown out). */
+    const val CLIPPED_LUMA = 240f
+
+    /**
+     * Tiles with more than this fraction of clipped pixels get no defect score: a blown-out
+     * window or lamp has no texture left to judge, and pale glare looked like a stain to the model
+     * (seen on the emulator's test room).
+     */
+    const val MAX_CLIPPED = 0.25f
+
+    /**
+     * Tiles darker than this mean luma get no score: under a bed, behind a door or in a dark
+     * corner the camera's noise and shadow look like mould. The screen already suggests the torch.
+     * UNVERIFIED value.
+     */
+    const val MIN_MEAN_LUMA = 40f
+
+    /** Tiles brighter than this mean luma are glare or sky even when few pixels clip. UNVERIFIED. */
+    const val MAX_MEAN_LUMA = 225f
+
+    fun clippedFraction(img: ArgbImage, box: NRect): Float = stats(img, box).clipped
+
+    fun meanLuma(img: ArgbImage, box: NRect): Float = stats(img, box).mean
+
+    /** True when [box] is neither blown out nor too dark or bright to judge. */
+    fun judgeable(img: ArgbImage, box: NRect): Boolean {
+        val s = stats(img, box)
+        return s.clipped <= MAX_CLIPPED && s.mean >= MIN_MEAN_LUMA && s.mean <= MAX_MEAN_LUMA
+    }
+
+    /** Zeroes [scores] for tiles that fail [judgeable]; [img] is the analysed frame at any scale. */
+    fun gate(tiles: List<Tile>, scores: FloatArray, img: ArgbImage): FloatArray =
+        FloatArray(scores.size) { i -> if (judgeable(img, tiles[i].box)) scores[i] else 0f }
+
+    private class Stats(val mean: Float, val clipped: Float)
+
+    private fun stats(img: ArgbImage, box: NRect): Stats {
+        val x0 = (box.left * img.width).toInt().coerceIn(0, img.width - 1)
+        val x1 = (box.right * img.width).toInt().coerceIn(x0 + 1, img.width)
+        val y0 = (box.top * img.height).toInt().coerceIn(0, img.height - 1)
+        val y1 = (box.bottom * img.height).toInt().coerceIn(y0 + 1, img.height)
+        var n = 0
+        var hit = 0
+        var sum = 0.0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val l = img.luma(x, y)
+            n++
+            sum += l
+            if (l >= CLIPPED_LUMA) hit++
+        }
+        return Stats((sum / n).toFloat(), hit.toFloat() / n)
+    }
+}

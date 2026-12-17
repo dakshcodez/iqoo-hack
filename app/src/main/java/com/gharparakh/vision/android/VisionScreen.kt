@@ -18,6 +18,8 @@ import androidx.camera.core.SurfaceRequest
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -55,7 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
 import com.gharparakh.vision.DefectClass
-import kotlin.math.max
+import com.gharparakh.vision.OverlayMapping
+import com.gharparakh.vision.SceneGate
 import kotlin.math.roundToInt
 
 /**
@@ -83,55 +87,21 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
         return
     }
 
-    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
-    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
-    val imageCapture = remember {
-        ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-            .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build())
-            .build()
-    }
-    var camera by remember { mutableStateOf<Camera?>(null) }
-
-    DisposableEffect(lifecycleOwner) {
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        var provider: ProcessCameraProvider? = null
-        providerFuture.addListener({
-            provider = providerFuture.get()
-            val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> surfaceRequest = req } }
-            val analysis = ImageAnalysis.Builder()
-                .setResolutionSelector(
-                    ResolutionSelector.Builder()
-                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                        .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
-                        .build()
-                )
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                .build()
-                .also { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
-            provider?.unbindAll()
-            camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, imageCapture)
-        }, ContextCompat.getMainExecutor(context))
-        onDispose { provider?.unbindAll() }
-    }
-    LaunchedEffect(camera, state.torchOn) { camera?.cameraControl?.enableTorch(state.torchOn) }
+    val cam = rememberVisionCamera(vm)
+    val imageCapture = cam.imageCapture
 
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            DetectionOverlay(state.frame, Modifier.fillMaxSize())
-            StatusLine(state, Modifier.align(Alignment.TopStart))
-        }
+        VisionViewfinder(cam, state, Modifier.weight(1f).fillMaxWidth())
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!state.modelAvailable) {
                 Text(stringResource(R.string.vision_no_model), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            state.frame?.let { f -> SceneRow(f) }
             state.frame?.let { f ->
                 if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
                 if (f.skippedBlur) Text(stringResource(R.string.vision_blurred), style = MaterialTheme.typography.bodySmall)
                 if (f.busyTexture) Text(stringResource(R.string.vision_busy_texture), style = MaterialTheme.typography.bodySmall)
+                surfaceHint(f)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = state.live, onClick = { vm.setLive(true) }, label = { Text(stringResource(R.string.vision_mode_live)) })
@@ -162,39 +132,156 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
     }
 }
 
-/** Draws boxes over a FILL_CENTER preview: the frame is scaled to cover the view and centred. */
+/** The bound camera: preview surface, capture use case and camera control (for the torch). */
+class VisionCamera internal constructor(val imageCapture: ImageCapture) {
+    internal var surfaceRequest by mutableStateOf<SurfaceRequest?>(null)
+    internal var camera by mutableStateOf<Camera?>(null)
+    internal var analysis: ImageAnalysis? = null
+    internal var attachAnalyzer: (ImageAnalysis) -> Unit = {}
+    private var analysing = true
+
+    /**
+     * Detaches the analyzer while vision is paused (thermal back-off), so CameraX stops
+     * converting every frame to RGBA, and attaches it again on resume. Main thread.
+     */
+    fun setAnalysing(on: Boolean) {
+        analysing = on
+        val a = analysis ?: return
+        if (on) attachAnalyzer(a) else a.clearAnalyzer()
+    }
+
+    internal fun bound(a: ImageAnalysis) {
+        analysis = a
+        if (analysing) attachAnalyzer(a)
+    }
+}
+
+/**
+ * Binds preview, analysis (feeding [vm]'s analyzer) and capture to the back camera for as long as
+ * the caller is composed, and keeps the torch in step with the view model. Shared by VisionInspect
+ * and Live Scan so both run exactly the same pipeline. Needs the CAMERA permission.
+ */
+@Composable
+fun rememberVisionCamera(vm: VisionViewModel): VisionCamera {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state by vm.state.collectAsStateWithLifecycle()
+    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
+    val cam = remember {
+        VisionCamera(
+            ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build())
+                .build()
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        providerFuture.addListener({
+            provider = providerFuture.get()
+            val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> cam.surfaceRequest = req } }
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                        .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                        .build()
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+            cam.attachAnalyzer = { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.bound(analysis)
+            provider?.unbindAll()
+            cam.camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, cam.imageCapture)
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { provider?.unbindAll() }
+    }
+    LaunchedEffect(cam.camera, state.torchOn) { cam.camera?.cameraControl?.enableTorch(state.torchOn) }
+    return cam
+}
+
+/** Camera preview with the defect overlay and the fps / model / backend line. */
+@Composable
+fun VisionViewfinder(cam: VisionCamera, state: VisionUiState, modifier: Modifier = Modifier) {
+    // Clip, or boxes near the frame edge are drawn over the controls below the preview.
+    Box(modifier.clipToBounds()) {
+        cam.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        DetectionOverlay(state.frame, Modifier.fillMaxSize())
+        StatusLine(state, Modifier.align(Alignment.TopStart))
+    }
+}
+
+/**
+ * Says why nothing is being judged, when that is the case: the segmenter has no fresh mask yet,
+ * it is not loaded, or no tile is a well-lit wall, floor or ceiling.
+ */
+private fun surfaceHint(f: VisionFrame): Int? = when {
+    f.skippedBlur -> null
+    f.surfaceCheck == SceneGate.Mode.WAITING -> R.string.vision_surfaces_waiting
+    f.surfaceCheck == SceneGate.Mode.OFF -> R.string.vision_surfaces_off
+    f.judgedTiles == 0 -> R.string.vision_nothing_to_judge
+    else -> null
+}
+
+/** Draws boxes over the centre-cropped preview (OverlayMapping), clipped to the view. */
 @Composable
 private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
     val crack = stringResource(R.string.vision_label_crack)
     val damp = stringResource(R.string.vision_label_damp)
-    Canvas(modifier) {
-        val f = frame ?: return@Canvas
-        val scale = max(size.width / f.frameWidth, size.height / f.frameHeight)
-        val dx = (size.width - f.frameWidth * scale) / 2
-        val dy = (size.height - f.frameHeight * scale) / 2
-        val paint = android.graphics.Paint().apply {
+    val surfaceNames = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(it.nameRes()) }
+    val onSurface = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(R.string.vision_on_surface, surfaceNames.getValue(it).lowercase()) }
+    val paint = remember {
+        android.graphics.Paint().apply {
             color = android.graphics.Color.WHITE; textSize = 40f; isAntiAlias = true
             setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK)
         }
+    }
+    Canvas(modifier) {
+        val f = frame ?: return@Canvas
         for (d in f.detections) {
-            val l = dx + d.box.left * f.frameWidth * scale
-            val t = dy + d.box.top * f.frameHeight * scale
-            val w = d.box.width * f.frameWidth * scale
-            val h = d.box.height * f.frameHeight * scale
+            val mapped = OverlayMapping.toView(d.box, f.frameWidth, f.frameHeight, size.width, size.height)
+            val r = OverlayMapping.clipToView(mapped, size.width, size.height) ?: continue
             val color = if (d.cls == DefectClass.CRACK) Color(0xFFFF5252) else Color(0xFF42A5F5)
-            drawRect(color, Offset(l, t), Size(w, h), style = Stroke(width = 6f))
-            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + " ${(d.score * 100).roundToInt()}%"
-            drawContext.canvas.nativeCanvas.drawText(label, l + 8, t + 44, paint)
+            drawRect(color, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(width = 6f))
+            val where = d.surface?.let { " " + onSurface.getValue(it) }.orEmpty()
+            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + where + " ${OverlayMapping.percent(d.score)}%"
+            drawContext.canvas.nativeCanvas.drawText(label, r.left + 8, r.top + 44, paint)
         }
     }
+}
+
+/**
+ * What the scene models see, as chips. Tapping one shows what to check on that item; by default
+ * the first fixture (sink, door ...) is selected, since walls and floors are almost always in view.
+ */
+@Composable
+private fun SceneRow(f: VisionFrame) {
+    val items = f.scene.items.take(6)
+    if (items.isEmpty()) return
+    var picked by remember { mutableStateOf<com.gharparakh.vision.SceneItem?>(null) }
+    val shown = picked?.takeIf { it in items } ?: items.firstOrNull { !it.structural } ?: items.first()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.vision_seeing), style = MaterialTheme.typography.labelLarge)
+        for (it in items) {
+            FilterChip(selected = it == shown, onClick = { picked = it }, label = { Text(stringResource(it.nameRes())) })
+        }
+    }
+    Text(stringResource(shown.checkRes()), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
 private fun StatusLine(state: VisionUiState, modifier: Modifier) {
     val f = state.frame ?: return
     val model = f.modelMs?.let { stringResource(R.string.vision_model_ms, it, f.modelAvgMs ?: it) } ?: "—"
+    val scene = f.sceneMs?.let { " · " + stringResource(R.string.vision_scene_ms, it) }.orEmpty()
     Text(
-        stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend),
+        stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend) + scene,
         color = Color.White, fontSize = 12.sp,
         modifier = modifier.padding(8.dp).background(Color(0x88000000)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
