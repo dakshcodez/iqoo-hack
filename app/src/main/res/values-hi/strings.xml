@@ -304,4 +304,20 @@
     <string name="pdf_share_chooser">PDF प्रति भेजें</string>
     <string name="verify_share_pdf">PDF के रूप में भेजें</string>
     <string name="verify_pdf_note">PDF उसी फ़ाइल से बनती है जो अभी जाँच में सही निकली। यह पढ़ने की प्रति है; जाँच सिर्फ़ .gpr फ़ाइल की हो सकती है।</string>
+
+    <!-- About: models and privacy -->
+    <string name="about_models_heading">इस फ़ोन पर क्या चलता है</string>
+    <string name="about_model_backend">हर मॉडल फ़ोन के CPU पर चलता है। GPU और NPU का अभी उपयोग नहीं होता।</string>
+    <string name="about_model_license">लाइसेंस: %1$s</string>
+    <string name="about_model_hash">फ़ाइल फ़िंगरप्रिंट %1$s …</string>
+    <string name="about_model_missing">इस बिल्ड में मॉडल फ़ाइल नहीं है, इसलिए यह जाँच अपने सरल नियम पर चलती है।</string>
+    <string name="about_model_rule">ऐप के अपने कोड में लिखा एक छोटा नियम, कोई मॉडल फ़ाइल नहीं।</string>
+    <string name="about_model_vision">दरार की पहचान (कैमरा)। संभावित सीलन रंग के एक नियम से है, इस मॉडल से नहीं।</string>
+    <string name="about_model_vision_note">कंक्रीट की दरारों की सार्वजनिक फ़ोटो पर सिखाया गया। भारतीय फ़्लैटों की फ़ोटो पर अभी परखा नहीं गया, इसलिए बॉक्स को सुझाव मानें।</string>
+    <string name="about_model_tap">खोखली टाइल जाँच (टैप की आवाज़)</string>
+    <string name="about_model_tap_uncalibrated">शुरुआती सीमाएँ, रिकॉर्ड किए गए टैप पर अभी मिलाई नहीं गईं। नतीजों को सिर्फ़ संकेत मानें।</string>
+    <string name="about_model_tap_fitted_rule">सीमाएँ इस ऐप से रिकॉर्ड किए गए टैप पर मिलाई गई हैं।</string>
+    <string name="about_model_tap_learned">इस ऐप से रिकॉर्ड किए गए टैप पर सिखाया गया एक छोटा मॉडल।</string>
+    <string name="about_privacy_heading">निजता</string>
+    <string name="about_privacy_body">ऐप के पास इंटरनेट की अनुमति नहीं है। फ़ोटो, रिकॉर्डिंग और रिपोर्ट इसी फ़ोन पर ऐप की अपनी जगह में रहती हैं, जब तक आप कोई फ़ाइल न भेजें। फ़िंगरप्रिंट Android जाँचता है; ऐप उसे कभी नहीं देखता।</string>
 </resources>
