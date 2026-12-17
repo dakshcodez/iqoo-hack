@@ -17,7 +17,7 @@
     <string name="geo_save">Save as finding</string>
     <string name="geo_sensor_info">Sensor: %1$s at %2$.0f Hz (measured)</string>
     <string name="geo_level_limits">A screening check with the phone\'s own sensors, not a surveyor\'s level. Phone cases and uneven backs add error.</string>
-    <string name="geo_tap_corners">Tap the four corners of the card: top-left, top-right, bottom-right, bottom-left (%1$d of 4)</string>
+    <string name="geo_tap_corners">Tap the four corners of the card, in any order (%1$d of 4)</string>
     <string name="geo_tap_crack">Now tap the two edges of the crack, straight across it</string>
     <string name="geo_measured">Measured. Tap Redo to change the points.</string>
     <string name="geo_width_manual">Tapped width: %1$.2f mm (range %2$.2f to %3$.2f mm)</string>
@@ -39,4 +39,7 @@
     <string name="geo_marker_searching">Looking for the printed marker…</string>
     <string name="geo_marker_found">Printed marker found automatically. Check that the yellow outline sits on its corners; tap Redo to tap them yourself.</string>
     <string name="geo_marker_not_found">No printed marker found. Tap the four corners of the card or marker.</string>
+    <string name="geo_saves_auto">Save stores the automatic width (its maximum and range).</string>
+    <string name="geo_saves_tapped">Save stores the tapped width, because the automatic one failed.</string>
+    <string name="geo_saved_note">Saved. Tap Redo to measure again.</string>
 </resources>

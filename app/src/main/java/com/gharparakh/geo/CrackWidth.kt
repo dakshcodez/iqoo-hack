@@ -14,17 +14,22 @@ data class WidthEstimate(
 
 /**
  * Scale from a reference of known size whose four corners were found (by the marker detector)
- * or tapped (by the user) in the photo, in order TL, TR, BR, BL.
+ * or tapped (by the user) in the photo, in any order. [orient] puts them in TL, TR, BR, BL order
+ * and lays the reference's longer side along the longer edge in the photo, so a card held upright
+ * or corners tapped in another order still give the right scale.
  *
  * The rectified plane uses [pxPerMm] pixels per millimetre. The relative scale error combines
  * the corner error ([cornerErrorPx], in photo pixels) over the reference's size in the photo.
  */
 class PlaneScale(
-    corners: List<Pt>,
+    tapped: List<Pt>,
     val reference: ScaleReference,
     val pxPerMm: Double = 10.0,
     val cornerErrorPx: Double = 1.5,
 ) {
+    /** The corners in TL, TR, BR, BL order, with edge 0->1 the one that maps to [ScaleReference.widthMm]. */
+    val corners: List<Pt> = orient(tapped, reference)
+
     /** Photo pixels -> rectified pixels, where the reference's TL corner sits at the origin. */
     val toPlane: Homography = Homography.fromPoints(
         corners,
@@ -46,6 +51,22 @@ class PlaneScale(
     val mmPerPhotoPx: Double = min(reference.widthMm, reference.heightMm) / referenceShortSidePx
 
     fun distanceMm(a: Pt, b: Pt): Double = toPlane.map(a).dist(toPlane.map(b)) / pxPerMm
+
+    companion object {
+        /**
+         * Orders four corners clockwise from the top-left, then rotates the list by one if
+         * needed so the edge mapped to the reference's width is the longer pair of edges when the
+         * reference is wider than tall (or the shorter pair when it is taller than wide).
+         */
+        fun orient(corners: List<Pt>, reference: ScaleReference): List<Pt> {
+            require(corners.size == 4) { "need four corners, got ${corners.size}" }
+            val o = MarkerDetector.order(corners)
+            val across = (o[0].dist(o[1]) + o[3].dist(o[2])) / 2
+            val down = (o[0].dist(o[3]) + o[1].dist(o[2])) / 2
+            val refWide = reference.widthMm >= reference.heightMm
+            return if ((across >= down) == refWide) o else List(4) { o[(it + 1) % 4] }
+        }
+    }
 }
 
 object CrackWidth {

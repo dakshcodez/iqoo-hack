@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +60,10 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
     var wallMode by remember { mutableStateOf(true) }
     val flatness = remember { FlatnessCheck() }
     var points by remember { mutableIntStateOf(0) }
+    // Point count when the flatness result was last saved, so a second tap does not save it twice.
+    var savedAtPoints by remember { mutableIntStateOf(-1) }
+    // Time of the last tilt save: a double tap within a second and a half saves once.
+    var lastTiltSaveMs by remember { mutableLongStateOf(0L) }
     val sensor = remember { LevelSensor(context) { reading = it } }
 
     DisposableEffect(Unit) {
@@ -99,7 +104,7 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { tilt?.let { flatness.add(it.pitchDeg); points = flatness.points.size } },
                     enabled = onSurface, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text(stringResource(R.string.geo_add_point), fontSize = 18.sp) }
-                OutlinedButton(onClick = { flatness.clear(); points = 0 }, Modifier.weight(1f).heightIn(min = 64.dp)) {
+                OutlinedButton(onClick = { flatness.clear(); points = 0; savedAtPoints = -1 }, Modifier.weight(1f).heightIn(min = 64.dp)) {
                     Text(stringResource(R.string.geo_clear_points))
                 }
             }
@@ -108,12 +113,18 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
             r?.let {
                 Text(stringResource(R.string.geo_flatness_result, it.spreadDeg, it.spreadMmPerMetre, it.maxAbsLeanMmPerMetre))
                 Button(onClick = {
+                    savedAtPoints = points
                     onSave(LevelMeasurement("flatness", it.spreadDeg, it.spreadMmPerMetre, flatness.points.toList(), g?.sensor ?: ""))
-                }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
+                }, enabled = savedAtPoints != points, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
             }
         } else tilt?.let { t ->
             val main = maxAbs(t.pitchDeg, t.rollDeg)
-            Button(onClick = { onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: "")) },
+            Button(onClick = {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastTiltSaveMs < 1500) return@Button
+                lastTiltSaveMs = now
+                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: ""))
+            },
                 enabled = onSurface, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
         }
         g?.let { Text(stringResource(R.string.geo_sensor_info, it.sensor, it.rateHz), style = MaterialTheme.typography.bodySmall) }
