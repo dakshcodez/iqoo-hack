@@ -48,7 +48,8 @@ object Glossary {
     )
 
     private val hollow = listOf(
-        "hollow*", "drummy", "debond*", "loose tile*", "tile loose", "tile hil*", "tile is moving",
+        "hollow*", "drummy", "debond*", "loose tile*", "tile loose", "tiles loose", "tile is loose", "tiles are loose",
+        "tile hil*", "tile is moving", "tiles are moving", "tile dheeli", "tiles dheeli", "tile dheela",
         "khokhl*", "khokl*", "khokhal*", "khokal*", "dhap dhap", "khali awaz", "khaali awaz", "khali aawaz",
         "khaali aawaz", "khali awaaz", "khaali awaaz", "khokhli awaz",
         "खोखल*", "खोखली", "खोखला", "खोखले", "खाली आवाज", "टाइल हिल*", "ढीली टाइल", "टाइल ढीली",
@@ -99,6 +100,14 @@ object Glossary {
         "problem*", "issue*", "defect*", "fault*", "damage*", "not working", "kharab", "kharaab", "dikkat",
         "gadbad", "samasya", "kaam nahi", "kaam nahin", "switch*", "socket*", "wiring", "bijli", "short circuit",
         "खराब", "दिक्कत", "गडबड", "समस्या", "काम नहीं", "बिजली", "स्विच", "सॉकेट",
+        // Fixtures that do not work: doors, windows, railings, cupboards, fittings.
+        "loose", "wobbl*", "shaky", "jam*", "stuck", "squeak*", "creak*",
+        "not closing", "does not close", "doesn't close", "won't close", "not shutting", "doesn't shut",
+        "not opening", "does not open", "doesn't open", "won't open", "not locking", "lock not working",
+        "dheela", "dheeli", "dheele", "hil raha", "hil rahi", "hil rahe", "hilta", "hilti", "atak*", "phans*", "fans gay*",
+        "band nahi hota", "band nahi hoti", "khulta nahi", "khulti nahi", "khul nahi",
+        "ढीला", "ढीली", "ढीले", "हिल रहा", "हिल रही", "हिलता", "हिलती", "जाम", "अटक*", "फंस*",
+        "बंद नहीं होता", "बंद नहीं होती", "खुलता नहीं", "खुलती नहीं",
     )
 
     /** Checked in this order when more than one type is heard: the most specific wins. */

@@ -231,4 +231,22 @@ class KeywordParserTest {
         assertNone("hello how are you", NoIntentReason.NOT_UNDERSTOOD)
         assertNone("नमस्ते", NoIntentReason.NOT_UNDERSTOOD)
     }
+
+    @Test fun fixtureFailuresAreFindingsNotRoomChanges() {
+        val ctx = VoiceContext(
+            rooms = listOf(RoomRef("LIV", "Living room"), RoomRef("KIT", "Kitchen"), RoomRef("BAL", "Balcony")),
+            currentRoomCode = "LIV",
+        )
+        val k = KeywordParser()
+        // Both were misread before: a room switch, and "not understood".
+        val railing = k.parseNow("balcony railing is loose", ctx).intent as VoiceIntent.AddFinding
+        assertEquals(FindingType.OTHER, railing.type)
+        assertEquals("BAL", railing.roomCode)
+        val door = k.parseNow("the door does not close properly", ctx).intent as VoiceIntent.AddFinding
+        assertEquals(FindingType.OTHER, door.type)
+        assertEquals("door", door.surface)
+        assertEquals(FindingType.OTHER, (k.parseNow("kitchen ki khidki khulti nahi", ctx).intent as VoiceIntent.AddFinding).type)
+        // A loose tile is still a hollow tile: the specific type wins.
+        assertEquals(FindingType.HOLLOW_TILE, (k.parseNow("tile is loose in the kitchen", ctx).intent as VoiceIntent.AddFinding).type)
+    }
 }
