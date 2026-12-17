@@ -35,7 +35,8 @@ class AudioCapture(
     private val blockFrames: Int = 480, // 10 ms at 48 kHz
     /**
      * Called with true when Android silences this recording (another app, usually a call, holds
-     * the microphone) or the stream has been pure digital zeros for over a second, and with false
+     * the microphone) or the stream has been pure digital zeros for over a second (3 s at
+     * start-up, before any real audio), and with false
      * when real audio returns. Called on the main thread or the capture thread.
      */
     private val onSilenced: (Boolean) -> Unit = {},
@@ -46,6 +47,7 @@ class AudioCapture(
     @Volatile private var zeroSilenced = false
     private var reported = false
     private var zeroFrames = 0
+    private var heardSound = false
     private var callback: AudioManager.AudioRecordingCallback? = null
     private var thread: Thread? = null
     private var record: AudioRecord? = null
@@ -59,6 +61,8 @@ class AudioCapture(
         val rec = open() ?: throw IllegalStateException("no usable AudioRecord configuration")
         record = rec.first
         info = rec.second
+        zeroFrames = 0
+        heardSound = false
         running = true
         rec.first.startRecording()
         watchSilencing(rec.first)
@@ -96,8 +100,11 @@ class AudioCapture(
                 if (shorts[i].toInt() != 0) allZero = false
             }
             // A live microphone never returns exact zeros for long; a muted or silenced one does.
+            // Some phones (the iQOO Z10 with UNPROCESSED, in the device audit) return about 2 s of
+            // zeros right after starting, so until the first real sample allow 3 s, not 1 s.
+            if (!allZero) heardSound = true
             zeroFrames = if (allZero) zeroFrames + n else 0
-            val zeros = zeroFrames > sampleRate
+            val zeros = zeroFrames > sampleRate * (if (heardSound) 1 else 3)
             if (zeros != zeroSilenced) {
                 zeroSilenced = zeros
                 report()
