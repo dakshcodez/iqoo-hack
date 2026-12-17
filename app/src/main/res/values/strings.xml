@@ -304,4 +304,20 @@
     <string name="pdf_share_chooser">Share PDF copy</string>
     <string name="verify_share_pdf">Share as PDF</string>
     <string name="verify_pdf_note">The PDF is made from the file that just passed. It is a readable copy; only the .gpr file can be verified.</string>
+
+    <!-- About: models and privacy -->
+    <string name="about_models_heading">What runs on this phone</string>
+    <string name="about_model_backend">Every model runs on the phone\'s CPU. The GPU and NPU are not used yet.</string>
+    <string name="about_model_license">Licence: %1$s</string>
+    <string name="about_model_hash">File fingerprint %1$s …</string>
+    <string name="about_model_missing">The model file is missing from this build, so this check falls back to its simple rule.</string>
+    <string name="about_model_rule">A small rule written in the app’s own code, with no model file.</string>
+    <string name="about_model_vision">Crack detection (camera). Possible damp is a colour rule, not this model.</string>
+    <string name="about_model_vision_note">Trained on public photos of concrete cracks. Not yet tested on photos of Indian flats, so treat boxes as suggestions.</string>
+    <string name="about_model_tap">Hollow-tile check (tap sound)</string>
+    <string name="about_model_tap_uncalibrated">Starting thresholds, not yet fitted on recorded taps. Treat its results as a guide.</string>
+    <string name="about_model_tap_fitted_rule">Thresholds fitted on taps recorded with this app.</string>
+    <string name="about_model_tap_learned">A small model trained on taps recorded with this app.</string>
+    <string name="about_privacy_heading">Privacy</string>
+    <string name="about_privacy_body">The app has no internet permission. Photos, recordings and reports stay in its own storage on this phone until you share a file. Android checks your fingerprint; the app never sees it.</string>
 </resources>

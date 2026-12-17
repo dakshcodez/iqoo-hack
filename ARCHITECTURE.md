@@ -36,7 +36,7 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | VoiceGuide, device audit | In review (PRs #7, #9); placeholder screens on `main` |
 | Live Scan | Branch `livescan/core`; placeholder screen on `main` |
 | Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
-| About/Models screen | Not built |
+| About and limits screen | On `main`: honest limits, the models and rule that actually run (name, version, licence, fingerprint, CPU), privacy |
 
 ## 2. Stack
 

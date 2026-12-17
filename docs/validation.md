@@ -42,6 +42,11 @@ Notes / failures: single runs, not averages. Not yet tested: a report with photo
 Setup: `./gradlew testDebugUnitTest`, software EC P-256 keys standing in for Keystore.
 Result: 15 tests pass: valid bundle; one changed character fails the hash and the signature; a signature from another key fails; a swapped and a missing photo are each named; a missing signature.json and a duplicate entry fail the bundle check; non-zip input is rejected; KeyDescription parsing (security level, challenge, per-use biometric, package name, timeout, no-auth keys, truncated input); report.json field mapping.
 
+### TrustReport: PDF copy (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: instrumented `ReportPdfTest` builds a signed bundle with a drawn photo and overlay, three rooms and eight findings (one with a 40-sentence note), in English and in Hindi, makes the PDF and renders every page back with `PdfRenderer` to PNG for a visual check. JVM `PdfSourceReaderTest` covers the hash checks. Then in the app: "Share PDF copy" on a report signed before the PDF existed, and "Share as PDF" in the Verifier.
+Result: 3/3 instrumented and 5/5 JVM tests pass. 5 pages each; the long note breaks across pages; the overlay sits on its photo; Hindi labels, dates and Devanagari render correctly. In the app the PDF for a one-photo report was made in 231 ms (534 kB before the image size was lowered to 1.8 px per point), the camera photo came out upright, and the share sheet opened from both screens. After the tamper test the Verifier hides "Share as PDF".
+Notes / failures: the first Hindi run came out in English: inside `Configuration().apply { }`, a bare `locale` named the Configuration's own field. Fixed. Not yet tried on a phone.
+
 ## Build
 
 ### Build: release APK shrunk with R8 (2026-12-17, dev laptop + Android emulator Medium_Phone_API_37.0, Daksh)
@@ -49,10 +54,12 @@ Setup: `main` at a8adf52 plus R8 minification, resource shrinking and ABI filter
 Result: release APK 13.4 MB for arm64 (15.8 MB for x86_64). Debug APK 99.5 MB (arm64 + x86_64, not shrunk); for comparison, the debug APK of `livescan/core` (all open branches merged, three ABIs) was 149.6 MB. On the shrunk build every step worked: the crack model loaded and ran on CPU, the tap screen listened, signing produced a .gpr and the Verifier passed all checks (key level SOFTWARE on the emulator, as expected). No crash in logcat.
 Notes / failures: emulator only; to repeat on the Galaxy F34 and the iQOO Z10. Open branches (VoiceGuide's LiteRT-LM in particular) were not part of this check and need a release-build run after they merge. Also found and fixed: the sign screen did not notice a fingerprint added in Settings while the app was open.
 
-### TrustReport: PDF copy (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
-Setup: instrumented `ReportPdfTest` builds a signed bundle with a drawn photo and overlay, three rooms and eight findings (one with a 40-sentence note), in English and in Hindi, makes the PDF and renders every page back with `PdfRenderer` to PNG for a visual check. JVM `PdfSourceReaderTest` covers the hash checks. Then in the app: "Share PDF copy" on a report signed before the PDF existed, and "Share as PDF" in the Verifier.
-Result: 3/3 instrumented and 5/5 JVM tests pass. 5 pages each; the long note breaks across pages; the overlay sits on its photo; Hindi labels, dates and Devanagari render correctly. In the app the PDF for a one-photo report was made in 231 ms (534 kB before the image size was lowered to 1.8 px per point), the camera photo came out upright, and the share sheet opened from both screens. After the tamper test the Verifier hides "Share as PDF".
-Notes / failures: the first Hindi run came out in English: inside `Configuration().apply { }`, a bare `locale` named the Configuration's own field. Fixed. Not yet tried on a phone.
+## About screen
+
+### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: debug build on the emulator, About opened from Home, in English and in Hindi.
+Result: the screen lists the crack model (crack-mnv3s, version 20261217, with its licence line and a SHA-256 fingerprint starting faa6 dfcc 88e1 6ef4) as present, and TapSound's classifier as "tap-rule 1-uncalibrated" with the note that it has not been fitted to this phone's taps. The backend line says CPU. The privacy note and the limits rows render in both languages.
+Notes / failures: emulator only. The list shows what this build ships; the VoiceGuide models and the scene models will appear once their branches merge.
 
 ## Findings and review
 
