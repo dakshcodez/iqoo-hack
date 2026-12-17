@@ -53,6 +53,7 @@ class ReportPdfTest {
                 ReportFinding(
                     id = "f1", room = "BR2", type = "crack", originalType = "other", source = "vision", confidence = 0.82f, severity = "high",
                     surface = "wall", note = "Near the window", createdAt = "2026-12-17T15:10:00+05:30", model = "surface-mnv3s-20261217",
+                    plan = PlanPoint(0.3f, 0.35f),
                     media = listOf(ReportMedia("photo", photo.first, photo.second), ReportMedia("overlay", ov.first, ov.second)),
                     measurements = listOf(ReportMeasurement("crack_width", 1.4, "mm", 1.0, 1.9, "two-point-v1")),
                 ),
@@ -69,6 +70,7 @@ class ReportPdfTest {
                     ReportFinding(
                         id = "g$i", room = "KIT", type = "damp_patch", source = "manual", severity = "low",
                         note = "Stain under the sink, $i", createdAt = "2026-12-17T15:2$i:00+05:30",
+                        plan = if (i == 0) PlanPoint(0.8f, 0.2f) else null,
                         media = listOf(ReportMedia("photo", photo.first, photo.second)),
                     ),
                 )
