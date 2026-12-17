@@ -31,4 +31,5 @@
     <string name="tap_collect_count">%2$s में %1$d टैप सहेजे गए</string>
     <string name="tap_save_signed">यह निरीक्षण पहले ही साइन हो चुका है, इसमें नई समस्याएँ नहीं जोड़ी जा सकतीं। नया निरीक्षण शुरू करें।</string>
     <string name="tap_save_failed">समस्या सेव नहीं हो सकी। फिर से कोशिश करें।</string>
+    <string name="tap_mic_silenced">माइक्रोफ़ोन कोई दूसरा ऐप इस्तेमाल कर रहा है (कॉल या वॉइस नोट?)। माइक खाली होने तक टैप नतीजे रुके हैं।</string>
 </resources>
