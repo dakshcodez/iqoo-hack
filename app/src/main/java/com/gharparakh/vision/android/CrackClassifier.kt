@@ -1,0 +1,118 @@
+package com.gharparakh.vision.android
+
+import android.graphics.Bitmap
+import android.util.Log
+import com.gharparakh.ml.Backend
+import com.gharparakh.ml.ModelInfo
+import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.ml.ModelRunner
+import com.gharparakh.telemetry.LOG_TAG
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.TensorBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * LiteRT wrapper for the crack patch classifier from ml/vision/train_crack_classifier.py:
+ * input float32 [1, 224, 224, 3] RGB in 0..255, output float32 [1, 1] probability of a crack.
+ *
+ * The file comes from [ModelRegistry], which refuses it if its SHA-256 differs from [INFO].
+ * Backends: CPU (XNNPACK) by default. GPU is tried only when asked for, and needs litert-gpu.
+ * [backend] is what compiled, never what was requested. Whether a GPU compile can silently run
+ * parts of the graph on CPU is UNVERIFIED on our phones. NPU is not attempted (CLAUDE.md rule 3).
+ */
+class CrackClassifier private constructor(
+    private val model: CompiledModel,
+    override val backend: Backend,
+    override val info: ModelInfo,
+) : ModelRunner {
+    private val inputs: List<TensorBuffer> = model.createInputBuffers()
+    private val outputs: List<TensorBuffer> = model.createOutputBuffers()
+    private val pixels = IntArray(SIZE * SIZE)
+    private val floats = FloatArray(SIZE * SIZE * 3)
+
+    val modelName: String get() = info.name
+    val modelVersion: String get() = info.version
+
+    /** Native time of the last inference, as LiteRT reports it. */
+    val lastInferenceMs: Double get() = model.lastNativeInferenceDurationNanoseconds / 1e6
+
+    /** Probability of a crack in [patch], which is scaled to 224x224 if needed. Not thread-safe. */
+    fun classify(patch: Bitmap): Float {
+        val p = if (patch.width == SIZE && patch.height == SIZE) patch else Bitmap.createScaledBitmap(patch, SIZE, SIZE, true)
+        p.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+        if (p !== patch) p.recycle()
+        var j = 0
+        for (px in pixels) {
+            floats[j++] = ((px shr 16) and 0xff).toFloat()
+            floats[j++] = ((px shr 8) and 0xff).toFloat()
+            floats[j++] = (px and 0xff).toFloat()
+        }
+        inputs[0].writeFloat(floats)
+        model.run(inputs, outputs)
+        return outputs[0].readFloat()[0]
+    }
+
+    /**
+     * [ModelRunner] form: [inputs] holds one float32 NHWC tensor [1, 224, 224, 3] (RGB 0..255),
+     * [outputs] receives one float32 (p_crack). Buffers are read and written from position 0.
+     */
+    override fun run(inputs: List<ByteBuffer>, outputs: List<ByteBuffer>) {
+        val src = inputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }.asFloatBuffer()
+        require(src.remaining() >= floats.size) { "input needs ${floats.size} floats, got ${src.remaining()}" }
+        src.get(floats)
+        this.inputs[0].writeFloat(floats)
+        model.run(this.inputs, this.outputs)
+        val dst = outputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }
+        dst.putFloat(this.outputs[0].readFloat()[0])
+    }
+
+    override fun close() {
+        inputs.forEach { it.close() }
+        outputs.forEach { it.close() }
+        model.close()
+    }
+
+    companion object {
+        const val SIZE = 224
+        const val FILE = "crack_mnv3s_fp16.tflite"
+
+        /**
+         * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and
+         * GPU use has not been measured on our phones, so the app does not ask for it (rule 3).
+         */
+        val DEFAULT_BACKEND = Backend.CPU
+
+        /** Must match ml/vision/model_card.json; ModelRegistry checks the hash before loading. */
+        val INFO = ModelInfo(
+            name = "crack-mnv3s",
+            version = "20261217",
+            sha256 = "faa6dfcc88e16ef4e0aab832fa7daf582ad8e7e9a1b812957bd6433f8b610552",
+            license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0",
+            source = "ml/vision/train_crack_classifier.py on METU Concrete Crack Images (Mendeley 10.17632/5y9wdsg2zt.2)",
+        )
+
+        /** Loads the model, or returns null if the file is missing or its hash does not match. */
+        fun load(registry: ModelRegistry, preferred: Backend = DEFAULT_BACKEND): CrackClassifier? {
+            val file = registry.resolve(FILE, INFO) ?: run {
+                Log.w(LOG_TAG, "crack model $FILE missing or hash mismatch")
+                return null
+            }
+            if (preferred != Backend.CPU) {
+                try {
+                    val m = CompiledModel.create(file.absolutePath, CompiledModel.Options(Accelerator.GPU))
+                    return CrackClassifier(m, Backend.GPU, INFO)
+                } catch (e: Throwable) {
+                    Log.w(LOG_TAG, "GPU compile failed, using CPU: ${e.message}")
+                }
+            }
+            return try {
+                CrackClassifier(CompiledModel.create(file.absolutePath, CompiledModel.Options(Accelerator.CPU)), Backend.CPU, INFO)
+            } catch (e: Throwable) {
+                Log.w(LOG_TAG, "crack model failed to load: ${e.message}")
+                null
+            }
+        }
+    }
+}

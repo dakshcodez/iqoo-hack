@@ -1,0 +1,164 @@
+"""Python port of the on-device tap features (tapfeat-v1).
+
+This must match app/src/main/java/com/gharparakh/tap/TapFeatures.kt exactly: same names,
+order and definitions. The parity test (TapFeatureParityTest.kt) checks the Kotlin code
+against a fixture this module writes, so a drift between the two fails the build.
+
+Only numpy is needed, so it runs on Kaggle, Colab or a laptop.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+VERSION = "tapfeat-v1"
+BAND_COUNT = 8
+MFCC_COUNT = 13
+EARLY_MS = 50.0
+ENVELOPE_HOP_MS = 2.0
+DECAY_DB = 20.0
+ROLLOFF = 0.85
+DOMINANT_MIN_HZ = 50.0
+BAND_LO_HZ = 100.0
+BAND_HI_HZ = 16_000.0
+MEL_BANDS = 40
+MEL_LO_HZ = 20.0
+EPS = 1e-12
+
+NAMES = (
+    ["peak_dbfs", "rms_dbfs", "decay_ms", "ring_ratio_db", "centroid_hz", "rolloff_hz", "dominant_hz", "zcr"]
+    + [f"band{i}" for i in range(BAND_COUNT)]
+    + [f"mfcc{i}" for i in range(MFCC_COUNT)]
+    + [f"dmfcc{i}" for i in range(MFCC_COUNT)]
+)
+
+
+def _samples_for(sr: int, ms: float) -> int:
+    # Kotlin's roundToInt rounds half up; these values are never exactly .5 in practice.
+    return int(np.floor(sr * ms / 1000.0 + 0.5))
+
+
+def _next_pow2(n: int) -> int:
+    p = 1
+    while p < n:
+        p <<= 1
+    return p
+
+
+def _hann(n: int) -> np.ndarray:
+    # Periodic Hann, as Fft.hann in Kotlin.
+    return 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n) / n)
+
+
+def _power(x: np.ndarray, nfft: int) -> np.ndarray:
+    w = x.astype(np.float64) * _hann(len(x))
+    return np.abs(np.fft.rfft(w, n=nfft)) ** 2
+
+
+def _db10(e: float) -> float:
+    return 10.0 * np.log10(max(e, 1e-20))
+
+
+def _db20(a: float) -> float:
+    return 20.0 * np.log10(max(a, 1e-10))
+
+
+def hz_to_mel(hz):
+    return 2595.0 * np.log10(1.0 + np.asarray(hz) / 700.0)
+
+
+def mel_to_hz(mel):
+    return 700.0 * (10.0 ** (np.asarray(mel) / 2595.0) - 1.0)
+
+
+_MEL_CACHE: dict[tuple[int, int], np.ndarray] = {}
+
+
+def _mel_bank(sr: int, nfft: int) -> np.ndarray:
+    key = (sr, nfft)
+    if key not in _MEL_CACHE:
+        bins = nfft // 2 + 1
+        f = np.arange(bins) * sr / nfft
+        lo, hi = hz_to_mel(MEL_LO_HZ), hz_to_mel(sr / 2.0)
+        pts = mel_to_hz(lo + (hi - lo) * np.arange(MEL_BANDS + 2) / (MEL_BANDS + 1))
+        bank = np.zeros((MEL_BANDS, bins))
+        for m in range(MEL_BANDS):
+            l, c, r = pts[m], pts[m + 1], pts[m + 2]
+            up = (f > l) & (f <= c)
+            down = (f > c) & (f < r)
+            bank[m, up] = (f[up] - l) / (c - l)
+            bank[m, down] = (r - f[down]) / (r - c)
+        _MEL_CACHE[key] = bank
+    return _MEL_CACHE[key]
+
+
+def mfcc(x: np.ndarray, sr: int) -> np.ndarray:
+    nfft = _next_pow2(max(len(x), 2))
+    p = _power(x, nfft)
+    log_mel = np.log(_mel_bank(sr, nfft) @ p + 1e-10)
+    m = np.arange(MEL_BANDS)
+    out = np.empty(MFCC_COUNT)
+    for c in range(MFCC_COUNT):
+        s = np.sum(log_mel * np.cos(np.pi * c * (m + 0.5) / MEL_BANDS))
+        out[c] = s * (np.sqrt(1.0 / MEL_BANDS) if c == 0 else np.sqrt(2.0 / MEL_BANDS))
+    return out
+
+
+def decay_ms(x: np.ndarray, sr: int) -> float:
+    hop = max(1, _samples_for(sr, ENVELOPE_HOP_MS))
+    hops = len(x) // hop
+    if hops == 0:
+        return 0.0
+    xx = x[: hops * hop].astype(np.float64)
+    env = (xx.reshape(hops, hop) ** 2).sum(axis=1) / hop
+    peak = int(np.argmax(env))
+    target = env[peak] * 10.0 ** (-DECAY_DB / 10.0)
+    end = hops
+    below = np.nonzero(env[peak + 1 :] <= target)[0]
+    if below.size:
+        end = peak + 1 + int(below[0])
+    return (end - peak) * hop * 1000.0 / sr
+
+
+def extract(post_onset: np.ndarray, sr: int) -> np.ndarray:
+    """Features of the samples after a tap onset (float, -1..1). Returns a vector in NAMES order."""
+    x = np.asarray(post_onset, dtype=np.float32).astype(np.float64)
+    if x.size == 0:
+        raise ValueError("empty window")
+    v = np.zeros(len(NAMES))
+    v[0] = _db20(float(np.max(np.abs(x))))
+    v[1] = _db10(float(np.mean(x * x)))
+    v[2] = decay_ms(x, sr)
+
+    early_end = min(len(x), _samples_for(sr, EARLY_MS))
+    early, late = x[:early_end], x[early_end:]
+    v[3] = _db10(float(np.sum(late * late)) + EPS) - _db10(float(np.sum(early * early)) + EPS)
+
+    nfft = _next_pow2(len(x))
+    p = _power(x, nfft)
+    bin_hz = sr / nfft
+    freqs = np.arange(len(p)) * bin_hz
+    mag = np.sqrt(p)
+    total = float(np.sum(p))
+    v[4] = float(np.sum(mag * freqs) / np.sum(mag)) if np.sum(mag) > 0 else 0.0
+    cum = np.cumsum(p)
+    idx = np.nonzero(cum >= ROLLOFF * total)[0]
+    v[5] = float(idx[0] * bin_hz) if idx.size else 0.0
+    min_k = int(np.ceil(DOMINANT_MIN_HZ / bin_hz))
+    v[6] = float((min_k + int(np.argmax(p[min_k:]))) * bin_hz)
+
+    signs = x >= 0
+    v[7] = float(np.count_nonzero(signs[1:] != signs[:-1]) / (len(x) - 1)) if len(x) > 1 else 0.0
+
+    hi_edge = min(BAND_HI_HZ, sr / 2.0)
+    for b in range(BAND_COUNT):
+        lo = BAND_LO_HZ * (hi_edge / BAND_LO_HZ) ** (b / BAND_COUNT)
+        hi = BAND_LO_HZ * (hi_edge / BAND_LO_HZ) ** ((b + 1) / BAND_COUNT)
+        e = float(np.sum(p[(freqs >= lo) & (freqs < hi)]))
+        v[8 + b] = _db10(e / (total + EPS) + EPS)
+
+    m_early = mfcc(early, sr)
+    m_late = mfcc(late, sr) if late.size else m_early
+    base = 8 + BAND_COUNT
+    v[base : base + MFCC_COUNT] = m_early
+    v[base + MFCC_COUNT : base + 2 * MFCC_COUNT] = m_late - m_early
+    return v

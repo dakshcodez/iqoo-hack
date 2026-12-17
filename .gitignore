@@ -30,3 +30,8 @@ local.properties
 *.bin
 ml/**/outputs/
 ml/**/.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+ml/**/build/
