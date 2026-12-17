@@ -1,5 +1,7 @@
 package com.gharparakh.voice
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * A local language model. Implementations run fully on the phone; nothing here may touch
  * the network (CLAUDE.md rule 2). [generate] may load the model first, so callers keep it
@@ -35,12 +37,20 @@ class LlmParser(
         for (attempt in 1..maxAttempts) {
             val raw = try {
                 engine.generate(system, user, IntentPrompt.MAX_OUTPUT_TOKENS)
-            } catch (e: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Throwable, not Exception: a missing native library is an UnsatisfiedLinkError.
                 failure = "engine error: ${e.message ?: e::class.simpleName}"
                 break // a load or runtime failure will not fix itself on retry
             }
             when (val outcome = IntentValidator.check(raw, transcript, context)) {
-                is IntentValidator.Outcome.Valid -> return ParseResult(groundRoom(outcome.intent, transcript, context), ParserKind.LLM, latencyMs = elapsed())
+                is IntentValidator.Outcome.Valid -> {
+                    val mismatch = typeMismatch(outcome.intent, transcript, context)
+                    if (mismatch == null) return ParseResult(groundRoom(outcome.intent, transcript, context), ParserKind.LLM, latencyMs = elapsed())
+                    failure = mismatch
+                    user = IntentPrompt.retry(transcript, mismatch)
+                }
                 is IntentValidator.Outcome.Invalid -> {
                     failure = outcome.reason
                     user = IntentPrompt.retry(transcript, outcome.reason)
@@ -49,6 +59,20 @@ class LlmParser(
         }
         val kw = fallback.parseNow(transcript, context)
         return kw.copy(latencyMs = elapsed(), llmFailure = failure)
+    }
+
+    /**
+     * The defect words are facts too: when the keyword parser hears defect words, the LLM's type
+     * must be one of them ("seelan hai" coming back as a crack is rejected). When it hears none,
+     * the LLM may still read a finding the glossary does not know.
+     */
+    private fun typeMismatch(intent: VoiceIntent, transcript: String, context: VoiceContext): String? {
+        if (intent !is VoiceIntent.AddFinding) return null
+        val parsed = fallback.parseNow(transcript, context)
+        val kw = parsed.intent as? VoiceIntent.AddFinding ?: return null
+        val heard = listOf(kw.type) + parsed.alsoHeard
+        return if (intent.type in heard) null
+        else "type '${intent.type.wireName}' does not match the defect words said (${heard.joinToString { it.wireName }})"
     }
 
     /**
