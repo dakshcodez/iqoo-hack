@@ -91,7 +91,7 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
     }
 
     private fun create(): SpeechRecognizer {
-        check(onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { "no on-device recogniser" }
+        if (!onDevice || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) error("no on-device recogniser")
         return SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
     }
 
