@@ -21,4 +21,5 @@
     <string name="vision_model_ms">%1$.0f ms (avg %2$.0f)</string>
     <string name="vision_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="vision_save_failed">Could not save the photo as a finding. Try again.</string>
+    <string name="vision_busy_texture">Too many lines here (wood, tile pattern, shelves) for the crack model to judge. Point at a plain wall or ceiling.</string>
 </resources>

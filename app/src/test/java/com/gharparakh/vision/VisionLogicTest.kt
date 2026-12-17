@@ -91,4 +91,29 @@ class VisionLogicTest {
         for (y in 80 until 160) for (x in 60 until 150) blue[y * w + x] = ArgbImage.argb(60, 90, 170)
         assertTrue(DampHeuristic().detect(ArgbImage(w, h, blue)).isEmpty())
     }
+
+    @Test
+    fun busyTextureGivesNoCrackBoxes() {
+        val tiles = TileGrid(3).tiles(640, 480)
+        val scores = FloatArray(tiles.size) { if (it < tiles.size * 3 / 4) 0.99f else 0.1f }
+        assertTrue(TileMerger.isBusyTexture(scores, 0.6f))
+        assertTrue(TileMerger.merge(tiles, scores, 0.6f, DefectClass.CRACK, "t").isEmpty())
+        // One crack across a couple of tiles is still reported.
+        val few = FloatArray(tiles.size) { if (it < 2) 0.9f else 0.1f }
+        assertTrue(TileMerger.merge(tiles, few, 0.6f, DefectClass.CRACK, "t").isNotEmpty())
+    }
+
+    @Test
+    fun dampHeuristicIgnoresFurnitureAmongClutterAndPatchesAtTheEdge() {
+        val w = 240; val h = 240
+        val rnd = java.util.Random(3)
+        // Brown cupboard surrounded by busy, varied clutter rather than plain wall.
+        val busy = IntArray(w * h) { val v = 60 + rnd.nextInt(170); ArgbImage.argb(v, v, v) }
+        for (y in 80 until 160) for (x in 60 until 150) busy[y * w + x] = ArgbImage.argb(160, 145, 120)
+        assertTrue(DampHeuristic().detect(ArgbImage(w, h, busy)).isEmpty())
+        // Same brown patch on a plain wall but cut off by the frame edge.
+        val edge = IntArray(w * h) { ArgbImage.argb(225, 222, 215) }
+        for (y in 80 until 160) for (x in 0 until 90) edge[y * w + x] = ArgbImage.argb(160, 145, 120)
+        assertTrue(DampHeuristic().detect(ArgbImage(w, h, edge)).isEmpty())
+    }
 }

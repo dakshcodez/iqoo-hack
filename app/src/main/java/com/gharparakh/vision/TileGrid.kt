@@ -49,8 +49,20 @@ class TileGrid(val tilesAcross: Int = 3, val overlap: Float = 0.25f) {
  * and touching positive tiles are merged into one box whose score is the highest tile score.
  */
 object TileMerger {
+    /**
+     * A crack is thin and crosses few tiles. When more than this fraction of tiles score positive,
+     * the frame is a busy texture (wood grain, tile pattern, shelves) the model was not trained
+     * on, and its output there is not meaningful. Seen on the emulator's test room.
+     */
+    const val MAX_POSITIVE_FRACTION = 0.5f
+
+    /** True when so many tiles are positive that the frame should be treated as texture, not cracks. */
+    fun isBusyTexture(scores: FloatArray, threshold: Float): Boolean =
+        scores.isNotEmpty() && scores.count { it >= threshold } > MAX_POSITIVE_FRACTION * scores.size
+
     fun merge(tiles: List<Tile>, scores: FloatArray, threshold: Float, cls: DefectClass, source: String): List<Detection> {
         require(tiles.size == scores.size)
+        if (isBusyTexture(scores, threshold)) return emptyList()
         val boxes = tiles.indices.filter { scores[it] >= threshold }.map { it to tiles[it].box }.toMutableList()
         val groups = mutableListOf<Pair<NRect, Float>>()
         while (boxes.isNotEmpty()) {

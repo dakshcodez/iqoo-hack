@@ -30,6 +30,15 @@ class DampHeuristic(
     val minCells: Int = 6,
     /** ...and at most this fraction of the frame (a whole dark frame is lighting, not damp). */
     val maxFrameFraction: Float = 0.5f,
+    /**
+     * A stain sits on a plain wall: at least this fraction of the cells bordering the patch must
+     * look like plain wall (near the wall's brightness, low texture). Furniture, shelves and
+     * floors are bordered by clutter and fail this. Patches touching the frame edge are skipped,
+     * since their surroundings cannot be checked; the user centres the patch instead.
+     */
+    val minPlainBorder: Float = 0.7f,
+    /** How far from the wall's median luma a border cell may be and still count as plain wall. */
+    val plainTolerance: Float = 0.15f,
 ) {
     fun detect(img: ArgbImage): List<Detection> {
         val cell = max(2, min(img.width, img.height) / cellsAcross)
@@ -70,10 +79,11 @@ class DampHeuristic(
             val stack = ArrayDeque<Int>().apply { add(start) }
             seen[start] = true
             var count = 0; var minR = rows; var maxR = 0; var minC = cols; var maxC = 0; var lumaSum = 0.0
+            val members = ArrayList<Int>()
             while (stack.isNotEmpty()) {
                 val i = stack.removeLast()
                 val r = i / cols; val c = i % cols
-                count++; lumaSum += mean[i]
+                count++; lumaSum += mean[i]; members += i
                 minR = min(minR, r); maxR = max(maxR, r); minC = min(minC, c); maxC = max(maxC, c)
                 for ((dr, dc) in NEIGHBOURS) {
                     val rr = r + dr; val cc = c + dc
@@ -84,6 +94,8 @@ class DampHeuristic(
                 }
             }
             if (count < minCells || count > maxFrameFraction * rows * cols) continue
+            if (minR == 0 || minC == 0 || maxR == rows - 1 || maxC == cols - 1) continue
+            if (plainBorderFraction(members, rows, cols, mean, std, wall) < minPlainBorder) continue
             val contrast = 1f - (lumaSum / count).toFloat() / wall // 0.18..0.65 for candidates
             val score = min(MAX_SCORE, 0.15f + 0.6f * contrast)
             val box = NRect(
@@ -95,9 +107,30 @@ class DampHeuristic(
         return out
     }
 
+    /** Fraction of the cells 4-adjacent to the patch (outside it) that look like plain wall. */
+    private fun plainBorderFraction(
+        members: List<Int>, rows: Int, cols: Int, mean: FloatArray, std: FloatArray, wall: Float,
+    ): Float {
+        val inside = members.toHashSet()
+        val border = HashSet<Int>()
+        for (i in members) {
+            val r = i / cols; val c = i % cols
+            for ((dr, dc) in NEIGHBOURS) {
+                val rr = r + dr; val cc = c + dc
+                if (rr in 0 until rows && cc in 0 until cols) {
+                    val j = rr * cols + cc
+                    if (j !in inside) border += j
+                }
+            }
+        }
+        if (border.isEmpty()) return 0f
+        val plain = border.count { j -> kotlin.math.abs(mean[j] - wall) <= plainTolerance * wall && std[j] <= maxCellStd }
+        return plain.toFloat() / border.size
+    }
+
     companion object {
         const val MAX_SCORE = 0.5f
-        const val SOURCE = "damp-heuristic/1"
+        const val SOURCE = "damp-heuristic/2"
         private val NEIGHBOURS = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
     }
 }

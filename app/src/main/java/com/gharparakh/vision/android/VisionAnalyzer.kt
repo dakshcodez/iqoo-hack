@@ -27,6 +27,8 @@ data class VisionFrame(
     val meanLuma: Double,
     /** True when the frame was skipped as too blurred to analyse. */
     val skippedBlur: Boolean,
+    /** True when most tiles scored as cracks, i.e. a busy texture the model cannot judge. */
+    val busyTexture: Boolean = false,
     /** Model time for all tiles of this frame, ms. Null when the model did not run. */
     val modelMs: Double?,
     /** Running average of [modelMs] since the screen opened (telemetry LatencyTracker). */
@@ -95,6 +97,7 @@ class VisionAnalyzer(
             val luma = BlurMeter.meanLuma(img)
 
             val raw = mutableListOf<Detection>()
+            var busy = false
             var modelMs: Double? = null
             val skipped = blur < settings.blurThreshold
             if (!skipped) {
@@ -108,6 +111,7 @@ class VisionAnalyzer(
                         }
                     }
                     modelMs = modelLatency.lastMs
+                    busy = TileMerger.isBusyTexture(scores, settings.crackThreshold)
                     raw += TileMerger.merge(tiles, scores, settings.crackThreshold, DefectClass.CRACK, modelLabel)
                 }
                 if (settings.dampEnabled) raw += damp.detect(img)
@@ -118,7 +122,7 @@ class VisionAnalyzer(
             val frame = VisionFrame(
                 detections = if (once && !settings.live) raw else shown,
                 frameWidth = upright.width, frameHeight = upright.height,
-                blurScore = blur, meanLuma = luma, skippedBlur = skipped,
+                blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy,
                 modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
                 fps = fps.toDouble(),
                 backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
