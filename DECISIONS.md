@@ -24,3 +24,4 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - **`report.json` `device` carries `android` (release string) and `sdk` (API level)** instead of one number, because release names such as "16" and API levels such as 36 differ.
 - **`.gpr` files open in the Verifier from the share sheet or a file manager**, through `SEND` and `VIEW` intent filters for `application/zip` and `application/octet-stream`. There is no registered MIME type for `.gpr`, so the in-app picker shows all files.
 - **The report disclaimer is written in the report's language**, not the phone's, by resolving the string in a locale-specific context.
+- **LiteRT 2.4.2 and CameraX `camera-view` are on the classpath** for VisionInspect. LiteRT 2.x keeps the classic CPU `Interpreter` but drops `org.tensorflow.lite.gpu.GpuDelegate`; GPU and NPU go through `CompiledModel` with `Accelerator`, which also fits the swappable-backend rule. No separate GPU artifact is added.
