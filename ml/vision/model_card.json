@@ -1,0 +1,53 @@
+{
+  "name": "crack-mnv3s",
+  "version": "20261217",
+  "task": "patch classification: crack vs no crack, 224x224 RGB float 0..255 in, p_crack out",
+  "architecture": "MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + sigmoid",
+  "data": "Concrete Crack Images for Classification, Ozgenel 2019, Mendeley Data 10.17632/5y9wdsg2zt.2, CC BY 4.0",
+  "per_class": 6000,
+  "split": {
+    "test": 1200,
+    "val": 1200,
+    "train": 9600
+  },
+  "test_keras": {
+    "n": 1200,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "tp": 592,
+    "fp": 0,
+    "fn": 0,
+    "tn": 608
+  },
+  "test_tflite_first_400": {
+    "fp16": {
+      "n": 400,
+      "accuracy": 1.0,
+      "runtime": "XNNPACK"
+    },
+    "int8": {
+      "n": 400,
+      "accuracy": 0.9775,
+      "runtime": "built-in kernels only (XNNPACK failed to prepare)"
+    }
+  },
+  "files": {
+    "fp16": {
+      "file": "crack_mnv3s_fp16.tflite",
+      "bytes": 1901988,
+      "sha256": "faa6dfcc88e16ef4e0aab832fa7daf582ad8e7e9a1b812957bd6433f8b610552"
+    },
+    "int8": {
+      "file": "crack_mnv3s_int8.tflite",
+      "bytes": 1216176,
+      "sha256": "e601452691d8df425628ff05f1676e449de9a098c5d25459cc34a286780e36d3"
+    }
+  },
+  "limits": [
+    "Random split of crops; crops of one source photo may sit in train and test, so test numbers are optimistic.",
+    "Trained on bare concrete; tiles, grout lines, paint texture and shadows are out of distribution.",
+    "Real performance must be measured on our own labelled phone photos (docs/validation.md)."
+  ],
+  "trained_at": "2026-12-17T09:34:57"
+}
