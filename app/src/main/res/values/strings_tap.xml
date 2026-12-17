@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- TapSound strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
 <resources>
-    <string name="tap_title">Tap test</string>
     <string name="tap_hint">Tap the tile or wall with a coin about once a second. Three taps on one spot give a steadier result.</string>
     <string name="tap_start">Start listening</string>
     <string name="tap_stop">Stop</string>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tap_title">टैप टेस्ट</string>
     <string name="tap_hint">टाइल या दीवार पर सिक्के से लगभग हर सेकंड एक बार ठोकें। एक ही जगह पर तीन बार ठोकने से नतीजा ज़्यादा स्थिर मिलता है।</string>
     <string name="tap_start">सुनना शुरू करें</string>
     <string name="tap_stop">रोकें</string>

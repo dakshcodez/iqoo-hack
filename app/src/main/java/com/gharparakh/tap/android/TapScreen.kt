@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,20 +48,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
+import com.gharparakh.ui.theme.ResultColors
 import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.TapVerdict
 import kotlin.math.roundToInt
 
 /**
- * Tap test screen (ARCHITECTURE.md 5.1). Large targets for one-handed use: the other hand holds
- * the coin. [showCollect] reveals the hidden training-data recorder.
+ * Tap test panel (ARCHITECTURE.md 5.1), shown inside the app scaffold by com.gharparakh.tap.TapScreen.
+ * Large targets for one-handed use: the other hand holds the coin. A long press on the model line
+ * reveals the hidden training-data recorder.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TapScreen(
+fun TapPanel(
     vm: TapViewModel = viewModel(),
-    showCollect: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    var showCollect by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     var granted by remember {
@@ -80,7 +85,6 @@ fun TapScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.tap_title), style = MaterialTheme.typography.headlineMedium)
         if (!granted) {
             Text(stringResource(R.string.tap_mic_permission))
             Button(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
@@ -102,12 +106,17 @@ fun TapScreen(
             var saved by remember(state.tapsThisSession) { mutableStateOf(false) }
             Button(
                 onClick = { saved = vm.saveFinding() },
-                enabled = state.spot != null && !saved,
+                // A solid spot is not a defect, so only hollow or uncertain spots become findings.
+                enabled = state.spot != null && state.spot?.verdict != TapVerdict.SOLID && !saved,
                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
             ) { Text(stringResource(if (saved) R.string.tap_saved else R.string.tap_save_finding), fontSize = 18.sp) }
         }
 
-        Text(stringResource(R.string.tap_model, state.modelName, state.modelVersion), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.tap_model, state.modelName, state.modelVersion),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { showCollect = !showCollect }),
+        )
         if (state.modelVersion.endsWith("uncalibrated")) {
             Text(stringResource(R.string.tap_model_uncalibrated), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
@@ -128,9 +137,9 @@ fun TapScreen(
 @Composable
 private fun VerdictCard(result: TapResult?, running: Boolean) {
     val (bg, fg) = when (result?.verdict) {
-        TapVerdict.HOLLOW -> Color(0xFFB3261E) to Color.White
-        TapVerdict.SOLID -> Color(0xFF1B6B3A) to Color.White
-        TapVerdict.UNCERTAIN -> Color(0xFF7A5900) to Color.White
+        TapVerdict.HOLLOW -> ResultColors.Defect to Color.White
+        TapVerdict.SOLID -> ResultColors.Ok to Color.White
+        TapVerdict.UNCERTAIN -> ResultColors.Uncertain to Color.Black
         null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(colors = CardDefaults.cardColors(containerColor = bg), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
