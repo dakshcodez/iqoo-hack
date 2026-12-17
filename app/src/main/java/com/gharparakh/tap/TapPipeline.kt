@@ -12,7 +12,26 @@ class TapEvent(
     val modelVersion: String,
     /** Time from the end of the tap window arriving to the result, in ms (feature + classify). */
     val processingMs: Double,
+    /**
+     * The microphone clipped during this tap. Its features are distorted (decay stretched, centroid
+     * raised), so [tap] is Uncertain whatever the classifier says, and it is left out of [spot].
+     */
+    val clipped: Boolean = false,
 )
+
+/** Detects taps loud enough to hit the top of the microphone's range. */
+object TapClipping {
+    /** |sample| at or above this counts as clipped. PCM16 full scale is 32767 / 32768. */
+    const val LEVEL = 0.99f
+    /** One sample at full scale can be a genuine peak; this many cannot. */
+    const val MIN_SAMPLES = 3
+
+    fun isClipped(samples: FloatArray): Boolean {
+        var n = 0
+        for (s in samples) if (s >= LEVEL || s <= -LEVEL) { if (++n >= MIN_SAMPLES) return true }
+        return false
+    }
+}
 
 /**
  * The pure-Kotlin TapSound pipeline: audio blocks in, [TapEvent]s out. Android-specific capture,
@@ -33,12 +52,14 @@ class TapPipeline(
         if (windows.isEmpty()) return emptyList()
         return windows.map { w ->
             val t0 = System.nanoTime()
-            val features = extractor.extract(w.afterOnset())
+            val post = w.afterOnset()
+            val features = extractor.extract(post)
             val p = classifier.pHollow(features)
-            val tap = TapDecision.decide(p)
-            val spotResult = spot.add(p)
+            val clipped = TapClipping.isClipped(post)
+            val tap = if (clipped) TapDecision.uncertain(p) else TapDecision.decide(p)
+            val spotResult = if (clipped) spot.current() ?: tap else spot.add(p)
             val ms = (System.nanoTime() - t0) / 1e6
-            TapEvent(w, features, tap, spotResult, classifier.modelName, classifier.modelVersion, ms)
+            TapEvent(w, features, tap, spotResult, classifier.modelName, classifier.modelVersion, ms, clipped)
         }
     }
 
