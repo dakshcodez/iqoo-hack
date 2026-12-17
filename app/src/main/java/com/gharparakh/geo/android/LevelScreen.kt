@@ -68,6 +68,7 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
 
     val g = reading
     val tilt: Tilt? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z) else Level.flat(it.x, it.y, it.z) }
+    val onSurface = tilt != null && abs(if (wallMode) tilt.pitchDeg else maxAbs(tilt.pitchDeg, tilt.rollDeg)) <= MAX_ON_SURFACE_DEG
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.geo_level_title), style = MaterialTheme.typography.headlineMedium)
@@ -85,14 +86,19 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
 
         tilt?.let { t ->
             val main = if (wallMode) t.pitchDeg else maxAbs(t.pitchDeg, t.rollDeg)
-            Text(stringResource(R.string.geo_tilt_value, main, Level.mmPerMetre(abs(main))), fontSize = 28.sp)
+            // Past ~10° the phone is not resting on the surface, and a slope in mm per metre is meaningless.
+            if (abs(main) <= MAX_ON_SURFACE_DEG) {
+                Text(stringResource(R.string.geo_tilt_value, main, Level.mmPerMetre(abs(main))), fontSize = 28.sp)
+            } else {
+                Text(stringResource(R.string.geo_not_on_surface, abs(main)), fontSize = 22.sp, color = MaterialTheme.colorScheme.error)
+            }
             Text(stringResource(R.string.geo_tilt_axes, t.pitchDeg, t.rollDeg), style = MaterialTheme.typography.bodySmall)
         }
 
         if (wallMode) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { tilt?.let { flatness.add(it.pitchDeg); points = flatness.points.size } },
-                    Modifier.weight(1f).heightIn(min = 64.dp)) { Text(stringResource(R.string.geo_add_point), fontSize = 18.sp) }
+                    enabled = onSurface, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text(stringResource(R.string.geo_add_point), fontSize = 18.sp) }
                 OutlinedButton(onClick = { flatness.clear(); points = 0 }, Modifier.weight(1f).heightIn(min = 64.dp)) {
                     Text(stringResource(R.string.geo_clear_points))
                 }
@@ -108,12 +114,15 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
         } else tilt?.let { t ->
             val main = maxAbs(t.pitchDeg, t.rollDeg)
             Button(onClick = { onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: "")) },
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
+                enabled = onSurface, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
         }
         g?.let { Text(stringResource(R.string.geo_sensor_info, it.sensor, it.rateHz), style = MaterialTheme.typography.bodySmall) }
         Text(stringResource(R.string.geo_level_limits), style = MaterialTheme.typography.bodySmall)
     }
 }
+
+/** Beyond this the phone is not lying on the wall or floor being measured. */
+private const val MAX_ON_SURFACE_DEG = 10.0
 
 private fun maxAbs(a: Double, b: Double) = if (abs(a) >= abs(b)) a else b
 

@@ -8,6 +8,7 @@
     <string name="geo_wall_hint">Hold the back of the phone flat against the wall. Tap Add point at several places on the same wall.</string>
     <string name="geo_floor_hint">Lay the phone flat on the floor or counter.</string>
     <string name="geo_tilt_value">%1$.1f° (%2$.0f mm per metre)</string>
+    <string name="geo_not_on_surface">%1$.0f° off. Rest the phone flat on the surface to measure.</string>
     <string name="geo_tilt_axes">pitch %1$.2f° · roll %2$.2f°</string>
     <string name="geo_add_point">Add point</string>
     <string name="geo_clear_points">Clear</string>

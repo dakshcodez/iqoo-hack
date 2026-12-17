@@ -21,6 +21,16 @@ class TapClassifierTest {
     }
 
     @Test
+    fun uncalibratedRuleNeverClaimsCertainty() {
+        val ring = extractor.extract(Synth.tap(sr, 300.0, 120.0, lengthMs = 400.0))
+        val thud = extractor.extract(Synth.tap(sr, 6000.0, 1.0, lengthMs = 200.0))
+        assertEquals(RuleClassifier.UNCALIBRATED_MAX, RuleClassifier().pHollow(ring), 1e-12)
+        assertEquals(RuleClassifier.UNCALIBRATED_MIN, RuleClassifier().pHollow(thud), 1e-12)
+        val calibrated = RuleClassifier(RuleClassifier.Params(calibrated = true))
+        assertTrue(calibrated.pHollow(ring) > RuleClassifier.UNCALIBRATED_MAX)
+    }
+
+    @Test
     fun logisticModelParsesAndScores() {
         val model = LogisticTapClassifier.parse(
             """

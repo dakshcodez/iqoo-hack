@@ -7,6 +7,7 @@
     <string name="geo_wall_hint">फ़ोन का पिछला हिस्सा दीवार से सटाकर रखें। उसी दीवार पर कई जगह \"पॉइंट जोड़ें\" दबाएँ।</string>
     <string name="geo_floor_hint">फ़ोन को फ़र्श या काउंटर पर सीधा रखें।</string>
     <string name="geo_tilt_value">%1$.1f° (%2$.0f mm प्रति मीटर)</string>
+    <string name="geo_not_on_surface">%1$.0f° झुका है। मापने के लिए फ़ोन को सतह पर सीधा रखें।</string>
     <string name="geo_tilt_axes">पिच %1$.2f° · रोल %2$.2f°</string>
     <string name="geo_add_point">पॉइंट जोड़ें</string>
     <string name="geo_clear_points">साफ़ करें</string>
