@@ -103,13 +103,18 @@ fun TapPanel(
             OutlinedButton(onClick = vm::newSpot, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
                 Text(stringResource(R.string.tap_new_spot), fontSize = 18.sp)
             }
-            var saved by remember(state.tapsThisSession) { mutableStateOf(false) }
+            val saved = state.saveOutcome == SaveOutcome.SAVED
             Button(
-                onClick = { saved = vm.saveFinding() },
+                onClick = vm::saveFinding,
                 // A solid spot is not a defect, so only hollow or uncertain spots become findings.
-                enabled = state.spot != null && state.spot?.verdict != TapVerdict.SOLID && !saved,
+                enabled = state.spot != null && state.spot?.verdict != TapVerdict.SOLID && !saved && !state.saving,
                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
             ) { Text(stringResource(if (saved) R.string.tap_saved else R.string.tap_save_finding), fontSize = 18.sp) }
+        }
+        when (state.saveOutcome) {
+            SaveOutcome.SIGNED -> Text(stringResource(R.string.tap_save_signed), color = MaterialTheme.colorScheme.error)
+            SaveOutcome.FAILED -> Text(stringResource(R.string.tap_save_failed), color = MaterialTheme.colorScheme.error)
+            else -> Unit
         }
 
         Text(

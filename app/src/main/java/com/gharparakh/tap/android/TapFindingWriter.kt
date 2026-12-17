@@ -11,9 +11,8 @@ import com.gharparakh.tap.TapEvent
 import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.TapVerdict
 import com.gharparakh.telemetry.LOG_TAG
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 
@@ -27,12 +26,11 @@ class TapFindingWriter(
     private val media: MediaFileStore,
     private val inspectionId: String,
     private val roomId: String,
-    private val scope: CoroutineScope,
 ) : TapViewModel.TapFindingSink {
 
-    override fun save(result: TapResult, event: TapEvent, wavBytes: ByteArray) {
-        if (result.verdict == TapVerdict.SOLID) return
-        scope.launch(Dispatchers.IO) {
+    override suspend fun save(result: TapResult, event: TapEvent, wavBytes: ByteArray): SaveOutcome {
+        if (result.verdict == TapVerdict.SOLID) return SaveOutcome.FAILED
+        return withContext(Dispatchers.IO) {
             val id = UUID.randomUUID().toString()
             val finding = Finding(
                 id = id,
@@ -46,9 +44,17 @@ class TapFindingWriter(
                 modelName = event.modelName,
                 modelVersion = event.modelVersion,
             )
-            val audio = media.save(inspectionId, id, MediaKind.AUDIO, "wav", wavBytes)
-            runCatching { findings.add(finding, listOf(audio)) }
-                .onFailure { Log.w(LOG_TAG, "tap finding not saved", it) }
+            try {
+                val audio = media.save(inspectionId, id, MediaKind.AUDIO, "wav", wavBytes)
+                findings.add(finding, listOf(audio))
+                SaveOutcome.SAVED
+            } catch (e: IllegalStateException) {
+                Log.w(LOG_TAG, "tap finding refused: ${e.message}")
+                SaveOutcome.SIGNED
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "tap finding not saved", e)
+                SaveOutcome.FAILED
+            }
         }
     }
 

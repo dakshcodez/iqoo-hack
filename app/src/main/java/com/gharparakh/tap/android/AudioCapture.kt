@@ -1,5 +1,6 @@
 package com.gharparakh.tap.android
 
+import com.gharparakh.telemetry.LOG_TAG
 import android.Manifest
 import android.content.Context
 import android.media.AudioFormat
@@ -103,6 +104,6 @@ class AudioCapture(
     }
 
     private companion object {
-        const val TAG = "GharParakh"
+        const val TAG = LOG_TAG
     }
 }

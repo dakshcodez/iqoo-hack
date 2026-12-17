@@ -13,6 +13,8 @@ import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.dsp.PcmAudio
 import com.gharparakh.tap.dsp.Spectrogram
 import com.gharparakh.tap.dsp.Wav
+import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.telemetry.LatencyTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,7 +67,13 @@ data class TapUiState(
     val collected: Int = 0,
     val collectDir: String? = null,
     val error: String? = null,
+    val saving: Boolean = false,
+    /** Result of the last save; cleared when a new tap arrives or a new spot starts. */
+    val saveOutcome: SaveOutcome? = null,
 )
+
+/** What happened to a save. SIGNED: the inspection is already signed and cannot take findings. */
+enum class SaveOutcome { SAVED, SIGNED, FAILED }
 
 /**
  * Tap mode screen logic. Audio blocks are copied off the capture thread into a channel and
@@ -77,12 +85,16 @@ data class TapUiState(
  */
 class TapViewModel(app: Application) : AndroidViewModel(app) {
     fun interface TapFindingSink {
-        fun save(result: TapResult, event: TapEvent, wavBytes: ByteArray)
+        suspend fun save(result: TapResult, event: TapEvent, wavBytes: ByteArray): SaveOutcome
     }
 
-    var findingSink: TapFindingSink = TapFindingSink { r, e, _ ->
-        Log.i("GharParakh", "tap finding (no sink wired): ${r.verdict} p=${r.pHollow} model=${e.modelName}/${e.modelVersion}")
+    var findingSink: TapFindingSink = TapFindingSink { r, _, _ ->
+        Log.w(LOG_TAG, "tap finding not saved, no sink wired: ${r.verdict}")
+        SaveOutcome.FAILED
     }
+
+    /** Time to run one audio block through spectrogram, onset, features and classifier. */
+    private val blockLatency = LatencyTracker("tap-block")
 
     private val _state = MutableStateFlow(TapUiState())
     val state: StateFlow<TapUiState> = _state.asStateFlow()
@@ -137,7 +149,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newSpot() {
         pipeline?.newSpot()
-        _state.update { it.copy(spot = null) }
+        _state.update { it.copy(spot = null, saveOutcome = null) }
     }
 
     fun startCollecting(labels: CollectLabels) {
@@ -148,19 +160,25 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
     fun stopCollecting() = _state.update { it.copy(collecting = null) }
 
     /** Saves the current spot result (median of the recent taps) with the last tap's audio as evidence. */
-    fun saveFinding(): Boolean {
-        val event = lastEvent ?: return false
+    fun saveFinding() {
+        val event = lastEvent ?: return
+        if (_state.value.saving) return
         val result = _state.value.spot ?: event.tap
-        val wav = Wav.toBytes(PcmAudio(event.window.sampleRate, event.window.samples))
-        findingSink.save(result, event, wav)
-        return true
+        _state.update { it.copy(saving = true, saveOutcome = null) }
+        viewModelScope.launch {
+            val wav = Wav.toBytes(PcmAudio(event.window.sampleRate, event.window.samples))
+            val outcome = findingSink.save(result, event, wav)
+            _state.update { it.copy(saving = false, saveOutcome = outcome) }
+        }
     }
 
     private fun process(block: FloatArray) {
         val p = pipeline ?: return
         val s = spec ?: return
-        s.process(block).forEach { spectrogram.push(it) }
-        val events = p.process(block)
+        val events = blockLatency.measure {
+            s.process(block).forEach { spectrogram.push(it) }
+            p.process(block)
+        }
         samplesSeen += block.size
         val det = p.segmenter.detector
         var latest: TapEvent? = null
@@ -170,7 +188,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             haptics.onResult(e.spot.verdict)
             latest = e
             _state.value.collecting?.takeIf { it.isValid() }?.let { labels ->
-                runCatching { collector?.save(e, labels) }.onFailure { Log.w("GharParakh", "tap save failed", it) }
+                runCatching { collector?.save(e, labels) }.onFailure { Log.w(LOG_TAG, "tap sample not recorded", it) }
             }
         }
         _state.update { st ->
@@ -184,6 +202,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
                 next = next.copy(
                     lastTap = latest.tap,
                     spot = latest.spot,
+                    saveOutcome = null,
                     tapsThisSession = st.tapsThisSession + events.size,
                     processingMs = latest.processingMs,
                     onsetToResultMs = (samplesSeen - latest.window.onsetIndex) * 1000.0 / sampleRate + latest.processingMs,

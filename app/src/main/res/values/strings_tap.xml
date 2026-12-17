@@ -30,4 +30,6 @@
     <string name="tap_collect_start">Start recording taps</string>
     <string name="tap_collect_stop">Stop recording</string>
     <string name="tap_collect_count">%1$d taps saved in %2$s</string>
+    <string name="tap_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
+    <string name="tap_save_failed">Could not save the finding. Try again.</string>
 </resources>

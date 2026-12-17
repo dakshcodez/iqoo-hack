@@ -1,5 +1,6 @@
 package com.gharparakh.tap.android
 
+import com.gharparakh.telemetry.LOG_TAG
 import android.content.Context
 import android.util.Log
 import com.gharparakh.tap.LogisticTapClassifier
@@ -19,7 +20,7 @@ object TapModelStore {
         if (preferLearned) {
             readAsset(context, LOGREG_ASSET)?.let { text ->
                 runCatching { return LogisticTapClassifier.parse(text) }
-                    .onFailure { Log.w("GharParakh", "tap model $LOGREG_ASSET rejected: ${it.message}") }
+                    .onFailure { Log.w(LOG_TAG, "tap model $LOGREG_ASSET rejected: ${it.message}") }
             }
         }
         val params = readAsset(context, RULE_ASSET)?.let { runCatching { RuleClassifier.Params.parse(it) }.getOrNull() }
