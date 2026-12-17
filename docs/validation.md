@@ -144,6 +144,11 @@ Result:
 - The printable A4 sheet (6 codes) was pulled off the phone, rendered with `pdftoppm` and decoded with `zbarimg`, an independent decoder: all 6 payloads read correctly. The code on the phone's screen also decoded with `zbarimg`.
 Notes / failures: one scan, from a screen, not a printed sticker on a door frame. Not yet tested: printed codes in a real room, low light with the torch, the iQOO Z10.
 
+### SpatialPin: floor plan and pins (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: JVM `PlanLayoutTest` (layouts for 1 to 12 rooms, pins). Instrumented `ReportPdfTest` with two findings carrying plan points, in English and Hindi. In the app: open Floor plan from the room hub of an inspection with six rooms and four findings, place one finding's pin from its screen, tap in another room, tap the placed pin; then the same in Hindi.
+Result: 5/5 JVM and 3/3 instrumented tests pass. The rooms tile the plan with no gap or overlap for every count from 1 to 12. The PDF's first page shows the plan with pins numbered as the findings below it, filled where placed and hollow otherwise. In the app the placed pin moved where tapped; a tap in another room was ignored; tapping the pin opened its finding (from GeoMeasure, as expected); the Hindi screen read correctly.
+Notes / failures: first try drew unplaced pins over the room's bottom edge and a placed pin under a hollow one; both fixed. Not yet tried on a phone.
+
 ## GeoMeasure
 
 ### GeoMeasure: level sensor on the phone (2026-12-17, iQOO Z10 I2407, Prakartii)

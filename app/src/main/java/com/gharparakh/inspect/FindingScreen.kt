@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
@@ -207,7 +208,7 @@ class FindingViewModel(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FindingScreen(inspectionId: String, findingId: String, onBack: () -> Unit) {
+fun FindingScreen(inspectionId: String, findingId: String, onBack: () -> Unit, onPlaceOnPlan: () -> Unit = {}) {
     val vm = appViewModel(key = findingId) { FindingViewModel(inspectionId, findingId, it.inspections, it.findings, it.mediaStore) }
     val state by vm.state.collectAsStateWithLifecycle()
     val item = state.item
@@ -299,6 +300,18 @@ fun FindingScreen(inspectionId: String, findingId: String, onBack: () -> Unit) {
                 SectionHeader(stringResource(R.string.finding_measurements_heading))
                 item.measurements.forEach { MeasurementRow(it) }
             }
+
+            SectionHeader(stringResource(R.string.finding_plan_heading))
+            Text(
+                stringResource(if (finding.planX != null) R.string.finding_plan_placed else R.string.finding_plan_not_placed),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            BigButton(
+                stringResource(if (editable) R.string.finding_plan_place else R.string.finding_plan_view),
+                onPlaceOnPlan,
+                icon = Icons.Outlined.Map,
+                primary = false,
+            )
 
             Text(
                 stringResource(limitFor(finding.type)),

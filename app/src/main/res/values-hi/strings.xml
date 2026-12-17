@@ -326,4 +326,22 @@
     <string name="about_model_tap_learned">इस ऐप से रिकॉर्ड किए गए टैप पर सिखाया गया एक छोटा मॉडल।</string>
     <string name="about_privacy_heading">निजता</string>
     <string name="about_privacy_body">ऐप के पास इंटरनेट की अनुमति नहीं है। फ़ोटो, रिकॉर्डिंग और रिपोर्ट इसी फ़ोन पर ऐप की अपनी जगह में रहती हैं, जब तक आप कोई फ़ाइल न भेजें। फ़िंगरप्रिंट Android जाँचता है; ऐप उसे कभी नहीं देखता।</string>
+    <string name="title_floor_plan">फ़्लोर प्लान</string>
+    <string name="hub_floor_plan">फ़्लोर प्लान</string>
+    <string name="hub_floor_plan_desc">हर खामी कहाँ है, कमरे के हिसाब से देखें</string>
+    <string name="plan_open_hint">हर नंबर वाली पिन एक खामी है। खोलने के लिए पिन पर टैप करें।</string>
+    <string name="plan_place_hint">%2$s में जहाँ %1$s है, वहाँ टैप करें।</string>
+    <string name="plan_done">हो गया</string>
+    <string name="plan_unplaced">%1$d खोखली पिन सिर्फ़ कमरा दिखाती हैं। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</string>
+    <string name="plan_schematic_note">यह नक्शे जैसा ढाँचा है, नाप के हिसाब से नहीं: कमरों की सूची के क्रम में हर कमरे का एक डिब्बा। भरी पिन आपने लगाईं; खोखली पिन सिर्फ़ कमरा दिखाती हैं।</string>
+    <string name="plan_no_rooms">इस निरीक्षण में कोई कमरा नहीं है।</string>
+    <string name="plan_signed_notice">यह निरीक्षण हस्ताक्षरित है, इसलिए पिन नहीं हिल सकतीं।</string>
+    <string name="plan_refused">नहीं हिली: निरीक्षण हस्ताक्षरित है।</string>
+    <string name="finding_plan_heading">फ़्लोर प्लान</string>
+    <string name="finding_plan_placed">फ़्लोर प्लान पर पिन लगी है।</string>
+    <string name="finding_plan_not_placed">अभी पिन नहीं लगी: प्लान पर यह सिर्फ़ अपने कमरे में दिखती है।</string>
+    <string name="finding_plan_place">फ़्लोर प्लान पर लगाएँ</string>
+    <string name="finding_plan_view">फ़्लोर प्लान पर देखें</string>
+    <string name="pdf_plan_heading">फ़्लोर प्लान</string>
+    <string name="pdf_plan_note">ढाँचा, नाप के हिसाब से नहीं: कमरों की सूची के क्रम में हर कमरे का एक डिब्बा। नंबर नीचे की खामियों से मेल खाते हैं। भरी पिन निरीक्षक ने लगाईं; खोखली पिन सिर्फ़ कमरा दिखाती हैं।</string>
 </resources>

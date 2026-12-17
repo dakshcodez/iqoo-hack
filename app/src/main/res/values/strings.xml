@@ -326,4 +326,22 @@
     <string name="about_model_tap_learned">A small model trained on taps recorded with this app.</string>
     <string name="about_privacy_heading">Privacy</string>
     <string name="about_privacy_body">The app has no internet permission. Photos, recordings and reports stay in its own storage on this phone until you share a file. Android checks your fingerprint; the app never sees it.</string>
+    <string name="title_floor_plan">Floor plan</string>
+    <string name="hub_floor_plan">Floor plan</string>
+    <string name="hub_floor_plan_desc">See where each finding is, room by room</string>
+    <string name="plan_open_hint">Each numbered pin is a finding. Tap a pin to open it.</string>
+    <string name="plan_place_hint">Tap where the %1$s is in %2$s.</string>
+    <string name="plan_done">Done</string>
+    <string name="plan_unplaced">%1$d hollow pins only show the room. Open a finding and tap \"Place on floor plan\" to pin it.</string>
+    <string name="plan_schematic_note">A schematic, not to scale: one box per room in the order of the room list. Filled pins were placed by you; hollow pins only show the room.</string>
+    <string name="plan_no_rooms">This inspection has no rooms.</string>
+    <string name="plan_signed_notice">This inspection is signed, so pins cannot move.</string>
+    <string name="plan_refused">Not moved: the inspection is signed.</string>
+    <string name="finding_plan_heading">Floor plan</string>
+    <string name="finding_plan_placed">Pinned on the floor plan.</string>
+    <string name="finding_plan_not_placed">Not pinned yet: the plan shows it in its room only.</string>
+    <string name="finding_plan_place">Place on floor plan</string>
+    <string name="finding_plan_view">View on floor plan</string>
+    <string name="pdf_plan_heading">Floor plan</string>
+    <string name="pdf_plan_note">Schematic, not to scale: one box per room, in the order of the room list. Numbers match the findings below. Filled pins were placed by the inspector; hollow pins only show the room.</string>
 </resources>
