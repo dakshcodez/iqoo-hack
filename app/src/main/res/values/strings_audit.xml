@@ -24,4 +24,5 @@
     <string name="audit_section_keystore">Fingerprint and keystore</string>
     <string name="audit_section_ml">On-device AI</string>
     <string name="audit_section_thermal">Temperature</string>
+    <string name="audit_interrupted">The audit stopped because the app left the screen. Android silences the microphone and slows the sensors for apps in the background, so nothing was saved. Run it again and keep the app open.</string>
 </resources>
