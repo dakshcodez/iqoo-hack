@@ -3,6 +3,7 @@ package com.gharparakh.geo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -206,6 +207,17 @@ class GeoTest {
         val s = PlaneScale(listOf(card[2], card[0], card[3], card[1]), ScaleReference.CARD_ID1)
         assertEquals(85.6, s.distanceMm(card[0], card[3]), 1e-6)
         assertEquals(53.98, s.distanceMm(card[0], card[1]), 1e-6)
+    }
+
+    @Test
+    fun cardScaleRejectsOutlinesThatAreNotACard() {
+        fun bad(vararg xy: Double) = assertThrows(IllegalArgumentException::class.java) {
+            PlaneScale(xy.toList().chunked(2).map { Pt(it[0], it[1]) }, ScaleReference.CARD_ID1)
+        }
+        bad(0.0, 0.0, 400.0, 0.0, 200.0, 40.0, 200.0, 300.0) // one corner inside the others: concave
+        bad(0.0, 0.0, 400.0, 0.0, 800.0, 1.0, 300.0, 300.0) // three corners nearly in a line
+        bad(0.0, 0.0, 4.0, 0.0, 4.0, 3.0, 0.0, 3.0) // a few pixels across: scale error over 50 %
+        bad(0.0, 0.0, 0.0, 0.0, 400.0, 250.0, 0.0, 250.0) // two taps on the same corner
     }
 
     @Test
