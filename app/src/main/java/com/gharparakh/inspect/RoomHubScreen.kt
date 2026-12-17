@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +55,7 @@ import com.gharparakh.data.FlatRoom
 import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
+import com.gharparakh.data.TagSource
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.ActionTile
 import com.gharparakh.ui.components.AppScaffold
@@ -112,6 +116,9 @@ class RoomHubViewModel(
 @Composable
 fun RoomHubScreen(
     inspectionId: String,
+    /** A room picked on the room tag screen (QR or list), to select here once. */
+    chosenRoomId: String?,
+    onChosenRoomHandled: () -> Unit,
     onBack: () -> Unit,
     onScanRoomTag: () -> Unit,
     onTap: (roomId: String) -> Unit,
@@ -125,6 +132,18 @@ fun RoomHubScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val room = state.currentRoom
     val colors = MaterialTheme.colorScheme
+    // Keep the selected room's card in view, for example after a QR scan picks a room off-screen.
+    val roomRowState = rememberLazyListState()
+    LaunchedEffect(room?.id, state.rooms.size) {
+        val index = state.rooms.indexOfFirst { it.id == room?.id }
+        if (index >= 0) roomRowState.animateScrollToItem(index)
+    }
+    LaunchedEffect(chosenRoomId) {
+        chosenRoomId?.let {
+            vm.selectRoom(it)
+            onChosenRoomHandled()
+        }
+    }
 
     AppScaffold(
         title = state.inspection?.flatLabel.orEmpty(),
@@ -147,6 +166,7 @@ fun RoomHubScreen(
             item { SectionHeader(stringResource(R.string.hub_rooms_heading), Modifier.padding(horizontal = PagePadding)) }
             item {
                 LazyRow(
+                    state = roomRowState,
                     contentPadding = PaddingValues(horizontal = PagePadding),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -286,6 +306,14 @@ private fun RoomCard(room: FlatRoom, findingCount: Int, selected: Boolean, onCli
                     iconSize = 20.dp,
                 )
                 Spacer(Modifier.weight(1f))
+                if (room.tagSource == TagSource.QR) {
+                    Icon(
+                        Icons.Outlined.QrCode2,
+                        contentDescription = stringResource(R.string.room_tagged_qr),
+                        tint = if (selected) colors.onPrimary else colors.primary,
+                        modifier = Modifier.padding(end = 6.dp).size(20.dp),
+                    )
+                }
                 if (findingCount > 0) {
                     Box(
                         Modifier.size(24.dp).clip(CircleShape).background(colors.secondary),

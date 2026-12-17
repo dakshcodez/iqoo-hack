@@ -17,6 +17,7 @@ import com.gharparakh.inspect.RoomHubScreen
 import com.gharparakh.report.SignShareScreen
 import com.gharparakh.report.VerifierScreen
 import com.gharparakh.roomtag.RoomTagScanScreen
+import com.gharparakh.roomtag.RoomTagSheetScreen
 import com.gharparakh.tap.TapScreen
 import com.gharparakh.ui.home.AboutScreen
 import com.gharparakh.ui.home.HomeScreen
@@ -25,11 +26,15 @@ import com.gharparakh.vision.VisionScreen
 import com.gharparakh.voice.VoiceScreen
 import kotlinx.serialization.Serializable
 
+/** Saved-state key the room tag screen uses to hand the chosen room back to the room hub. */
+private const val CHOSEN_ROOM_KEY = "chosenRoomId"
+
 // Type-safe routes. Module screens take (inspectionId, roomId) so they can attach findings.
 @Serializable object HomeRoute
 @Serializable object NewInspectionRoute
 @Serializable data class RoomHubRoute(val inspectionId: String)
 @Serializable data class RoomTagScanRoute(val inspectionId: String)
+@Serializable data class RoomTagSheetRoute(val inspectionId: String)
 @Serializable data class TapRoute(val inspectionId: String, val roomId: String)
 @Serializable data class VisionRoute(val inspectionId: String, val roomId: String)
 @Serializable data class MeasureRoute(val inspectionId: String, val roomId: String)
@@ -74,8 +79,11 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
         }
         composable<RoomHubRoute> { entry ->
             val inspectionId = entry.toRoute<RoomHubRoute>().inspectionId
+            val chosenRoomId by entry.savedStateHandle.getStateFlow<String?>(CHOSEN_ROOM_KEY, null).collectAsStateWithLifecycle()
             RoomHubScreen(
                 inspectionId = inspectionId,
+                chosenRoomId = chosenRoomId,
+                onChosenRoomHandled = { entry.savedStateHandle[CHOSEN_ROOM_KEY] = null },
                 onBack = back,
                 onScanRoomTag = { nav.navigate(RoomTagScanRoute(inspectionId)) },
                 onTap = { roomId -> nav.navigate(TapRoute(inspectionId, roomId)) },
@@ -86,7 +94,19 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onFinish = { nav.navigate(SignShareRoute(inspectionId)) },
             )
         }
-        composable<RoomTagScanRoute> { e -> RoomTagScanScreen(e.toRoute<RoomTagScanRoute>().inspectionId, back) }
+        composable<RoomTagScanRoute> { e ->
+            val inspectionId = e.toRoute<RoomTagScanRoute>().inspectionId
+            RoomTagScanScreen(
+                inspectionId = inspectionId,
+                onBack = back,
+                onRoomChosen = { roomId ->
+                    nav.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_ROOM_KEY, roomId)
+                    nav.popBackStack()
+                },
+                onOpenSheet = { nav.navigate(RoomTagSheetRoute(inspectionId)) },
+            )
+        }
+        composable<RoomTagSheetRoute> { e -> RoomTagSheetScreen(e.toRoute<RoomTagSheetRoute>().inspectionId, back) }
         composable<TapRoute> { e -> e.toRoute<TapRoute>().let { TapScreen(it.inspectionId, it.roomId, back) } }
         composable<VisionRoute> { e -> e.toRoute<VisionRoute>().let { VisionScreen(it.inspectionId, it.roomId, back) } }
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }

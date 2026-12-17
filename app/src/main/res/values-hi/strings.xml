@@ -182,6 +182,26 @@
     <string name="verify_restore">मूल वापस लाएँ</string>
     <string name="verify_edited_badge">बदली हुई कॉपी</string>
 
+    <!-- Room tags -->
+    <string name="scan_hint">कैमरा कमरे के दरवाज़े की चौखट पर लगे QR कोड की ओर करें, या नीचे से कमरा चुनें।</string>
+    <string name="scan_found">%1$s</string>
+    <string name="scan_other_flat">यह कोड किसी दूसरे फ़्लैट (%1$s) का है। इसी फ़्लैट के कोड स्कैन करें।</string>
+    <string name="scan_unknown_room">कोड इसी फ़्लैट का है, पर कमरा %1$s इस निरीक्षण में नहीं है।</string>
+    <string name="scan_not_a_tag">यह QR कोड GharParakh का कमरा टैग नहीं है।</string>
+    <string name="scan_camera_permission">स्कैन करने के लिए कैमरा चाहिए। कुछ भी रिकॉर्ड या सेव नहीं होता।</string>
+    <string name="scan_allow_camera">कैमरा की अनुमति दें</string>
+    <string name="scan_torch">टॉर्च</string>
+    <string name="scan_pick_manual">या कमरा चुनें</string>
+    <string name="scan_open_sheet">इस फ़्लैट के QR कोड</string>
+    <string name="room_tagged_qr">QR से पुष्टि हुई</string>
+    <string name="sheet_title">कमरों के QR कोड</string>
+    <string name="sheet_intro">इन्हें प्रिंट करें और हर कोड को उसके कमरे के दरवाज़े की चौखट पर आँख की ऊँचाई पर चिपकाएँ। दूसरा फ़ोन इन्हें सीधे इस स्क्रीन से भी स्कैन कर सकता है।</string>
+    <string name="sheet_print">प्रिंट करें</string>
+    <string name="sheet_share">PDF शेयर करें</string>
+    <string name="sheet_share_chooser">कमरों के QR कोड शेयर करें</string>
+    <string name="sheet_pdf_heading">GharParakh कमरा टैग: %1$s</string>
+    <string name="sheet_pdf_footer">कमरा चुनने के लिए GharParakh से स्कैन करें। हर कोड में सिर्फ़ फ़्लैट और कमरा है, और यह बिना इंटरनेट काम करता है।</string>
+
     <plurals name="rooms_count">
         <item quantity="one">%1$d कमरा</item>
         <item quantity="other">%1$d कमरे</item>
