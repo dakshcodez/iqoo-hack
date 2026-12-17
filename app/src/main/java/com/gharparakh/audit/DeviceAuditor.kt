@@ -466,7 +466,8 @@ class DeviceAuditor(
 
     private suspend fun ml(items: MutableList<AuditItem>) {
         val tap = TapModelStore.load(context)
-        items += AuditItem("tap classifier", tap.javaClass.simpleName, "text model, not LiteRT; not timed")
+        // The model's own name and version: a class name is renamed by R8 in release builds.
+        items += AuditItem("tap classifier", "${tap.modelName} ${tap.modelVersion}", "text model, not LiteRT; not timed")
         items += AuditItem("crack model requested backend", Backend.CPU.name)
         val clf = CrackClassifier.load(models, Backend.CPU)
         if (clf == null) {
