@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audit_intro">Reads and measures what this phone\'s camera, sensors, microphone, vibration, keystore and chip can do. It takes about half a minute. Keep the phone still on a table and the room quiet. Nothing leaves the phone.</string>
+    <string name="audit_run">Run audit</string>
+    <string name="audit_running">Measuring…</string>
+    <string name="audit_run_again">Run audit again</string>
+    <string name="audit_progress_title">Progress</string>
+    <string name="audit_state_pending">Waiting</string>
+    <string name="audit_state_running">Measuring</string>
+    <string name="audit_state_done">Done</string>
+    <string name="audit_state_failed">Stopped early</string>
+    <string name="audit_saved">Saved for adb pull</string>
+    <string name="audit_save_failed">Could not save the audit files: %1$s</string>
+    <string name="audit_mic_denied">Microphone not allowed, so the noise floor was not measured.</string>
+    <string name="audit_section_error">Stopped early: %1$s</string>
+    <string name="audit_finished">Finished in %1$s s</string>
+    <string name="audit_honest_note">Every value was read or measured on this phone. Values that were not measured say n/a or UNVERIFIED.</string>
+    <string name="audit_section_device">Device</string>
+    <string name="audit_section_camera">Camera</string>
+    <string name="audit_section_sensors">Sensors</string>
+    <string name="audit_section_audio">Audio</string>
+    <string name="audit_section_haptics">Vibration</string>
+    <string name="audit_section_nfc">NFC</string>
+    <string name="audit_section_keystore">Fingerprint and keystore</string>
+    <string name="audit_section_ml">On-device AI</string>
+    <string name="audit_section_thermal">Temperature</string>
+    <string name="audit_interrupted">The audit stopped because the app left the screen. Android silences the microphone and slows the sensors for apps in the background, so nothing was saved. Run it again and keep the app open.</string>
+</resources>
