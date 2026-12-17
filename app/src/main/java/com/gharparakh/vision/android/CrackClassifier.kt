@@ -14,8 +14,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * LiteRT wrapper for the crack patch classifier from ml/vision/train_crack_classifier.py:
- * input float32 [1, 224, 224, 3] RGB in 0..255, output float32 [1, 1] probability of a crack.
+ * LiteRT wrapper for the surface patch classifier from ml/vision/train_surface_classifier.py:
+ * input float32 [1, 224, 224, 3] RGB in 0..255, output float32 [1, 3] = [p_ok, p_crack, p_damp].
+ * An older 1-output crack model (p_crack only) is also accepted; then p_damp is 0 and [hasDamp]
+ * is false, so the caller keeps the damp heuristic.
  *
  * The file comes from [ModelRegistry], which refuses it if its SHA-256 differs from [INFO].
  * Backends: CPU (XNNPACK) by default. GPU is tried only when asked for, and needs litert-gpu.
@@ -38,8 +40,15 @@ class CrackClassifier private constructor(
     /** Native time of the last inference, as LiteRT reports it. */
     val lastInferenceMs: Double get() = model.lastNativeInferenceDurationNanoseconds / 1e6
 
-    /** Probability of a crack in [patch], which is scaled to 224x224 if needed. Not thread-safe. */
-    fun classify(patch: Bitmap): Float {
+    /** True when the model also scores damp (3-class model). Known after the first [scores] call. */
+    var hasDamp: Boolean = false
+        private set
+
+    /** Probability of a crack in [patch]. Not thread-safe. */
+    fun classify(patch: Bitmap): Float = scores(patch).crack
+
+    /** Class probabilities for [patch], which is scaled to 224x224 if needed. Not thread-safe. */
+    fun scores(patch: Bitmap): PatchScores {
         val p = if (patch.width == SIZE && patch.height == SIZE) patch else Bitmap.createScaledBitmap(patch, SIZE, SIZE, true)
         p.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
         if (p !== patch) p.recycle()
@@ -51,12 +60,20 @@ class CrackClassifier private constructor(
         }
         inputs[0].writeFloat(floats)
         model.run(inputs, outputs)
-        return outputs[0].readFloat()[0]
+        return toScores(outputs[0].readFloat())
+    }
+
+    private fun toScores(out: FloatArray): PatchScores = if (out.size >= 3) {
+        hasDamp = true
+        PatchScores(ok = out[0], crack = out[1], damp = out[2])
+    } else {
+        PatchScores(ok = 1f - out[0], crack = out[0], damp = 0f)
     }
 
     /**
      * [ModelRunner] form: [inputs] holds one float32 NHWC tensor [1, 224, 224, 3] (RGB 0..255),
-     * [outputs] receives one float32 (p_crack). Buffers are read and written from position 0.
+     * [outputs] receives the model's output floats ([p_ok, p_crack, p_damp], or p_crack for the
+     * older 1-output model). Buffers are read and written from position 0.
      */
     override fun run(inputs: List<ByteBuffer>, outputs: List<ByteBuffer>) {
         val src = inputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }.asFloatBuffer()
@@ -65,7 +82,7 @@ class CrackClassifier private constructor(
         this.inputs[0].writeFloat(floats)
         model.run(this.inputs, this.outputs)
         val dst = outputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }
-        dst.putFloat(this.outputs[0].readFloat()[0])
+        for (v in this.outputs[0].readFloat()) dst.putFloat(v)
     }
 
     override fun close() {
@@ -76,7 +93,7 @@ class CrackClassifier private constructor(
 
     companion object {
         const val SIZE = 224
-        const val FILE = "crack_mnv3s_fp16.tflite"
+        const val FILE = "surface_mnv3s_fp16.tflite"
 
         /**
          * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and
@@ -86,11 +103,11 @@ class CrackClassifier private constructor(
 
         /** Must match ml/vision/model_card.json; ModelRegistry checks the hash before loading. */
         val INFO = ModelInfo(
-            name = "crack-mnv3s",
+            name = "surface-mnv3s",
             version = "20261217",
-            sha256 = "faa6dfcc88e16ef4e0aab832fa7daf582ad8e7e9a1b812957bd6433f8b610552",
-            license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0",
-            source = "ml/vision/train_crack_classifier.py on METU Concrete Crack Images (Mendeley 10.17632/5y9wdsg2zt.2)",
+            sha256 = "505ab6ad9f654b6c347e34aefec2bf3b94e03315ef7796463de1abb808519b24",
+            license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0 and CC0 (docs/licenses.md)",
+            source = "ml/vision/train_surface_classifier.py on ml/vision/make_patches.py output (METU, SDNET2018, Roboflow mold, Poly Haven, synthetic)",
         )
 
         /** Loads the model, or returns null if the file is missing or its hash does not match. */
@@ -116,3 +133,6 @@ class CrackClassifier private constructor(
         }
     }
 }
+
+/** Softmax scores of one patch. They sum to 1 for the 3-class model. */
+data class PatchScores(val ok: Float, val crack: Float, val damp: Float)

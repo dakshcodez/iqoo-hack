@@ -18,6 +18,8 @@ import androidx.camera.core.SurfaceRequest
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +130,7 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             if (!state.modelAvailable) {
                 Text(stringResource(R.string.vision_no_model), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            state.frame?.let { f -> SceneRow(f) }
             state.frame?.let { f ->
                 if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
                 if (f.skippedBlur) Text(stringResource(R.string.vision_blurred), style = MaterialTheme.typography.bodySmall)
@@ -167,6 +170,8 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
 private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
     val crack = stringResource(R.string.vision_label_crack)
     val damp = stringResource(R.string.vision_label_damp)
+    val surfaceNames = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(it.nameRes()) }
+    val onSurface = stringResource(R.string.vision_on_surface, "%s")
     Canvas(modifier) {
         val f = frame ?: return@Canvas
         val scale = max(size.width / f.frameWidth, size.height / f.frameHeight)
@@ -183,18 +188,42 @@ private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
             val h = d.box.height * f.frameHeight * scale
             val color = if (d.cls == DefectClass.CRACK) Color(0xFFFF5252) else Color(0xFF42A5F5)
             drawRect(color, Offset(l, t), Size(w, h), style = Stroke(width = 6f))
-            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + " ${(d.score * 100).roundToInt()}%"
+            val where = d.surface?.let { " " + onSurface.replace("%s", surfaceNames.getValue(it).lowercase()) }.orEmpty()
+            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + where + " ${(d.score * 100).roundToInt()}%"
             drawContext.canvas.nativeCanvas.drawText(label, l + 8, t + 44, paint)
         }
     }
+}
+
+/**
+ * What the scene models see, as chips. Tapping one shows what to check on that item; by default
+ * the first fixture (sink, door ...) is selected, since walls and floors are almost always in view.
+ */
+@Composable
+private fun SceneRow(f: VisionFrame) {
+    val items = f.scene.items.take(6)
+    if (items.isEmpty()) return
+    var picked by remember { mutableStateOf<com.gharparakh.vision.SceneItem?>(null) }
+    val shown = picked?.takeIf { it in items } ?: items.firstOrNull { !it.structural } ?: items.first()
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.vision_seeing), style = MaterialTheme.typography.labelLarge)
+        for (it in items) {
+            FilterChip(selected = it == shown, onClick = { picked = it }, label = { Text(stringResource(it.nameRes())) })
+        }
+    }
+    Text(stringResource(shown.checkRes()), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
 private fun StatusLine(state: VisionUiState, modifier: Modifier) {
     val f = state.frame ?: return
     val model = f.modelMs?.let { stringResource(R.string.vision_model_ms, it, f.modelAvgMs ?: it) } ?: "—"
+    val scene = f.sceneMs?.let { " · " + stringResource(R.string.vision_scene_ms, it) }.orEmpty()
     Text(
-        stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend),
+        stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend) + scene,
         color = Color.White, fontSize = 12.sp,
         modifier = modifier.padding(8.dp).background(Color(0x88000000)).padding(horizontal = 6.dp, vertical = 2.dp),
     )

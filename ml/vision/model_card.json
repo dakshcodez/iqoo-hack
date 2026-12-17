@@ -1,53 +1,468 @@
 {
-  "name": "crack-mnv3s",
+  "name": "surface-mnv3s",
   "version": "20261217",
-  "task": "patch classification: crack vs no crack, 224x224 RGB float 0..255 in, p_crack out",
-  "architecture": "MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + sigmoid",
-  "data": "Concrete Crack Images for Classification, Ozgenel 2019, Mendeley Data 10.17632/5y9wdsg2zt.2, CC BY 4.0",
-  "per_class": 6000,
-  "split": {
-    "test": 1200,
-    "val": 1200,
-    "train": 9600
-  },
-  "test_keras": {
-    "n": 1200,
-    "accuracy": 1.0,
-    "precision": 1.0,
-    "recall": 1.0,
-    "tp": 592,
-    "fp": 0,
-    "fn": 0,
-    "tn": 608
-  },
-  "test_tflite_first_400": {
-    "fp16": {
-      "n": 400,
-      "accuracy": 1.0,
-      "runtime": "XNNPACK"
+  "task": "patch classification ok/crack/damp; input 224x224 RGB float 0..255; output [p_ok, p_crack, p_damp]",
+  "architecture": "MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + softmax(3)",
+  "data": "see ml/vision/make_patches.py: METU (CC BY 4.0), SDNET2018 (CC BY 4.0), Poly Haven textures and indoor HDRIs (CC0), synthetic cracks, damp and look-alikes",
+  "split_counts": {
+    "train": {
+      "crack": 20990,
+      "ok": 32437,
+      "damp": 11068
     },
-    "int8": {
-      "n": 400,
-      "accuracy": 0.9775,
-      "runtime": "built-in kernels only (XNNPACK failed to prepare)"
+    "val": {
+      "crack": 2474,
+      "ok": 3514,
+      "damp": 1290
+    },
+    "test": {
+      "crack": 2184,
+      "ok": 4105,
+      "damp": 1451
     }
   },
-  "files": {
-    "fp16": {
-      "file": "crack_mnv3s_fp16.tflite",
-      "bytes": 1901988,
-      "sha256": "faa6dfcc88e16ef4e0aab832fa7daf582ad8e7e9a1b812957bd6433f8b610552"
+  "train_used": 64495,
+  "epochs": {
+    "head": 1,
+    "fine": 3
+  },
+  "test": {
+    "n": 7740,
+    "accuracy": 0.9278,
+    "confusion_rows_true_cols_pred": [
+      [
+        3858,
+        157,
+        90
+      ],
+      [
+        225,
+        1952,
+        7
+      ],
+      [
+        74,
+        6,
+        1371
+      ]
+    ],
+    "classes": [
+      "ok",
+      "crack",
+      "damp"
+    ],
+    "per_class": {
+      "ok": {
+        "n": 4105,
+        "precision": 0.9281,
+        "recall": 0.9398
+      },
+      "crack": {
+        "n": 2184,
+        "precision": 0.9229,
+        "recall": 0.8938
+      },
+      "damp": {
+        "n": 1451,
+        "precision": 0.9339,
+        "recall": 0.9449
+      }
     },
-    "int8": {
-      "file": "crack_mnv3s_int8.tflite",
-      "bytes": 1216176,
-      "sha256": "e601452691d8df425628ff05f1676e449de9a098c5d25459cc34a286780e36d3"
+    "by_source": {
+      "polyhaven-scene:ok": {
+        "n": 1820,
+        "true": "ok",
+        "accuracy": 0.9632,
+        "predicted": {
+          "ok": 1753,
+          "damp": 49,
+          "crack": 18
+        }
+      },
+      "polyhaven-scene+crack:crack": {
+        "n": 280,
+        "true": "crack",
+        "accuracy": 0.9286,
+        "predicted": {
+          "crack": 260,
+          "ok": 15,
+          "damp": 5
+        }
+      },
+      "polyhaven-scene+damp:damp": {
+        "n": 346,
+        "true": "damp",
+        "accuracy": 0.8353,
+        "predicted": {
+          "damp": 289,
+          "ok": 56,
+          "crack": 1
+        }
+      },
+      "polyhaven-tex:ok": {
+        "n": 504,
+        "true": "ok",
+        "accuracy": 0.9147,
+        "predicted": {
+          "ok": 461,
+          "damp": 14,
+          "crack": 29
+        }
+      },
+      "polyhaven-tex+crack:crack": {
+        "n": 1134,
+        "true": "crack",
+        "accuracy": 0.9436,
+        "predicted": {
+          "crack": 1070,
+          "ok": 62,
+          "damp": 2
+        }
+      },
+      "polyhaven-tex+damp:damp": {
+        "n": 874,
+        "true": "damp",
+        "accuracy": 0.9771,
+        "predicted": {
+          "damp": 854,
+          "ok": 16,
+          "crack": 4
+        }
+      },
+      "polyhaven-tex+lookalike:ok": {
+        "n": 882,
+        "true": "ok",
+        "accuracy": 0.9422,
+        "predicted": {
+          "ok": 831,
+          "damp": 25,
+          "crack": 26
+        }
+      },
+      "sdnetD:crack": {
+        "n": 217,
+        "true": "crack",
+        "accuracy": 0.7235,
+        "predicted": {
+          "crack": 157,
+          "ok": 60
+        }
+      },
+      "sdnetD:ok": {
+        "n": 422,
+        "true": "ok",
+        "accuracy": 0.9147,
+        "predicted": {
+          "ok": 386,
+          "crack": 35,
+          "damp": 1
+        }
+      },
+      "sdnetD+damp:damp": {
+        "n": 108,
+        "true": "damp",
+        "accuracy": 0.9815,
+        "predicted": {
+          "damp": 106,
+          "crack": 1,
+          "ok": 1
+        }
+      },
+      "sdnetP:crack": {
+        "n": 196,
+        "true": "crack",
+        "accuracy": 0.8776,
+        "predicted": {
+          "crack": 172,
+          "ok": 24
+        }
+      },
+      "sdnetP:ok": {
+        "n": 237,
+        "true": "ok",
+        "accuracy": 0.9072,
+        "predicted": {
+          "ok": 215,
+          "crack": 22
+        }
+      },
+      "sdnetP+damp:damp": {
+        "n": 62,
+        "true": "damp",
+        "accuracy": 0.9839,
+        "predicted": {
+          "damp": 61,
+          "ok": 1
+        }
+      },
+      "sdnetW:crack": {
+        "n": 357,
+        "true": "crack",
+        "accuracy": 0.8207,
+        "predicted": {
+          "crack": 293,
+          "ok": 64
+        }
+      },
+      "sdnetW:ok": {
+        "n": 240,
+        "true": "ok",
+        "accuracy": 0.8833,
+        "predicted": {
+          "ok": 212,
+          "crack": 27,
+          "damp": 1
+        }
+      },
+      "sdnetW+damp:damp": {
+        "n": 61,
+        "true": "damp",
+        "accuracy": 1.0,
+        "predicted": {
+          "damp": 61
+        }
+      }
     }
+  },
+  "val": {
+    "n": 7278,
+    "accuracy": 0.8996,
+    "confusion_rows_true_cols_pred": [
+      [
+        3128,
+        249,
+        137
+      ],
+      [
+        250,
+        2206,
+        18
+      ],
+      [
+        64,
+        13,
+        1213
+      ]
+    ],
+    "classes": [
+      "ok",
+      "crack",
+      "damp"
+    ],
+    "per_class": {
+      "ok": {
+        "n": 3514,
+        "precision": 0.9088,
+        "recall": 0.8902
+      },
+      "crack": {
+        "n": 2474,
+        "precision": 0.8938,
+        "recall": 0.8917
+      },
+      "damp": {
+        "n": 1290,
+        "precision": 0.8867,
+        "recall": 0.9403
+      }
+    },
+    "by_source": {
+      "metu:crack": {
+        "n": 500,
+        "true": "crack",
+        "accuracy": 1.0,
+        "predicted": {
+          "crack": 500
+        }
+      },
+      "metu:ok": {
+        "n": 500,
+        "true": "ok",
+        "accuracy": 0.978,
+        "predicted": {
+          "ok": 489,
+          "crack": 7,
+          "damp": 4
+        }
+      },
+      "metu+damp:damp": {
+        "n": 122,
+        "true": "damp",
+        "accuracy": 0.9836,
+        "predicted": {
+          "damp": 120,
+          "ok": 2
+        }
+      },
+      "polyhaven-scene:ok": {
+        "n": 780,
+        "true": "ok",
+        "accuracy": 0.8564,
+        "predicted": {
+          "ok": 668,
+          "damp": 59,
+          "crack": 53
+        }
+      },
+      "polyhaven-scene+crack:crack": {
+        "n": 120,
+        "true": "crack",
+        "accuracy": 0.825,
+        "predicted": {
+          "crack": 99,
+          "ok": 18,
+          "damp": 3
+        }
+      },
+      "polyhaven-scene+damp:damp": {
+        "n": 146,
+        "true": "damp",
+        "accuracy": 0.6712,
+        "predicted": {
+          "ok": 39,
+          "damp": 98,
+          "crack": 9
+        }
+      },
+      "polyhaven-tex:ok": {
+        "n": 440,
+        "true": "ok",
+        "accuracy": 0.8909,
+        "predicted": {
+          "ok": 392,
+          "damp": 26,
+          "crack": 22
+        }
+      },
+      "polyhaven-tex+crack:crack": {
+        "n": 990,
+        "true": "crack",
+        "accuracy": 0.9465,
+        "predicted": {
+          "crack": 937,
+          "ok": 39,
+          "damp": 14
+        }
+      },
+      "polyhaven-tex+damp:damp": {
+        "n": 760,
+        "true": "damp",
+        "accuracy": 0.9671,
+        "predicted": {
+          "damp": 735,
+          "ok": 21,
+          "crack": 4
+        }
+      },
+      "polyhaven-tex+lookalike:ok": {
+        "n": 770,
+        "true": "ok",
+        "accuracy": 0.8974,
+        "predicted": {
+          "ok": 691,
+          "damp": 46,
+          "crack": 33
+        }
+      },
+      "sdnetD:crack": {
+        "n": 107,
+        "true": "crack",
+        "accuracy": 0.7103,
+        "predicted": {
+          "crack": 76,
+          "ok": 31
+        }
+      },
+      "sdnetD:ok": {
+        "n": 288,
+        "true": "ok",
+        "accuracy": 0.8819,
+        "predicted": {
+          "ok": 254,
+          "crack": 33,
+          "damp": 1
+        }
+      },
+      "sdnetD+damp:damp": {
+        "n": 71,
+        "true": "damp",
+        "accuracy": 1.0,
+        "predicted": {
+          "damp": 71
+        }
+      },
+      "sdnetP:crack": {
+        "n": 328,
+        "true": "crack",
+        "accuracy": 0.7805,
+        "predicted": {
+          "crack": 256,
+          "ok": 72
+        }
+      },
+      "sdnetP:ok": {
+        "n": 297,
+        "true": "ok",
+        "accuracy": 0.8754,
+        "predicted": {
+          "ok": 260,
+          "crack": 36,
+          "damp": 1
+        }
+      },
+      "sdnetP+damp:damp": {
+        "n": 77,
+        "true": "damp",
+        "accuracy": 0.974,
+        "predicted": {
+          "damp": 75,
+          "ok": 2
+        }
+      },
+      "sdnetW:crack": {
+        "n": 429,
+        "true": "crack",
+        "accuracy": 0.7879,
+        "predicted": {
+          "ok": 90,
+          "crack": 338,
+          "damp": 1
+        }
+      },
+      "sdnetW:ok": {
+        "n": 439,
+        "true": "ok",
+        "accuracy": 0.8519,
+        "predicted": {
+          "ok": 374,
+          "crack": 65
+        }
+      },
+      "sdnetW+damp:damp": {
+        "n": 114,
+        "true": "damp",
+        "accuracy": 1.0,
+        "predicted": {
+          "damp": 114
+        }
+      }
+    }
+  },
+  "tflite_fp16_vs_keras_on_test": {
+    "n": 300,
+    "argmax_agreement": 0.9933,
+    "max_abs_prob_diff": 0.0343
+  },
+  "file": {
+    "file": "surface_mnv3s_fp16.tflite",
+    "bytes": 1903640,
+    "sha256": "505ab6ad9f654b6c347e34aefec2bf3b94e03315ef7796463de1abb808519b24"
   },
   "limits": [
-    "Random split of crops; crops of one source photo may sit in train and test, so test numbers are optimistic.",
-    "Trained on bare concrete; tiles, grout lines, paint texture and shadows are out of distribution.",
-    "Real performance must be measured on our own labelled phone photos (docs/validation.md)."
+    "Test holds whole SDNET source photos, Poly Haven textures and scenes never seen in training; METU is train/val only.",
+    "Damp is synthetic only (drawn stains). Damp scores do not measure real damp detection.",
+    "Synthetic cracks are drawn; real-crack performance is the sdnet* rows of by_source.",
+    "No photos of Indian flats yet. Real performance must be measured on our own labelled phone photos (docs/validation.md)."
   ],
-  "trained_at": "2026-12-17T09:34:57"
+  "trained_at": "2026-12-17T13:28:57"
 }

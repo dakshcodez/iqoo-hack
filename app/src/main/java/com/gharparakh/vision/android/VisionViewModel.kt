@@ -45,6 +45,8 @@ data class CaptureResult(
     val detections: List<Detection>,
     val modelLabel: String,
     val capturedAt: Long,
+    /** Items in view when the photo was taken. */
+    val scene: com.gharparakh.vision.SceneSummary = com.gharparakh.vision.SceneSummary.EMPTY,
 )
 
 /**
@@ -68,13 +70,15 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     val settings = VisionSettings()
     val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "vision-analysis") }
     private val classifier: CrackClassifier? = CrackClassifier.load((app as App).container.models)
+    private val segmenter: SurfaceSegmenter? = SurfaceSegmenter.load((app as App).container.models)
+    private val detector: HouseholdDetector? = HouseholdDetector.load(app, (app as App).container.models)
 
     private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
     val state: StateFlow<VisionUiState> = _state.asStateFlow()
 
     @Volatile private var pendingOverlay: ((VisionFrame, Bitmap) -> Unit)? = null
 
-    val analyzer = VisionAnalyzer(classifier, settings) { frame, bitmap ->
+    val analyzer = VisionAnalyzer(classifier, settings, segmenter, detector) { frame, bitmap ->
         _state.update { it.copy(frame = frame) }
         if (bitmap != null) {
             pendingOverlay?.invoke(frame, bitmap)
@@ -123,7 +127,8 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
                     if (!overlayFile.exists()) {
                         writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
                     }
-                    val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp)
+                    val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp,
+                        frame?.scene ?: com.gharparakh.vision.SceneSummary.EMPTY)
                     viewModelScope.launch {
                         val outcome = findingSink.save(result)
                         photo.delete()
@@ -157,7 +162,14 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         // Close on the analysis thread so an in-flight frame never sees a closed model.
-        analysisExecutor.execute { classifier?.close() }
+        analysisExecutor.execute {
+            classifier?.close()
+            // The scene models live on the analyzer's scene thread: close them there.
+            analyzer.shutdownScene {
+                segmenter?.close()
+                detector?.close()
+            }
+        }
         analysisExecutor.shutdown()
     }
 
@@ -170,6 +182,6 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         fun labelFor(d: Detection) = when (d.cls) {
             DefectClass.CRACK -> "Crack"
             DefectClass.POSSIBLE_DAMP -> "Possible damp"
-        } + " ${(d.score * 100).toInt()}%"
+        } + (d.surface?.let { " on ${it.name.lowercase()}" } ?: "") + " ${(d.score * 100).toInt()}%"
     }
 }

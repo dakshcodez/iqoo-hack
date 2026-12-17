@@ -25,6 +25,49 @@ Setup: `ml/vision/train_crack_classifier.py --per-class 6000 --head-epochs 2 --f
 Result: Keras model on the 1200 test crops: 1200 / 1200 correct (592 crack, 608 no crack). LiteRT fp16 on the first 400 test crops: 400 / 400 (XNNPACK, desktop). LiteRT int8 on the same 400: 391 / 400 (97.75%), and only with the plain built-in kernels because XNNPACK refused to prepare it.
 Notes / failures: **This number does not describe real flats.** METU crops are clean bare concrete, and crops from one source photo can land in both train and test, so the split leaks. Tiles, grout lines, paint texture and shadows are not in the data. The app ships the fp16 file. Accuracy on our own phone photos and on-phone latency are still to be measured.
 
+### VisionInspect: 3-class surface model (ok / crack / damp) on held-out sources (2026-12-17, dev laptop CPU, Prakartii)
+Setup: `ml/vision/make_patches.py` built 79,513 patches at 224 px:
+- METU (train / val only);
+- SDNET2018, split by source photo;
+- 558 Poly Haven CC0 textures and 53 CC0 room panoramas, split by asset;
+- drawn cracks, damp stains and look-alikes (grout grids, cables, object edges, shadows, pencil lines).
+
+Every patch went through the same exposure, white-balance, noise and JPEG pass. `train_surface_classifier.py`: MobileNetV3-Small, 1 epoch head only, 3 epochs with the top half unfrozen, then 5 more with the top 75% unfrozen (best by validation kept, epoch 3). Batch 64, class weights.
+
+Result on the test split (7740 patches from photos, textures and rooms never seen in training):
+- Accuracy 92.8%.
+- Recall: ok 94.0%, crack 89.4%, damp 94.5%.
+- Precision: ok 92.8%, crack 92.3%, damp 93.4%.
+- Confusion matrix (rows true ok / crack / damp, columns predicted): [[3858, 157, 90], [225, 1952, 7], [74, 6, 1371]].
+
+Real photos only (SDNET2018 test photos):
+- Wall cracks 293 / 357 (82.1%), clean walls 212 / 240 (88.3%).
+- Deck cracks 157 / 217 (72.4%), clean decks 386 / 422 (91.5%).
+- Pavement cracks 172 / 196 (87.8%), clean pavements 215 / 237 (90.7%).
+
+Clean room crops (Poly Haven, real photos): 1753 / 1820 (96.3%) called ok.
+
+LiteRT fp16 agrees with Keras on 300 / 300 test patches (largest probability difference 0.0343).
+
+Notes / failures:
+- **Damp: the 94% above is for drawn stains, not real damp.** The first version of this model (damp trained on drawn stains only) was run on the 658 real mould and water-stain photos of the Roboflow "mold" set. It called only 137 (21%) of them damp from the whole image. It also called 88 of 630 mould-free home photos damp. Real mould photos are now in training (next entry).
+- On the emulator's virtual room, a blown-out window was marked "possible damp on wall 93%". Two fixes: the app now ignores over-exposed tiles, and glare and bright-window patches were added to training as "ok".
+- No photos of Indian flats yet. On-phone latency is still to be measured on the iQOO Z10.
+
+### VisionInspect: scene models on CC0 room panoramas (2026-12-17, dev laptop CPU, Prakartii)
+Setup: EfficientDet-Lite0 (COCO) and DeepLabV3+ ADE20K-32 (both Apache-2.0, Google) run with the TFLite Python interpreter on crops of Poly Haven room panoramas.
+Result:
+- Detector at score 0.35 or more:
+  - bathroom: sink 0.59, toilet 0.37;
+  - hotel room: chair 0.69, tv 0.61;
+  - café: couch 0.46, potted plant 0.46;
+  - modern bathroom: nothing found;
+  - en-suite: a false "person 0.35".
+- Segmenter: index 1 lies on walls, 4 on floors (bottom of the image), 6 on ceilings (top), 15 on a door and 24 on a sofa. These match the ADE20K order. The bathtub was labelled 8 ("bed").
+- On the emulator (x86_64, with a training job using every core), the app ran the surface model at 554 ms per frame and the two scene models at 1321–1551 ms per pass. This is not phone data.
+
+Notes / failures: the detector does not know doors, windows, taps, switchboards or fans; the segmenter covers doors and windows. Item checks shown in the app are fixed text per item, not model output.
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)

@@ -60,9 +60,14 @@ object TileMerger {
     fun isBusyTexture(scores: FloatArray, threshold: Float): Boolean =
         scores.isNotEmpty() && scores.count { it >= threshold } > MAX_POSITIVE_FRACTION * scores.size
 
-    fun merge(tiles: List<Tile>, scores: FloatArray, threshold: Float, cls: DefectClass, source: String): List<Detection> {
+    /**
+     * [dropBusy] applies the busy-texture rule. It suits cracks, which are thin; a damp patch can
+     * honestly cover most of the frame, so damp merges pass false.
+     */
+    fun merge(tiles: List<Tile>, scores: FloatArray, threshold: Float, cls: DefectClass, source: String,
+              dropBusy: Boolean = true): List<Detection> {
         require(tiles.size == scores.size)
-        if (isBusyTexture(scores, threshold)) return emptyList()
+        if (dropBusy && isBusyTexture(scores, threshold)) return emptyList()
         val boxes = tiles.indices.filter { scores[it] >= threshold }.map { it to tiles[it].box }.toMutableList()
         val groups = mutableListOf<Pair<NRect, Float>>()
         while (boxes.isNotEmpty()) {
