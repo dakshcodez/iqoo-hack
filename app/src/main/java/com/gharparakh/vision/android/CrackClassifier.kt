@@ -5,10 +5,13 @@ import android.util.Log
 import com.gharparakh.ml.Backend
 import com.gharparakh.ml.ModelInfo
 import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.ml.ModelRunner
 import com.gharparakh.telemetry.LOG_TAG
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.TensorBuffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * LiteRT wrapper for the crack patch classifier from ml/vision/train_crack_classifier.py:
@@ -21,9 +24,9 @@ import com.google.ai.edge.litert.TensorBuffer
  */
 class CrackClassifier private constructor(
     private val model: CompiledModel,
-    val backend: Backend,
-    val info: ModelInfo,
-) : AutoCloseable {
+    override val backend: Backend,
+    override val info: ModelInfo,
+) : ModelRunner {
     private val inputs: List<TensorBuffer> = model.createInputBuffers()
     private val outputs: List<TensorBuffer> = model.createOutputBuffers()
     private val pixels = IntArray(SIZE * SIZE)
@@ -49,6 +52,20 @@ class CrackClassifier private constructor(
         inputs[0].writeFloat(floats)
         model.run(inputs, outputs)
         return outputs[0].readFloat()[0]
+    }
+
+    /**
+     * [ModelRunner] form: [inputs] holds one float32 NHWC tensor [1, 224, 224, 3] (RGB 0..255),
+     * [outputs] receives one float32 (p_crack). Buffers are read and written from position 0.
+     */
+    override fun run(inputs: List<ByteBuffer>, outputs: List<ByteBuffer>) {
+        val src = inputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }.asFloatBuffer()
+        require(src.remaining() >= floats.size) { "input needs ${floats.size} floats, got ${src.remaining()}" }
+        src.get(floats)
+        this.inputs[0].writeFloat(floats)
+        model.run(this.inputs, this.outputs)
+        val dst = outputs[0].duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }
+        dst.putFloat(this.outputs[0].readFloat()[0])
     }
 
     override fun close() {
