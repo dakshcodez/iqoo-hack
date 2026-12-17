@@ -66,7 +66,7 @@ class SurfaceSegmenter private constructor(private val interpreter: Interpreter)
         )
 
         fun load(registry: ModelRegistry): SurfaceSegmenter? = try {
-            registry.resolve(FILE, INFO)?.let { SurfaceSegmenter(Interpreter(it, Interpreter.Options().setNumThreads(4))) }
+            registry.resolve(FILE, INFO)?.let { SurfaceSegmenter(Interpreter(it, Interpreter.Options().setNumThreads(SCENE_THREADS))) }
                 ?: null.also { Log.w(LOG_TAG, "segmenter $FILE missing or hash mismatch") }
         } catch (e: Throwable) {
             Log.w(LOG_TAG, "segmenter failed to load: ${e.message}")
@@ -140,7 +140,7 @@ class HouseholdDetector private constructor(
 
         fun load(context: Context, registry: ModelRegistry): HouseholdDetector? = try {
             val labels = context.assets.open(LABELS).bufferedReader().readLines()
-            registry.resolve(FILE, INFO)?.let { HouseholdDetector(Interpreter(it, Interpreter.Options().setNumThreads(4)), labels) }
+            registry.resolve(FILE, INFO)?.let { HouseholdDetector(Interpreter(it, Interpreter.Options().setNumThreads(SCENE_THREADS)), labels) }
                 ?: null.also { Log.w(LOG_TAG, "detector $FILE missing or hash mismatch") }
         } catch (e: Throwable) {
             Log.w(LOG_TAG, "detector failed to load: ${e.message}")
@@ -148,3 +148,10 @@ class HouseholdDetector private constructor(
         }
     }
 }
+
+/**
+ * Threads per scene model. Two each: they share the CPU with the defect model, audio capture and
+ * the UI, and both run on the same scene thread one after the other. UNVERIFIED as the best value
+ * on the iQOO Z10.
+ */
+internal const val SCENE_THREADS = 2

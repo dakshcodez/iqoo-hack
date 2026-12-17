@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,6 +136,9 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (corners.size == 4 && scale == null) {
+            Text(stringResource(R.string.geo_bad_outline), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
         when (autoFound) {
             null -> Text(stringResource(R.string.geo_marker_searching), style = MaterialTheme.typography.bodySmall)
             true -> Text(stringResource(R.string.geo_marker_found), style = MaterialTheme.typography.bodySmall)
@@ -146,7 +150,7 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
                     val (s, dx, dy) = fit()
                     val p = Pt(((o.x - dx) / s).toDouble(), ((o.y - dy) / s).toDouble())
                     if (p.x < 0 || p.y < 0 || p.x >= photo.width || p.y >= photo.height) return@detectTapGestures
-                    if (corners.size < 4) { corners += p; cornersFromMarker = false } else if (crack.size < 2) crack += p
+                    if (corners.size < 4) { corners += p; cornersFromMarker = false } else if (scale != null && crack.size < 2) crack += p
                 }
             }
         ) {

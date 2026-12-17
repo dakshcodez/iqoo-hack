@@ -12,9 +12,11 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
 import com.gharparakh.R
 import com.gharparakh.data.FindingType
 import com.gharparakh.data.Severity
+import com.gharparakh.inspect.PlanLayout
 import com.gharparakh.roomtag.QrCodes
 import com.gharparakh.roomtag.RoomTagSheetPdf
 import com.gharparakh.ui.labelRes
@@ -75,6 +77,7 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
         trustBox(p)
         report.summary?.let { summary(p, it) }
         overview(p)
+        plan(p)
         val byRoom = report.findings.groupBy { it.room }
         var number = 1
         for (room in report.rooms) {
@@ -89,6 +92,63 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
         val known = report.rooms.map { it.code }.toSet()
         report.findings.filter { it.room !in known }.forEach { finding(p, number++, it) }
         limits(p)
+    }
+
+    /** Findings in the order [draw] numbers them: room by room, then any with an unknown room. */
+    private fun numbered(): List<ReportFinding> {
+        val byRoom = report.findings.groupBy { it.room }
+        val known = report.rooms.map { it.code }.toSet()
+        return report.rooms.flatMap { byRoom[it.code].orEmpty() } + report.findings.filter { it.room !in known }
+    }
+
+    /** The schematic floor plan with numbered pins, drawn as the app draws it ([PlanLayout]). */
+    private fun plan(p: Pager) {
+        if (report.rooms.isEmpty() || report.findings.isEmpty()) return
+        val n = report.rooms.size
+        val aspect = PlanLayout.aspect(n)
+        var w = p.width
+        var h = w / aspect
+        if (h > PLAN_MAX_H) { h = PLAN_MAX_H; w = h * aspect }
+        p.heading(s(R.string.pdf_plan_heading), sectionHeading)
+        p.ensure(h + 6f)
+        val ox = p.left
+        val oy = p.y
+        val rects = PlanLayout.rooms(n)
+        val ordered = numbered()
+        val pins = PlanLayout.pins(
+            rects,
+            ordered.map { f -> PlanLayout.PinInput(report.rooms.indexOfFirst { it.code == f.room }, f.plan?.x, f.plan?.y) },
+        )
+        p.canvas?.let { c ->
+            val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f; color = 0xFF888888.toInt() }
+            val name = text(7.5f, Typeface.BOLD)
+            rects.forEachIndexed { i, r ->
+                c.drawRect(ox + r.x * w, oy + r.y * h, ox + r.right * w, oy + r.bottom * h, outline)
+                val label = TextUtils.ellipsize(report.rooms[i].name, name, r.w * w - 8f, TextUtils.TruncateAt.END).toString()
+                c.drawText(label, ox + r.x * w + 4f, oy + r.y * h + 10f, name)
+            }
+            val number = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 6.5f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f }
+            pins.sortedBy { it.placed }.forEach { pin ->
+                val colour = PlanLayout.colorFor(ordered[pin.number - 1].type)
+                val cx = ox + pin.x * w
+                val cy = oy + pin.y * h
+                if (pin.placed) {
+                    fill.color = colour
+                    c.drawCircle(cx, cy, PIN_R, fill)
+                    number.color = Color.WHITE
+                } else {
+                    c.drawCircle(cx, cy, PIN_R, white)
+                    ring.color = colour
+                    c.drawCircle(cx, cy, PIN_R, ring)
+                    number.color = colour
+                }
+                c.drawText(pin.number.toString(), cx, cy + 2.3f, number)
+            }
+        }
+        p.y += h + 6f
+        p.paragraph(s(R.string.pdf_plan_note), small, after = 14f)
     }
 
     private fun header(p: Pager) {
@@ -433,6 +493,9 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
     private companion object {
         const val PAGE_W = 595f // A4 in PostScript points
         const val PAGE_H = 842f
+        /** Tallest the floor plan may be, so it leaves room on its page. */
+        const val PLAN_MAX_H = 300f
+        const val PIN_R = 6.5f
     }
 }
 

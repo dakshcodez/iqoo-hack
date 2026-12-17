@@ -42,6 +42,15 @@ object Level {
     )
 
     /**
+     * Slope of a floor or worktop under a phone lying flat on it, in degrees: the angle between
+     * gravity and the screen normal. Pitch and roll each give the slope along one edge of the
+     * phone only; tilted about both at once (3° and 3°) the surface slopes about 4.24°, and the
+     * larger of the two would understate it. Face down works the same as face up.
+     */
+    fun floorSlopeDeg(gx: Double, gy: Double, gz: Double): Double =
+        Math.toDegrees(atan2(sqrt(gx * gx + gy * gy), abs(gz)))
+
+    /**
      * Phone held upright with its back flat on a wall (portrait or landscape): pitch is how far
      * the wall leans out of plumb (positive = top leans toward the user), roll is how far the
      * phone's edges are from horizontal/vertical, whichever is nearer.
@@ -82,6 +91,36 @@ class LowPass3(private val timeConstantS: Double = 0.15) {
     }
 
     fun reset() { initialised = false }
+}
+
+/**
+ * Measured event rate over windows of about one second, from sensor timestamps in ns. Call
+ * [reset] whenever the sensor is restarted, so the time it was stopped is not counted.
+ */
+class RateMeter(private val windowNs: Long = 1_000_000_000L) {
+    private var count = 0
+    private var windowStart = -1L
+
+    /** Events per second over the last complete window; 0 until one window has passed. */
+    var rateHz = 0.0
+        private set
+
+    fun onEvent(timestampNs: Long) {
+        if (windowStart < 0) { windowStart = timestampNs; count = 0; return }
+        count++
+        val span = timestampNs - windowStart
+        if (span >= windowNs) {
+            rateHz = count * 1e9 / span
+            count = 0
+            windowStart = timestampNs
+        }
+    }
+
+    fun reset() {
+        count = 0
+        windowStart = -1L
+        rateHz = 0.0
+    }
 }
 
 /**

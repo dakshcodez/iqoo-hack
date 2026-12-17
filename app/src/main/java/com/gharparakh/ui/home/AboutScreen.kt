@@ -34,6 +34,9 @@ import com.gharparakh.tap.RuleClassifier
 import com.gharparakh.tap.android.TapModelStore
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.vision.android.CrackClassifier
+import com.gharparakh.vision.android.HouseholdDetector
+import com.gharparakh.vision.android.SurfaceSegmenter
+import com.gharparakh.voice.android.VoiceLlmModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +69,8 @@ data class AboutModel(
     /** Whether the model file ships in this build. A missing file means the fallback runs. */
     val present: Boolean,
     @StringRes val note: Int,
+    /** What to say when the file is not there. */
+    @StringRes val missing: Int = R.string.about_model_missing,
 )
 
 /**
@@ -93,6 +98,35 @@ class AboutViewModel(private val context: Context) : ViewModel() {
                 CrackClassifier.INFO.sha256,
                 present = CrackClassifier.FILE in assets,
                 note = R.string.about_model_vision_note,
+            ),
+            AboutModel(
+                R.string.about_model_scene_seg,
+                SurfaceSegmenter.INFO.name,
+                SurfaceSegmenter.INFO.version,
+                SurfaceSegmenter.INFO.license,
+                SurfaceSegmenter.INFO.sha256,
+                present = SurfaceSegmenter.FILE in assets,
+                note = R.string.about_model_scene_note,
+            ),
+            AboutModel(
+                R.string.about_model_scene_det,
+                HouseholdDetector.INFO.name,
+                HouseholdDetector.INFO.version,
+                HouseholdDetector.INFO.license,
+                HouseholdDetector.INFO.sha256,
+                present = HouseholdDetector.FILE in assets,
+                note = R.string.about_model_scene_note,
+            ),
+            AboutModel(
+                R.string.about_model_voice,
+                VoiceLlmModel.INFO.name,
+                VoiceLlmModel.INFO.version,
+                VoiceLlmModel.INFO.license,
+                VoiceLlmModel.INFO.sha256,
+                // A one-time model pack, not in the APK: present only once it has been copied in.
+                present = VoiceLlmModel.packFile(context)?.isFile == true,
+                note = R.string.about_model_voice_note,
+                missing = R.string.about_model_voice_missing,
             ),
             AboutModel(
                 R.string.about_model_tap,
@@ -175,7 +209,7 @@ private fun ModelCard(m: AboutModel) {
         Text(stringResource(m.title), style = MaterialTheme.typography.titleSmall)
         Text("${m.name} ${m.version}", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
         Text(stringResource(m.note), style = MaterialTheme.typography.bodyMedium)
-        if (!m.present) Text(stringResource(R.string.about_model_missing), style = MaterialTheme.typography.bodyMedium, color = colors.error)
+        if (!m.present) Text(stringResource(m.missing), style = MaterialTheme.typography.bodyMedium, color = colors.error)
         if (m.license == null) {
             Text(stringResource(R.string.about_model_rule), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         } else {

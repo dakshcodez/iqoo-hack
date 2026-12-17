@@ -1,5 +1,7 @@
 package com.gharparakh.voice.android
 
+import androidx.annotation.StringRes
+import android.speech.SpeechRecognizer
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,14 +109,16 @@ fun VoicePanel(vm: VoiceViewModel, modifier: Modifier = Modifier) {
                     onPress = { stt.start(state.languageTag, vm::onSpeech) },
                     onRelease = { stt.stop() },
                 )
-                Text(
-                    stringResource(if (stt.mode == AndroidSpeechToText.MODE_ON_DEVICE) R.string.voice_stt_on_device else R.string.voice_stt_prefer_offline),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Text(stringResource(R.string.voice_stt_on_device), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (state.partial.isNotBlank()) Text(state.partial, style = MaterialTheme.typography.bodyLarge)
-        state.sttError?.let { Text(stringResource(R.string.voice_stt_error, it), color = MaterialTheme.colorScheme.error) }
+        state.sttError?.let { code ->
+            Text(stringResource(R.string.voice_stt_error, stringResource(sttErrorRes(code))), color = MaterialTheme.colorScheme.error)
+            if (code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
+                Text(stringResource(R.string.voice_stt_pack_hint), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         state.sttLatencyMs?.let { Text(stringResource(R.string.voice_stt_latency, it), style = MaterialTheme.typography.bodySmall) }
 
         OutlinedTextField(
@@ -286,6 +290,7 @@ private fun NoticeText(n: VoiceNotice) {
         is VoiceNotice.Saved -> Text(stringResource(R.string.voice_saved, stringResource(n.type.labelRes()), n.roomName), style = MaterialTheme.typography.titleMedium)
         VoiceNotice.Signed -> Text(stringResource(R.string.voice_signed), color = error)
         VoiceNotice.SaveFailed -> Text(stringResource(R.string.voice_save_failed), color = error)
+        VoiceNotice.NoRoom -> Text(stringResource(R.string.voice_no_room), color = error)
         is VoiceNotice.RoomChanged -> Text(stringResource(R.string.voice_room_changed, n.roomName), style = MaterialTheme.typography.titleMedium)
         VoiceNotice.GoTap -> Text(stringResource(R.string.voice_go_tap))
         VoiceNotice.GoPhoto -> Text(stringResource(R.string.voice_go_photo))
@@ -344,4 +349,17 @@ private fun SummarySection(state: VoiceUiState, vm: VoiceViewModel) {
     } else {
         BigButton(stringResource(R.string.voice_summary_confirm), vm::confirmSummary)
     }
+}
+
+/** The recogniser's error, in the app's language. */
+@StringRes
+private fun sttErrorRes(code: Int): Int = when (code) {
+    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> R.string.voice_err_network
+    SpeechRecognizer.ERROR_AUDIO -> R.string.voice_err_audio
+    SpeechRecognizer.ERROR_NO_MATCH -> R.string.voice_err_no_match
+    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_err_no_speech
+    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_err_permission
+    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> R.string.voice_err_busy
+    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> R.string.voice_err_language
+    else -> R.string.voice_err_other
 }

@@ -45,4 +45,5 @@
     <string name="geo_saves_auto">Save stores the automatic width (its maximum and range).</string>
     <string name="geo_saves_tapped">Save stores the tapped width, because the automatic one failed.</string>
     <string name="geo_saved_note">Saved. Tap Redo to measure again.</string>
+    <string name="geo_bad_outline">Those four points do not outline a card or marker (crossed, nearly in a line, or too small in the photo). Tap Redo and tap the four corners again.</string>
 </resources>

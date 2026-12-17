@@ -1,5 +1,7 @@
 package com.gharparakh.geo
 
+import kotlin.math.acos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -30,6 +32,12 @@ class PlaneScale(
     /** The corners in TL, TR, BR, BL order, with edge 0->1 the one that maps to [ScaleReference.widthMm]. */
     val corners: List<Pt> = orient(tapped, reference)
 
+    init {
+        // Any four non-collinear points give a homography, but a crossed, concave or sliver outline
+        // gives one that folds or stretches the plane, and the widths come out as confident nonsense.
+        require(isUsableOutline(corners)) { "the four corners do not outline a card or marker" }
+    }
+
     /** Photo pixels -> rectified pixels, where the reference's TL corner sits at the origin. */
     val toPlane: Homography = Homography.fromPoints(
         corners,
@@ -53,6 +61,30 @@ class PlaneScale(
     fun distanceMm(a: Pt, b: Pt): Double = toPlane.map(a).dist(toPlane.map(b)) / pxPerMm
 
     companion object {
+        /** Shortest edge allowed, in photo pixels: at 20 px the corner error alone is about 11 % of the scale. */
+        const val MIN_SIDE_PX = 20.0
+        /** Each corner's angle must lie in [MIN_CORNER_DEG, 180 - MIN_CORNER_DEG]; a card at a steep angle still passes. */
+        const val MIN_CORNER_DEG = 20.0
+
+        /** True if [o] (ordered around its centre) is a convex quadrilateral with no tiny edge or flat corner. */
+        fun isUsableOutline(o: List<Pt>): Boolean {
+            if (o.size != 4) return false
+            var sign = 0.0
+            for (i in 0 until 4) {
+                val prev = o[(i + 3) % 4]; val p = o[i]; val next = o[(i + 1) % 4]
+                val ax = prev.x - p.x; val ay = prev.y - p.y
+                val bx = next.x - p.x; val by = next.y - p.y
+                val la = hypot(ax, ay); val lb = hypot(bx, by)
+                if (la < MIN_SIDE_PX || lb < MIN_SIDE_PX) return false
+                val cross = ax * by - ay * bx
+                if (cross == 0.0 || (sign != 0.0 && (cross > 0) != (sign > 0))) return false
+                sign = cross
+                val angle = Math.toDegrees(acos(((ax * bx + ay * by) / (la * lb)).coerceIn(-1.0, 1.0)))
+                if (angle < MIN_CORNER_DEG || angle > 180.0 - MIN_CORNER_DEG) return false
+            }
+            return true
+        }
+
         /**
          * Orders four corners clockwise from the top-left, then rotates the list by one if
          * needed so the edge mapped to the reference's width is the longer pair of edges when the

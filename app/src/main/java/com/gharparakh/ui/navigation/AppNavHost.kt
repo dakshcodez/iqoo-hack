@@ -13,6 +13,7 @@ import androidx.navigation.toRoute
 import com.gharparakh.audit.AuditScreen
 import com.gharparakh.geo.MeasureScreen
 import com.gharparakh.inspect.FindingScreen
+import com.gharparakh.inspect.FloorPlanScreen
 import com.gharparakh.inspect.NewInspectionScreen
 import com.gharparakh.inspect.ReviewScreen
 import com.gharparakh.inspect.RoomHubScreen
@@ -43,6 +44,8 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 @Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
 @Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
 @Serializable data class FindingRoute(val inspectionId: String, val findingId: String)
+/** [placeFindingId]: open to place that finding's pin; null to view the plan. */
+@Serializable data class FloorPlanRoute(val inspectionId: String, val placeFindingId: String? = null)
 @Serializable data class ReviewRoute(val inspectionId: String)
 @Serializable data class SignShareRoute(val inspectionId: String)
 /** [uri] is a report file to open straight away, or null to show the file picker. */
@@ -53,7 +56,9 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 @Composable
 fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
-    val back: () -> Unit = { nav.popBackStack() }
+    // Never pop the start screen: a fast double tap on Back (or a key repeat) fires twice during the
+    // exit animation, and the second pop emptied the stack and left a blank screen on the Galaxy F34.
+    val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
 
     // A .gpr file opened from another app goes straight to the Verifier.
     val incoming by incomingReport.collectAsStateWithLifecycle()
@@ -96,6 +101,7 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onVoice = { roomId -> nav.navigate(VoiceRoute(inspectionId, roomId)) },
                 onLiveScan = { roomId -> nav.navigate(LiveScanRoute(inspectionId, roomId)) },
                 onOpenFinding = { findingId -> nav.navigate(FindingRoute(inspectionId, findingId)) },
+                onFloorPlan = { nav.navigate(FloorPlanRoute(inspectionId)) },
                 onFinish = { nav.navigate(ReviewRoute(inspectionId)) },
             )
         }
@@ -106,7 +112,7 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onBack = back,
                 onRoomChosen = { roomId ->
                     nav.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_ROOM_KEY, roomId)
-                    nav.popBackStack()
+                    back()
                 },
                 onOpenSheet = { nav.navigate(RoomTagSheetRoute(inspectionId)) },
             )
@@ -117,7 +123,21 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
         composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
         composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
-        composable<FindingRoute> { e -> e.toRoute<FindingRoute>().let { FindingScreen(it.inspectionId, it.findingId, back) } }
+        composable<FindingRoute> { e ->
+            e.toRoute<FindingRoute>().let { r ->
+                FindingScreen(r.inspectionId, r.findingId, back, onPlaceOnPlan = { nav.navigate(FloorPlanRoute(r.inspectionId, r.findingId)) })
+            }
+        }
+        composable<FloorPlanRoute> { e ->
+            e.toRoute<FloorPlanRoute>().let { r ->
+                FloorPlanScreen(
+                    inspectionId = r.inspectionId,
+                    placeFindingId = r.placeFindingId,
+                    onBack = back,
+                    onOpenFinding = { id -> nav.navigate(FindingRoute(r.inspectionId, id)) },
+                )
+            }
+        }
         composable<ReviewRoute> { e ->
             val inspectionId = e.toRoute<ReviewRoute>().inspectionId
             ReviewScreen(

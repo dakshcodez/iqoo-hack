@@ -59,7 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
 import com.gharparakh.vision.DefectClass
-import kotlin.math.max
+import com.gharparakh.vision.OverlayMapping
+import com.gharparakh.vision.SceneGate
 import kotlin.math.roundToInt
 
 /**
@@ -101,6 +102,8 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
                 if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
                 if (f.skippedBlur) Text(stringResource(R.string.vision_blurred), style = MaterialTheme.typography.bodySmall)
                 if (f.busyTexture) Text(stringResource(R.string.vision_busy_texture), style = MaterialTheme.typography.bodySmall)
+                if (f.dampWholeView) Text(stringResource(R.string.vision_damp_whole_view), style = MaterialTheme.typography.bodySmall)
+                surfaceHint(f)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = state.live, onClick = { vm.setLive(true) }, label = { Text(stringResource(R.string.vision_mode_live)) })
@@ -135,6 +138,24 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
 class VisionCamera internal constructor(val imageCapture: ImageCapture) {
     internal var surfaceRequest by mutableStateOf<SurfaceRequest?>(null)
     internal var camera by mutableStateOf<Camera?>(null)
+    internal var analysis: ImageAnalysis? = null
+    internal var attachAnalyzer: (ImageAnalysis) -> Unit = {}
+    private var analysing = true
+
+    /**
+     * Detaches the analyzer while vision is paused (thermal back-off), so CameraX stops
+     * converting every frame to RGBA, and attaches it again on resume. Main thread.
+     */
+    fun setAnalysing(on: Boolean) {
+        analysing = on
+        val a = analysis ?: return
+        if (on) attachAnalyzer(a) else a.clearAnalyzer()
+    }
+
+    internal fun bound(a: ImageAnalysis) {
+        analysis = a
+        if (analysing) attachAnalyzer(a)
+    }
 }
 
 /**
@@ -173,7 +194,8 @@ fun rememberVisionCamera(vm: VisionViewModel): VisionCamera {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
-                .also { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.attachAnalyzer = { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.bound(analysis)
             provider?.unbindAll()
             cam.camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, cam.imageCapture)
         }, ContextCompat.getMainExecutor(context))
@@ -194,32 +216,41 @@ fun VisionViewfinder(cam: VisionCamera, state: VisionUiState, modifier: Modifier
     }
 }
 
-/** Draws boxes over a FILL_CENTER preview: the frame is scaled to cover the view and centred. */
+/**
+ * Says why nothing is being judged, when that is the case: the segmenter has no fresh mask yet,
+ * it is not loaded, or no tile is a well-lit wall, floor or ceiling.
+ */
+private fun surfaceHint(f: VisionFrame): Int? = when {
+    f.skippedBlur -> null
+    f.surfaceCheck == SceneGate.Mode.WAITING -> R.string.vision_surfaces_waiting
+    f.surfaceCheck == SceneGate.Mode.OFF -> R.string.vision_surfaces_off
+    f.judgedTiles == 0 -> R.string.vision_nothing_to_judge
+    else -> null
+}
+
+/** Draws boxes over the centre-cropped preview (OverlayMapping), clipped to the view. */
 @Composable
 private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
     val crack = stringResource(R.string.vision_label_crack)
     val damp = stringResource(R.string.vision_label_damp)
     val surfaceNames = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(it.nameRes()) }
-    val onSurface = stringResource(R.string.vision_on_surface, "%s")
-    Canvas(modifier) {
-        val f = frame ?: return@Canvas
-        val scale = max(size.width / f.frameWidth, size.height / f.frameHeight)
-        val dx = (size.width - f.frameWidth * scale) / 2
-        val dy = (size.height - f.frameHeight * scale) / 2
-        val paint = android.graphics.Paint().apply {
+    val onSurface = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(R.string.vision_on_surface, surfaceNames.getValue(it).lowercase()) }
+    val paint = remember {
+        android.graphics.Paint().apply {
             color = android.graphics.Color.WHITE; textSize = 40f; isAntiAlias = true
             setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK)
         }
+    }
+    Canvas(modifier) {
+        val f = frame ?: return@Canvas
         for (d in f.detections) {
-            val l = dx + d.box.left * f.frameWidth * scale
-            val t = dy + d.box.top * f.frameHeight * scale
-            val w = d.box.width * f.frameWidth * scale
-            val h = d.box.height * f.frameHeight * scale
+            val mapped = OverlayMapping.toView(d.box, f.frameWidth, f.frameHeight, size.width, size.height)
+            val r = OverlayMapping.clipToView(mapped, size.width, size.height) ?: continue
             val color = if (d.cls == DefectClass.CRACK) Color(0xFFFF5252) else Color(0xFF42A5F5)
-            drawRect(color, Offset(l, t), Size(w, h), style = Stroke(width = 6f))
-            val where = d.surface?.let { " " + onSurface.replace("%s", surfaceNames.getValue(it).lowercase()) }.orEmpty()
-            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + where + " ${(d.score * 100).roundToInt()}%"
-            drawContext.canvas.nativeCanvas.drawText(label, l + 8, t + 44, paint)
+            drawRect(color, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(width = 6f))
+            val where = d.surface?.let { " " + onSurface.getValue(it) }.orEmpty()
+            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + where + " ${OverlayMapping.percent(d.score)}%"
+            drawContext.canvas.nativeCanvas.drawText(label, r.left + 8, r.top + 44, paint)
         }
     }
 }

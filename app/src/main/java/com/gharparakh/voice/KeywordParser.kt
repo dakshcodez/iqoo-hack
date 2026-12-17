@@ -28,7 +28,7 @@ class KeywordParser : IntentParser {
         (resolveRoom(TextMatch.tokens(TextMatch.normalise(transcript)), context) as? RoomMatch.Found)?.code
 
     private fun parseInner(transcript: String, context: VoiceContext): ParseResult {
-        val tokens = TextMatch.tokens(TextMatch.normalise(transcript))
+        val tokens = joinCompounds(TextMatch.tokens(TextMatch.normalise(transcript)))
         if (tokens.isEmpty()) return ParseResult.none(ParserKind.KEYWORD, NoIntentReason.EMPTY)
 
         // Commands first.
@@ -70,6 +70,20 @@ class KeywordParser : IntentParser {
 
     private fun ok(intent: VoiceIntent) = ParseResult(intent, ParserKind.KEYWORD)
 
+    /** "split AC" is an air conditioner, not a split in the wall: join it into one token. */
+    private fun joinCompounds(tokens: List<String>): List<String> {
+        val out = ArrayList<String>(tokens.size)
+        var i = 0
+        while (i < tokens.size) {
+            if (tokens[i] == "split" && tokens.getOrNull(i + 1) in setOf("ac", "a.c", "एसी")) {
+                out += "split-ac"; i += 2
+            } else {
+                out += tokens[i]; i++
+            }
+        }
+        return out
+    }
+
     private data class DefectHit(val type: FindingType, val negated: Boolean)
 
     /**
@@ -83,22 +97,23 @@ class KeywordParser : IntentParser {
             return DefectHit(type, hits.all { isNegated(tokens, it) })
         }
         val out = Glossary.defectPriority.mapNotNull { (type, phrases) -> hit(type, phrases) }.toMutableList()
-        // A leak is damp unless a fixture is named, then it is a plumbing fault (OTHER).
-        val plumbing = TextMatch.findAny(tokens, Glossary.plumbingWords) != null
-        val leakType = if (plumbing) FindingType.OTHER else FindingType.DAMP_PATCH
-        hit(leakType, Glossary.leakWords)?.let { leak ->
-            val existing = out.indexOfFirst { it.type == leakType }
-            if (existing < 0) out += leak
-            else if (out[existing].negated && !leak.negated) out[existing] = leak
+        // Leaks, damage words and stains take their type from what else is said (see the glossary).
+        for (c in Glossary.contextualDefects) {
+            val type = if (TextMatch.findAny(tokens, c.context) != null) c.withContext else c.otherwise
+            hit(type, c.words)?.let { h ->
+                val existing = out.indexOfFirst { it.type == type }
+                if (existing < 0) out += h
+                else if (out[existing].negated && !h.negated) out[existing] = h
+            }
         }
         val order = Glossary.defectPriority.map { it.first }
         return out.sortedBy { order.indexOf(it.type) }
     }
 
     private fun isNegated(tokens: List<String>, hit: TextMatch.Hit): Boolean {
-        // Phrases such as "level nahi" carry their own negation and mean a defect.
+        // Phrases such as "level nahi" or "no earthing" carry their own negation and mean a defect.
         val phraseTokens = tokens.subList(hit.start, hit.end)
-        if (phraseTokens.any { it in Glossary.negationAfter }) return false
+        if (phraseTokens.any { it in Glossary.negationAfter || it in Glossary.negationBefore }) return false
         val before = tokens.subList(maxOf(0, hit.start - 2), hit.start)
         if (before.any { it in Glossary.negationBefore }) return true
         val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 2))
@@ -131,9 +146,18 @@ class KeywordParser : IntentParser {
             if (spaced != r.code && TextMatch.find(tokens, spaced) != null) return RoomMatch.Found(r.code)
         }
 
-        // 2. A kind of room from the glossary, with an optional number next to it.
-        for ((prefix, phrases) in Glossary.roomKinds) {
-            val hit = TextMatch.findAny(tokens, phrases) ?: continue
+        // 2. A kind of room from the glossary, with an optional number next to it. When several
+        // kinds are named, the first in the sentence wins, skipping a starting point ("kitchen se
+        // bedroom mein chalo" means the bedroom).
+        val kinds = Glossary.roomKinds
+            .mapNotNull { (prefix, phrases) -> TextMatch.findAny(tokens, phrases)?.let { Triple(prefix, phrases, it) } }
+            .sortedBy { it.third.start }
+        val target = kinds.firstOrNull { tokens.getOrNull(it.third.end) !in Glossary.fromWords } ?: kinds.firstOrNull()
+        // "doosra kamra": a numbered room word with no kind means a numbered bedroom.
+        val generic = if (target == null) TextMatch.findAny(tokens, Glossary.genericRoomWords)?.takeIf { numberNear(tokens, it) != null } else null
+        val picked = target ?: generic?.let { Triple("BR", Glossary.genericRoomWords, it) }
+        if (picked != null) {
+            val (prefix, _, hit) = picked
             val number = numberNear(tokens, hit)
             val candidates = context.rooms.filter { roomHasPrefix(it.code, prefix) }
             if (candidates.isEmpty()) return RoomMatch.Unknown

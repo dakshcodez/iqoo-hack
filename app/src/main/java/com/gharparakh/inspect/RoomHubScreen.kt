@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -124,6 +125,7 @@ fun RoomHubScreen(
     onVoice: (roomId: String) -> Unit,
     onLiveScan: (roomId: String) -> Unit,
     onOpenFinding: (findingId: String) -> Unit,
+    onFloorPlan: () -> Unit,
     onFinish: () -> Unit,
 ) {
     val vm = appViewModel(key = inspectionId) { RoomHubViewModel(inspectionId, it.inspections, it.findings) }
@@ -186,6 +188,17 @@ fun RoomHubScreen(
                     colors.onSurfaceVariant,
                     colors.surfaceVariant,
                     onScanRoomTag,
+                    Modifier.padding(horizontal = PagePadding),
+                )
+            }
+            item {
+                ListRowCard(
+                    stringResource(R.string.hub_floor_plan),
+                    stringResource(R.string.hub_floor_plan_desc),
+                    Icons.Outlined.Map,
+                    colors.onSurfaceVariant,
+                    colors.surfaceVariant,
+                    onFloorPlan,
                     Modifier.padding(horizontal = PagePadding),
                 )
             }

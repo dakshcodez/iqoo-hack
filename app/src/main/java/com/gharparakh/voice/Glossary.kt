@@ -42,9 +42,13 @@ object Glossary {
     // ---- Defects --------------------------------------------------------------------------------
 
     private val crack = listOf(
-        "crack*", "fissure*", "fracture*", "hairline", "split*",
+        "crack*", "fissure*", "fracture*", "hairline", "split", "splits",
         "daraar*", "darar*", "darrar*", "daraad*", "chatak*", "phat gay*", "fat gay*", "phata hua", "fata hua",
-        "phati hui", "fati hui", "दरार*", "क्रैक*", "क्रेक*", "फटा", "फटी", "फटे", "फट गया", "फट गई", "फट गयी", "चटक*",
+        "phati hui", "fati hui",
+        // Glass that is cracked or broken is a crack in the pane; the surface says where.
+        "broken glass", "glass broken", "glass is broken", "glass toot*", "kaanch toot*", "kanch toot*", "kaach toot*",
+        "sheesha toot*", "shisha toot*", "sheesa toot*", "कांच टूट*", "काच टूट*", "शीशा टूट*", "शीशे टूट*",
+        "दरार*", "क्रैक*", "क्रेक*", "फटा", "फटी", "फटे", "फट गया", "फट गई", "फट गयी", "चटक*",
     )
 
     private val hollow = listOf(
@@ -57,8 +61,13 @@ object Glossary {
 
     /** Damp words that are damp whatever else is said. */
     private val dampStrong = listOf(
-        "damp*", "seepage", "seep*", "moist*", "wet", "mould*", "mold*", "fungus", "fungal", "efflorescence",
-        "water stain*", "water mark*", "water patch*", "salt patch*",
+        "damp*", "seepage", "seep*", "moist*", "wet", "fungus", "fungal",
+        // Not "mould*": that would catch "moulding", the cornice.
+        "mould", "moulds", "mouldy", "mold", "molds", "moldy",
+        "water stain*", "water mark*", "water patch*",
+        // Efflorescence: salts carried out by water, so a damp finding.
+        "efflorescence", "salt patch*", "salt deposit*", "white salt", "white deposit*", "white powder", "white patch*",
+        "safed parat", "safed namak", "namak aa*", "shora", "सफेद परत", "शोरा",
         "seelan", "silan", "seelapan", "seelen", "seel aa*", "nami", "namee", "geela", "geeli", "gila", "gili",
         "geele", "paani ka daag", "pani ka daag", "paani ke daag", "pani ke daag",
         "सीलन", "सीलापन", "सील", "नमी", "गीला", "गीली", "गीले", "पानी का दाग", "पानी के दाग",
@@ -77,6 +86,31 @@ object Glossary {
         "नल", "पाइप*", "फ्लश", "नाली", "बेसिन", "सिंक", "गीजर", "शावर", "कमोड",
     )
 
+    /** Hardware and fittings: "broken" next to one of these is a fitting fault, not a finish defect. */
+    private val fitting = plumbingFixture + listOf(
+        "handle*", "lock", "locks", "latch*", "hinge*", "knob*", "bolt*", "tower bolt*", "stopper*", "door closer",
+        "kundi", "kundee", "chitkani", "chatkani", "kabza*", "kabje", "hatha", "taala", "tala laga*",
+        "railing*", "reling", "grill*", "welding", "switch*", "socket*", "plug*", "fan", "fans", "light", "lights",
+        "mcb", "wire*", "wiring", "holder",
+        "हैंडल", "ताला", "कुंडी", "चिटकनी", "कब्जा", "कब्जे", "रेलिंग", "ग्रिल", "स्विच*", "सॉकेट", "प्लग",
+        "पंखा", "पंखे", "लाइट", "वायर*", "तार",
+    )
+
+    /** Generic damage words: a fitting fault when a fitting is named ("handle toota"), else a finish defect. */
+    private val broken = listOf(
+        "broken", "broke", "toota", "tooti", "toote", "tuta", "tuti", "tute", "toot gay*", "tut gay*",
+        "टूटा", "टूटी", "टूटे", "टूट गया", "टूट गई", "टूट गयी",
+    )
+
+    /** Stains: on a ceiling they are almost always water from above (damp), elsewhere a finish defect. */
+    private val stain = listOf(
+        // Whole words, not "stain*", which would catch "stainless steel".
+        "stain", "stains", "stained", "staining", "discolour*", "discolor*", "daag", "dag", "dhabba", "dhabbe",
+        "दाग", "धब्बा", "धब्बे",
+    )
+
+    private val ceilingWords = listOf("ceiling", "roof", "chhat", "chhath", "chhaat", "छत", "सीलिंग")
+
     private val uneven = listOf(
         "uneven*", "not level", "out of level", "slope*", "sloping", "slant*", "tilt*", "bump*", "undulat*",
         "not flat", "not straight", "lippage", "wavy",
@@ -84,26 +118,48 @@ object Glossary {
         "tedha", "tedhi", "tedhe", "terha", "terhi", "terhe", "jhuka", "jhuki", "jhuke",
         "level nahi", "level nahin", "seedha nahi", "sidha nahi", "seedhi nahi", "sidhi nahi", "barabar nahi", "baraabar nahi",
         "sapaat nahi", "sapat nahi",
+        "upar neeche", "upar niche", "oopar neeche", "oopar niche", "level difference", "height difference",
+        // Slope faults: water that stays on a floor, or a balcony or platform that drains the wrong way.
+        "no slope", "slope nahi", "slope nahin", "wrong slope", "reverse slope", "slope galat",
+        "dhalan*", "dhalaan*", "ढलान*",
+        "pool*", "water collect*", "collects water", "water stagnat*", "stagnant", "standing water", "water stands",
+        "water stays", "paani jama", "pani jama", "paani jam jata", "paani ruk*", "pani ruk*", "paani bhar*", "pani bhar*",
+        "पानी जमा", "पानी रुक*", "पानी भर*",
+        "ऊपर नीचे", "उपर नीचे",
         "ऊंचा नीचा", "उंचा नीचा", "ऊंची नीची", "टेढा", "टेढी", "टेढे", "झुका", "झुकी", "झुके",
         "लेवल नहीं", "सीधा नहीं", "सीधी नहीं", "बराबर नहीं", "सपाट नहीं",
     )
 
     private val finish = listOf(
-        "paint*", "peel*", "chip*", "scratch*", "flak*", "blister*", "stain*", "rough", "grout*", "gap*",
-        "putty", "finishing", "dent*", "broken", "damaged tile*", "patchy",
-        "ukhad*", "ukhd*", "chhil*", "chil raha", "khurach*", "khurech*", "daag", "dag", "rang", "pent",
-        "toota", "tooti", "toote", "tuta", "tuti", "tute",
-        "उखड*", "छिल*", "खरोंच", "दाग", "रंग", "पेंट*", "टूट*",
+        "paint*", "peel*", "chip*", "scratch*", "flak*", "blister*", "rough", "grout*", "gap*",
+        "putty", "finishing", "dent", "dents", "dented", "damaged tile*", "patchy",
+        "open joint*", "joints open", "joint open", "joints khule", "joint khule", "joint khula", "khule joint*",
+        "ukhad*", "ukhd*", "chhil*", "chil raha", "khurach*", "khurech*", "rang", "pent",
+        "उखड*", "छिल*", "खरोंच", "रंग", "पेंट*", "जोड़ खुले", "जोड खुले",
     )
 
     private val other = listOf(
         "problem*", "issue*", "defect*", "fault*", "damage*", "not working", "kharab", "kharaab", "dikkat",
-        "gadbad", "samasya", "kaam nahi", "kaam nahin", "switch*", "socket*", "wiring", "bijli", "short circuit",
-        "खराब", "दिक्कत", "गडबड", "समस्या", "काम नहीं", "बिजली", "स्विच", "सॉकेट",
+        "gadbad", "samasya", "kaam nahi", "kaam nahin", "missing",
+        "doesn't work", "does not work", "isn't working", "not functioning", "dead",
+        "खराब", "दिक्कत", "गडबड", "समस्या", "काम नहीं",
+        // Electrical. A switch or socket on its own is not a fault ("switch to the kitchen" changes room).
+        "short circuit", "trip*", "spark*", "shock", "current lag*", "current maar*", "earthing nahi", "earthing nahin",
+        "no earthing", "without earthing", "earthing missing", "earthing not done", "bijli nahi", "bijli nahin",
+        "no power", "no electricity", "power nahi", "light nahi", "nahi jal*", "jal nahi*", "not glowing",
+        "exposed wire*", "wire* exposed", "naked wire*", "khuli wire", "khule wire", "wire bahar",
+        "अर्थिंग नहीं", "बिजली नहीं", "नहीं जल*", "जल नहीं*", "ट्रिप*", "स्पार्क*", "करंट", "शॉक",
+        // Plumbing: no water, low pressure, a blocked drain.
+        "no water pressure", "low water pressure", "low pressure", "no pressure", "pressure kam", "pressure bahut kam",
+        "pressure low", "pressure is low", "pressure nahi", "weak flow", "प्रेशर कम", "प्रेशर नहीं", "प्रेशर बहुत कम",
+        "no water supply", "no water coming", "water not coming", "paani nahi aa*", "pani nahi aa*", "पानी नहीं आ*",
+        "block*", "chok*", "clog*", "naali band", "nali band", "drain band", "नाली बंद", "not draining",
+        "doesn't drain", "does not drain", "slow drain*", "nahi nikal*", "nikal nahi*", "paani nahi ja*", "नहीं निकल*",
         // Fixtures that do not work: doors, windows, railings, cupboards, fittings.
-        "loose", "wobbl*", "shaky", "jam*", "stuck", "squeak*", "creak*",
+        "loose", "wobbl*", "shaky", "jam", "jammed", "jamming", "jaam", "stuck", "squeak*", "creak*",
         "not closing", "does not close", "doesn't close", "won't close", "not shutting", "doesn't shut",
         "not opening", "does not open", "doesn't open", "won't open", "not locking", "lock not working",
+        "does not lock", "doesn't lock", "won't lock", "lock nahi hota", "lock nahi hoti", "lock nahi lagta",
         "dheela", "dheeli", "dheele", "hil raha", "hil rahi", "hil rahe", "hilta", "hilti", "atak*", "phans*", "fans gay*",
         "band nahi hota", "band nahi hoti", "khulta nahi", "khulti nahi", "khul nahi",
         "ढीला", "ढीली", "ढीले", "हिल रहा", "हिल रही", "हिलता", "हिलती", "जाम", "अटक*", "फंस*",
@@ -120,14 +176,30 @@ object Glossary {
         FindingType.OTHER to other,
     )
 
-    val leakWords: List<String> = leak
-    val plumbingWords: List<String> = plumbingFixture
+    /**
+     * Words whose type depends on what else is said: a leak at a tap is a plumbing fault but a leak
+     * from the ceiling is damp, a broken handle is a fitting fault but a broken tile is a finish defect,
+     * and a stain on the ceiling is damp but a stain on a wall is a finish defect.
+     */
+    data class ContextualDefect(
+        val words: List<String>,
+        val context: List<String>,
+        val withContext: FindingType,
+        val otherwise: FindingType,
+    )
+
+    val contextualDefects: List<ContextualDefect> = listOf(
+        ContextualDefect(leak, plumbingFixture, FindingType.OTHER, FindingType.DAMP_PATCH),
+        ContextualDefect(broken, fitting, FindingType.OTHER, FindingType.FINISH_DEFECT),
+        ContextualDefect(stain, ceilingWords, FindingType.DAMP_PATCH, FindingType.FINISH_DEFECT),
+    )
 
     /** Words that cancel a defect when they sit right before it ("no crack", "bina daraar"). */
-    val negationBefore = setOf("no", "without", "zero", "bina", "बिना", "never")
+    val negationBefore = setOf("no", "not", "without", "zero", "bina", "बिना", "never")
 
     /** Words that cancel a defect when they follow it ("daraar nahi hai"). */
-    val negationAfter = setOf("nahi", "nahin", "nai", "nahee", "नहीं", "नही", "not", "isn't")
+    // Apostrophes split words, so "isn't" arrives as "isn" and "t".
+    val negationAfter = setOf("nahi", "nahin", "nai", "nahee", "नहीं", "नही", "not", "isn", "aren", "wasn")
 
     // ---- Surfaces -------------------------------------------------------------------------------
 
@@ -135,11 +207,14 @@ object Glossary {
     val surfaces: List<Pair<String, List<String>>> = listOf(
         "wall" to listOf("wall*", "deewar*", "diwar*", "deevar*", "divar*", "दीवार*", "दिवार*"),
         "floor" to listOf("floor*", "farsh", "zameen", "jameen", "फर्श", "जमीन", "फ्लोर"),
-        "ceiling" to listOf("ceiling", "roof", "chhat", "chhath", "chhaat", "छत", "सीलिंग"),
+        "ceiling" to ceilingWords,
         "window" to listOf("window*", "khidki", "khirki", "खिडकी", "विंडो"),
-        "door" to listOf("door*", "darwaza", "darwaaza", "darvaza", "दरवाज*", "डोर"),
+        "door" to listOf("door*", "darwaz*", "darwaaz*", "darvaz*", "darvaaz*", "दरवाज*", "डोर"),
         "tile" to listOf("tile*", "tiles", "टाइल*"),
         "skirting" to listOf("skirting"),
+        "platform" to listOf("platform*", "plateform*", "countertop*", "counter top", "kitchen counter",
+            "प्लेटफार्म", "प्लेटफॉर्म", "प्लेटफोर्म"),
+        "railing" to listOf("railing*", "reling", "grill*", "रेलिंग", "ग्रिल"),
     )
 
     // ---- Rooms ----------------------------------------------------------------------------------
@@ -152,9 +227,17 @@ object Glossary {
         "BAL" to listOf("balcony", "balconi", "balkani", "balkoni", "chhajja", "terrace", "बालकनी", "छज्जा"),
         "BA" to listOf("bathroom*", "bath room", "bath", "toilet*", "washroom*", "restroom", "wc", "snanghar",
             "gusalkhana", "ghusalkhana", "बाथरूम", "टॉयलेट", "शौचालय", "स्नानघर", "गुसलखाना", "वॉशरूम"),
-        "BR" to listOf("bedroom*", "bed room", "kamra", "kamre", "kamara", "shayan kaksh", "कमरा", "कमरे",
-            "बेडरूम", "शयनकक्ष", "शयन कक्ष"),
+        "BR" to listOf("bedroom*", "bed room", "shayan kaksh", "बेडरूम", "शयनकक्ष", "शयन कक्ष"),
     )
+
+    /**
+     * "Kamra" just means "room": "is kamre mein seelan hai" names no room (the current one is
+     * meant). Only with a number ("doosra kamra", "kamra 2") does it pick a numbered bedroom.
+     */
+    val genericRoomWords: List<String> = listOf("kamra", "kamre", "kamara", "कमरा", "कमरे")
+
+    /** Words right after a room that make it the starting point, not the target: "kitchen se bedroom". */
+    val fromWords: Set<String> = setOf("se", "से")
 
     /** Number words next to a room word: "bedroom 2", "doosra kamra", "बेडरूम दो". */
     val numberWords: Map<String, Int> = mapOf(
