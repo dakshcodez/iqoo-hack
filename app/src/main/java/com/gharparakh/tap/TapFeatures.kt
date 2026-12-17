@@ -31,18 +31,18 @@ class TapFeatures(val values: DoubleArray) {
     val centroidHz get() = values[4]
     val rolloffHz get() = values[5]
     val dominantHz get() = values[6]
-    val zeroCrossingRate get() = values[7]
+    val zeroCrossingsPerSecond get() = values[7]
 
     override fun toString(): String =
         NAMES.zip(values.toList()).joinToString(prefix = "TapFeatures(", postfix = ")") { (n, v) -> "$n=${"%.3f".format(v)}" }
 
     companion object {
-        const val VERSION = "tapfeat-v1"
+        const val VERSION = "tapfeat-v2"
         const val BAND_COUNT = 8
         const val MFCC_COUNT = 13
 
         val NAMES: List<String> = buildList {
-            addAll(listOf("peak_dbfs", "rms_dbfs", "decay_ms", "ring_ratio_db", "centroid_hz", "rolloff_hz", "dominant_hz", "zcr"))
+            addAll(listOf("peak_dbfs", "rms_dbfs", "decay_ms", "ring_ratio_db", "centroid_hz", "rolloff_hz", "dominant_hz", "zcr_hz"))
             for (i in 0 until BAND_COUNT) add("band$i")
             for (i in 0 until MFCC_COUNT) add("mfcc$i")
             for (i in 0 until MFCC_COUNT) add("dmfcc$i")
@@ -64,9 +64,10 @@ class TapFeatures(val values: DoubleArray) {
  * - Spectrum: Hann window over the whole post-onset window, zero-padded to a power of two.
  *   centroid_hz uses magnitudes; rolloff_hz is where cumulative power reaches 85%;
  *   dominant_hz is the peak power bin at or above 50 Hz.
- * - zcr: zero crossings per sample.
+ * - zcr_hz: zero crossings per second (per sample would differ between 44.1 and 48 kHz).
  * - band0..7: share of spectral power in 8 log-spaced bands from 100 Hz to min(16 kHz, Nyquist), in dB.
- * - mfcc0..12: MFCCs (40 HTK mel bands from 20 Hz to Nyquist, natural log, orthonormal DCT-II)
+ * - mfcc0..12: MFCCs (40 HTK mel bands from 20 Hz to min(16 kHz, Nyquist), band energy divided by
+ *   sampleRate * nfft so it does not depend on the sample rate, natural log, orthonormal DCT-II)
  *   of the early part (0..50 ms). dmfcc0..12: MFCCs of the late part (50..200 ms) minus the early ones.
  */
 class TapFeatureExtractor(val sampleRate: Int) {
@@ -123,7 +124,7 @@ class TapFeatureExtractor(val sampleRate: Int) {
         for (i in 1 until postOnset.size) {
             if ((postOnset[i - 1] >= 0f) != (postOnset[i] >= 0f)) crossings++
         }
-        v[7] = if (postOnset.size > 1) crossings.toDouble() / (postOnset.size - 1) else 0.0
+        v[7] = if (postOnset.size > 1) crossings.toDouble() * sampleRate / (postOnset.size - 1) else 0.0
 
         val hiEdge = min(BAND_HI_HZ, sampleRate / 2.0)
         for (b in 0 until TapFeatures.BAND_COUNT) {
@@ -168,11 +169,12 @@ class TapFeatureExtractor(val sampleRate: Int) {
         val nfft = Fft.nextPowerOfTwo(max(x.size, 2))
         val power = fft(nfft).powerSpectrum(x, window(x.size))
         val bank = melBank(nfft)
+        val norm = sampleRate.toDouble() * nfft
         val logMel = DoubleArray(MEL_BANDS) { m ->
             var e = 0.0
             val w = bank[m]
             for (k in w.indices) e += w[k] * power[k]
-            ln(e + 1e-10)
+            ln(e / norm + 1e-20)
         }
         return DoubleArray(TapFeatures.MFCC_COUNT) { c ->
             var s = 0.0
@@ -185,7 +187,7 @@ class TapFeatureExtractor(val sampleRate: Int) {
         val bins = nfft / 2 + 1
         val binHz = sampleRate.toDouble() / nfft
         val melLo = hzToMel(MEL_LO_HZ)
-        val melHi = hzToMel(sampleRate / 2.0)
+        val melHi = hzToMel(min(MEL_HI_HZ, sampleRate / 2.0))
         val points = DoubleArray(MEL_BANDS + 2) { melToHz(melLo + (melHi - melLo) * it / (MEL_BANDS + 1)) }
         Array(MEL_BANDS) { m ->
             val l = points[m]; val c = points[m + 1]; val r = points[m + 2]
@@ -214,6 +216,7 @@ class TapFeatureExtractor(val sampleRate: Int) {
         const val BAND_HI_HZ = 16_000.0
         const val MEL_BANDS = 40
         const val MEL_LO_HZ = 20.0
+        const val MEL_HI_HZ = 16_000.0
         private const val EPS = 1e-12
 
         fun hzToMel(hz: Double) = 2595.0 * log10(1.0 + hz / 700.0)

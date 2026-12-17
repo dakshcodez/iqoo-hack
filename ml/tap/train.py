@@ -6,7 +6,7 @@ never sit on both sides of a split (CLAUDE.md, ARCHITECTURE.md 5.1).
 It evaluates three models on the same folds:
   * rule-default:    RuleClassifier with its uncalibrated default thresholds (what the app ships first)
   * rule-calibrated: the same rule with thresholds fitted on the training folds
-  * logreg:          L2 logistic regression on all tapfeat-v1 features
+  * logreg:          L2 logistic regression on all tapfeat-v2 features
 
 and writes:
   * <out>/tap-logreg.txt  model file the app loads (LogisticTapClassifier.parse)

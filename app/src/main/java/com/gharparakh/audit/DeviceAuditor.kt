@@ -33,8 +33,6 @@ import androidx.biometric.BiometricManager
 import com.gharparakh.BuildConfig
 import com.gharparakh.ml.Backend
 import com.gharparakh.ml.ModelRegistry
-import com.gharparakh.tap.LogisticTapClassifier
-import com.gharparakh.tap.RuleClassifier
 import com.gharparakh.tap.android.TapModelStore
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.telemetry.Telemetry
@@ -469,13 +467,8 @@ class DeviceAuditor(
 
     private suspend fun ml(items: MutableList<AuditItem>) {
         val tap = TapModelStore.load(context)
-        // Fixed names: class names are obfuscated in the R8 release build.
-        val tapName = when (tap) {
-            is LogisticTapClassifier -> "LogisticTapClassifier"
-            is RuleClassifier -> "RuleClassifier"
-            else -> "other"
-        }
-        items += AuditItem("tap classifier", tapName, "text model, not LiteRT; not timed")
+        // The model's own name and version: a class name is renamed by R8 in release builds.
+        items += AuditItem("tap classifier", "${tap.modelName} ${tap.modelVersion}", "text model, not LiteRT; not timed")
         items += AuditItem("crack model requested backend", Backend.CPU.name)
         val clf = CrackClassifier.load(models, Backend.CPU)
         if (clf == null) {

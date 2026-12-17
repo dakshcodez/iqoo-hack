@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import com.gharparakh.geo.Level
 import com.gharparakh.geo.LowPass3
+import com.gharparakh.geo.RateMeter
 
 /** Filtered gravity in the sensor frame plus what the phone gave us. */
 data class GravityReading(val x: Double, val y: Double, val z: Double, val sensor: String, val rateHz: Double)
@@ -28,14 +29,13 @@ class LevelSensor(context: Context, private val onReading: (GravityReading) -> U
         Sensor.TYPE_GRAVITY -> "gravity"
         else -> "accelerometer"
     }
-    private var count = 0
-    private var windowStart = 0L
-    private var rate = 0.0
+    private val rate = RateMeter()
 
     val available: Boolean get() = sensor != null
 
     fun start() {
         filter.reset()
+        rate.reset()
         sensor?.let { sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
@@ -51,15 +51,8 @@ class LevelSensor(context: Context, private val onReading: (GravityReading) -> U
             doubleArrayOf(e.values[0].toDouble(), e.values[1].toDouble(), e.values[2].toDouble())
         }
         val v = filter.update(g[0], g[1], g[2], e.timestamp)
-        if (windowStart == 0L) windowStart = e.timestamp
-        count++
-        val span = e.timestamp - windowStart
-        if (span >= 1_000_000_000L) {
-            rate = count * 1e9 / span
-            count = 0
-            windowStart = e.timestamp
-        }
-        onReading(GravityReading(v[0], v[1], v[2], sourceName, rate))
+        rate.onEvent(e.timestamp)
+        onReading(GravityReading(v[0], v[1], v[2], sourceName, rate.rateHz))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

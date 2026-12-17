@@ -8,8 +8,6 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
-import com.gharparakh.telemetry.LOG_TAG
 
 /** Speech-to-text behind one interface, so Vosk or whisper.cpp can replace Android's recogniser later. */
 interface SpeechToText {
@@ -18,10 +16,11 @@ interface SpeechToText {
         data class Partial(val text: String) : Event
         /** [latencyMs] is from the end of speech to the final result. */
         data class Final(val text: String, val latencyMs: Long?) : Event
+        /** [code] is a [SpeechRecognizer] error code, or -1 when there is no recogniser. */
         data class Error(val code: Int, val message: String) : Event
     }
 
-    /** Which recogniser is in use, for the UI: on-device or "prefer offline". */
+    /** Which recogniser is in use, for the UI: on-device, or none. */
     val mode: String
 
     fun start(languageTag: String, onEvent: (Event) -> Unit)
@@ -30,10 +29,12 @@ interface SpeechToText {
 }
 
 /**
- * Android's own recogniser. Uses the on-device recogniser (API 31+) when the phone has one, so
- * audio never leaves the phone. Otherwise asks the default recogniser to prefer offline; whether a
- * given phone honours that without a downloaded language pack is UNVERIFIED, and the app has no
- * INTERNET permission of its own. If neither works, the screen's text field is the fallback.
+ * Android's on-device recogniser (API 31+), and nothing else, so audio never leaves the phone.
+ *
+ * The default recogniser is not used, even with EXTRA_PREFER_OFFLINE: that flag is only a hint,
+ * and the recogniser runs in another app (usually Google's) that has its own INTERNET permission,
+ * so our app having none would not stop audio going to a server (CLAUDE.md rule 2). A phone with
+ * no on-device recogniser, or without the language pack, gets the screen's text field instead.
  * Must be created and called on the main thread (SpeechRecognizer requires it).
  */
 class AndroidSpeechToText(private val context: Context) : SpeechToText {
@@ -41,11 +42,7 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
     private val onDevice: Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
-    override val mode: String = when {
-        onDevice -> MODE_ON_DEVICE
-        SpeechRecognizer.isRecognitionAvailable(context) -> MODE_PREFER_OFFLINE
-        else -> MODE_NONE
-    }
+    override val mode: String = if (onDevice) MODE_ON_DEVICE else MODE_NONE
 
     val available: Boolean get() = mode != MODE_NONE
 
@@ -71,7 +68,6 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
             }
             override fun onResults(results: Bundle?) {
                 val latency = speechEndAt?.let { SystemClock.elapsedRealtime() - it }
-                Log.i(LOG_TAG, "voice stt final mode=$mode latency=${latency}ms")
                 onEvent(SpeechToText.Event.Final(best(results).orEmpty(), latency))
             }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -80,7 +76,6 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         r.startListening(intent)
@@ -95,16 +90,16 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
         recognizer = null
     }
 
-    private fun create(): SpeechRecognizer =
-        if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        else SpeechRecognizer.createSpeechRecognizer(context)
+    private fun create(): SpeechRecognizer {
+        if (!onDevice) error("no on-device recogniser")
+        return SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+    }
 
     private fun best(b: Bundle?): String? =
         b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
 
     companion object {
         const val MODE_ON_DEVICE = "on-device"
-        const val MODE_PREFER_OFFLINE = "prefer-offline"
         const val MODE_NONE = "none"
 
         fun errorName(code: Int): String = when (code) {

@@ -17,7 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import com.gharparakh.livescan.WhileResumed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -67,14 +67,14 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
     var lastTiltSaveMs by remember { mutableLongStateOf(0L) }
     val sensor = remember { LevelSensor(context) { reading = it } }
 
-    DisposableEffect(Unit) {
-        sensor.start()
-        onDispose { sensor.stop() }
-    }
+    // Sensors run only while this screen is in the foreground.
+    WhileResumed(Unit, start = sensor::start, stop = sensor::stop)
 
     val g = reading
     val tilt: Tilt? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z) else Level.flat(it.x, it.y, it.z) }
-    val onSurface = tilt != null && abs(if (wallMode) tilt.pitchDeg else maxAbs(tilt.pitchDeg, tilt.rollDeg)) <= MAX_ON_SURFACE_DEG
+    // Wall: how far the wall leans out of plumb. Floor: the full slope, combining both axes.
+    val main: Double? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z).pitchDeg else Level.floorSlopeDeg(it.x, it.y, it.z) }
+    val onSurface = main != null && abs(main) <= MAX_ON_SURFACE_DEG
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.geo_level_title), style = MaterialTheme.typography.headlineMedium)
@@ -90,10 +90,10 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
 
         Bubble(tilt, Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
 
-        tilt?.let { t ->
-            val main = if (wallMode) t.pitchDeg else maxAbs(t.pitchDeg, t.rollDeg)
+        if (tilt != null && main != null) {
+            val t = tilt
             // Past ~10° the phone is not resting on the surface, and a slope in mm per metre is meaningless.
-            if (abs(main) <= MAX_ON_SURFACE_DEG) {
+            if (onSurface) {
                 Text(stringResource(R.string.geo_tilt_value, main, Level.mmPerMetre(abs(main))), fontSize = 28.sp)
             } else {
                 Text(stringResource(R.string.geo_not_on_surface, abs(main)), fontSize = 22.sp, color = MaterialTheme.colorScheme.error)
@@ -118,13 +118,13 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
                     onSave(LevelMeasurement("flatness", it.spreadDeg, it.spreadMmPerMetre, flatness.points.toList(), g?.sensor ?: ""))
                 }, enabled = savedAtPoints != points, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
             }
-        } else tilt?.let { t ->
-            val main = maxAbs(t.pitchDeg, t.rollDeg)
+        } else if (tilt != null && main != null) {
+            val t = tilt
             Button(onClick = {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastTiltSaveMs < 1500) return@Button
                 lastTiltSaveMs = now
-                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: ""))
+                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g.sensor))
             },
                 enabled = onSurface, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
         }
@@ -136,7 +136,6 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
 /** Beyond this the phone is not lying on the wall or floor being measured. */
 private const val MAX_ON_SURFACE_DEG = 10.0
 
-private fun maxAbs(a: Double, b: Double) = if (abs(a) >= abs(b)) a else b
 
 /** Bubble moves opposite to the tilt like a real level; the ring marks ±2°, the edge ±10°. */
 @Composable

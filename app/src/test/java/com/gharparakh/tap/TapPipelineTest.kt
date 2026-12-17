@@ -36,6 +36,27 @@ class TapPipelineTest {
     }
 
     @Test
+    fun aClippedTapIsUncertainAndLeftOutOfTheSpot() {
+        // Clipping at full scale stretches the measured decay and moves the centroid, so the
+        // features no longer describe the tile. Such a tap must not count as evidence.
+        val signal = Synth.noise(sr, 3.6, 0.001)
+        val clean = Synth.tap(sr, 700.0, 40.0)
+        val loud = Synth.tap(sr, 700.0, 40.0, amplitude = 8.0).map { it.coerceIn(-1f, 32767f / 32768f) }.toFloatArray()
+        Synth.mix(signal, clean, sr / 2)
+        Synth.mix(signal, clean, sr * 3 / 2)
+        Synth.mix(signal, loud, sr * 5 / 2)
+        for (i in signal.indices) signal[i] = signal[i].coerceIn(-1f, 32767f / 32768f)
+        val events = TapPipeline(RuleClassifier()).process(signal)
+        assertEquals(3, events.size)
+        assertTrue(events.take(2).none { it.clipped })
+        val last = events.last()
+        assertTrue(last.clipped)
+        assertEquals(TapVerdict.UNCERTAIN, last.tap.verdict)
+        assertEquals(2, last.spot.tapCount)
+        assertEquals(TapVerdict.HOLLOW, last.spot.verdict)
+    }
+
+    @Test
     fun ringBufferKeepsAbsoluteIndices() {
         val rb = SampleRingBuffer(10)
         rb.write(FloatArray(25) { it.toFloat() })

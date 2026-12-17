@@ -4,9 +4,8 @@
     <string name="voice_grant">माइक्रोफ़ोन की अनुमति दें</string>
     <string name="voice_hold_to_talk">दबाकर बोलें</string>
     <string name="voice_listening">सुन रहा है… बोलने के बाद छोड़ें</string>
-    <string name="voice_no_stt">इस फ़ोन में बोली पहचानने की सुविधा नहीं है। खामी लिखकर बताएं।</string>
-    <string name="voice_stt_on_device">बोली: फ़ोन पर ही पहचान</string>
-    <string name="voice_stt_prefer_offline">बोली: फ़ोन की पहचान सेवा, ऑफ़लाइन को प्राथमिकता। हर फ़ोन पर ऑफ़लाइन की गारंटी नहीं।</string>
+    <string name="voice_no_stt">इस फ़ोन में ऑन-डिवाइस वाक् पहचान नहीं है, इसलिए माइक्रोफ़ोन बंद है: घरपरख आपकी आवाज़ किसी ऑनलाइन सेवा को कभी नहीं भेजता। खामी टाइप करें।</string>
+    <string name="voice_stt_on_device">वाक् पहचान: फ़ोन पर ही। आपकी आवाज़ इसी फ़ोन पर रहती है।</string>
     <string name="voice_lang_en">English</string>
     <string name="voice_lang_hi">हिन्दी</string>
     <string name="voice_type_hint">या लिखें, जैसे: रसोई में सीलन है</string>
@@ -69,4 +68,14 @@
     <string name="voice_summary_confirm">सारांश पक्का करें</string>
     <string name="voice_summary_confirmed">इस सत्र के लिए पक्का हुआ। साइन की गई रिपोर्ट में अभी सारांश शामिल नहीं होता।</string>
     <string name="voice_limits">आवाज़ से दर्ज खामी वही है जो आपने कहा, और पक्का करने के बाद ही सेव होती है। पहचान में गलती हो सकती है, इसलिए पहले कार्ड जांचें।</string>
+    <string name="voice_err_network">पहचानने वाले ने नेटवर्क इस्तेमाल करना चाहा</string>
+    <string name="voice_err_audio">माइक्रोफ़ोन में दिक्कत</string>
+    <string name="voice_err_no_match">कोई शब्द नहीं पहचाना</string>
+    <string name="voice_err_no_speech">कोई आवाज़ नहीं सुनी</string>
+    <string name="voice_err_permission">माइक्रोफ़ोन की अनुमति नहीं</string>
+    <string name="voice_err_busy">पहचानने वाला व्यस्त है</string>
+    <string name="voice_err_language">इस भाषा का पैक फ़ोन पर नहीं है</string>
+    <string name="voice_err_other">पहचान में गड़बड़ी</string>
+    <string name="voice_stt_pack_hint">फ़ोन की सेटिंग में इस भाषा का ऑफ़लाइन वाक् पैक डाउनलोड करें (आमतौर पर भाषाएँ, वाक् या Google voice typing में)। यह एक बार की तैयारी है; उसके बाद पहचान हवाई जहाज़ मोड में भी चलती है।</string>
+    <string name="voice_no_room">सहेजा नहीं गया: कोई कमरा चुना नहीं है। कमरे का नाम बोलें ("रसोई में सीलन") या पहले कमरा चुनें।</string>
 </resources>

@@ -32,6 +32,9 @@ import java.util.concurrent.Executors
  */
 object VoiceLlmModel {
     const val FILE_NAME = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+
+    /** Context window for one exchange (prompt plus output). UNVERIFIED as the best value on the iQOO. */
+    const val MAX_NUM_TOKENS = 2048
     val INFO = ModelInfo(
         name = "qwen3-0.6b-int4",
         version = "litert-community 2026-10-31",
@@ -143,6 +146,9 @@ class LiteRtLmEngine(
             EngineConfig(
                 modelPath = modelFile.absolutePath,
                 backend = Backend.CPU(),
+                // Bounds the KV cache: a command is about 300 tokens of prompt plus 96 out, and the
+                // summary at most a few hundred more. The model's own default is larger.
+                maxNumTokens = VoiceLlmModel.MAX_NUM_TOKENS,
                 cacheDir = cacheDir.absolutePath,
             ),
         )

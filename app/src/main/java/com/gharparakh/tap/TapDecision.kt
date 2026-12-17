@@ -36,6 +36,12 @@ object TapDecision {
         return TapResult(verdict, p, confidence, tapCount)
     }
 
+    /** A tap whose features cannot be trusted (for example clipped): Uncertain, whatever [pHollow] is. */
+    fun uncertain(pHollow: Double): TapResult {
+        val p = pHollow.coerceIn(0.0, 1.0)
+        return TapResult(TapVerdict.UNCERTAIN, p, maxOf(p, 1 - p), 1)
+    }
+
     fun decideSpot(pHollows: List<Double>): TapResult {
         require(pHollows.isNotEmpty())
         return decide(median(pHollows), pHollows.size)
@@ -60,6 +66,9 @@ class SpotAccumulator(private val maxTaps: Int = 3) {
         while (ps.size > maxTaps) ps.removeFirst()
         return TapDecision.decideSpot(ps.toList())
     }
+
+    /** The spot's result so far, or null before its first tap. */
+    fun current(): TapResult? = if (ps.isEmpty()) null else TapDecision.decideSpot(ps.toList())
 
     fun newSpot() = ps.clear()
     val count: Int get() = ps.size

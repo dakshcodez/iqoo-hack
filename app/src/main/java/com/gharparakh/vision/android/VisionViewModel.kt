@@ -1,5 +1,10 @@
 package com.gharparakh.vision.android
 
+import com.gharparakh.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CompletableDeferred
 import android.app.Application
 import com.gharparakh.App
 import com.gharparakh.telemetry.LOG_TAG
@@ -16,6 +21,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
+import com.gharparakh.vision.OverlayMapping
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,14 +83,24 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
     val state: StateFlow<VisionUiState> = _state.asStateFlow()
 
-    @Volatile private var pendingOverlay: ((VisionFrame, Bitmap) -> Unit)? = null
+    /**
+     * Set by [capture]: receives the next analysed frame and its upright bitmap, on the analysis
+     * thread. Whoever takes it first owns the overlay file: the analysis thread with a fresh frame,
+     * or the capture's timeout fallback. Before, both could write the same PNG at once.
+     */
+    private val pendingOverlay = AtomicReference<((VisionFrame, Bitmap) -> Unit)?>(null)
+
+    /** True while the thermal governor has paused vision: a frame still in flight is not shown. */
+    @Volatile private var paused = false
 
     val analyzer = VisionAnalyzer(classifier, settings, segmenter, detector) { frame, bitmap ->
-        _state.update { it.copy(frame = frame) }
+        if (!paused) _state.update { it.copy(frame = frame) }
         if (bitmap != null) {
-            pendingOverlay?.invoke(frame, bitmap)
-            pendingOverlay = null
-            bitmap.recycle()
+            try {
+                pendingOverlay.getAndSet(null)?.invoke(frame, bitmap)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 
@@ -98,8 +115,20 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTorch(on: Boolean) = _state.update { it.copy(torchOn = on) }
 
-    /** Called by the thermal governor: 0 = full rate. */
-    fun setMinFrameInterval(ms: Long) { settings.minIntervalMs = ms }
+    /**
+     * Called by the thermal governor: 0 = full rate. A longer interval also slows the scene
+     * models, and a pause clears the last frame, so neither the overlay nor the telemetry keeps
+     * showing numbers from before the pause.
+     */
+    fun setMinFrameInterval(ms: Long) {
+        settings.minIntervalMs = ms
+        settings.sceneIntervalMs = if (ms == 0L) SCENE_INTERVAL_MS else maxOf(2 * SCENE_INTERVAL_MS, ms)
+        paused = ms >= com.gharparakh.telemetry.ThermalGovernor.PAUSED_INTERVAL_MS
+        if (paused) {
+            analyzer.reset()
+            _state.update { it.copy(frame = null) }
+        }
+    }
 
     fun capture(imageCapture: ImageCapture) {
         if (_state.value.capturing) return
@@ -112,24 +141,40 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         val overlayFile = File(dir, "vision_${stamp}_overlay.png")
         _state.update { it.copy(capturing = true, saveOutcome = null, error = null) }
 
-        // Ask the analyzer for its next upright frame so the overlay matches what was on screen.
-        val detections = _state.value.frame?.detections.orEmpty()
-        pendingOverlay = { frame, bmp -> writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections.ifEmpty { detections }) }
+        // Analyse a fresh frame now, whatever the frame interval, and take the detections from
+        // it, never from the last frame on screen: after a pause or back-off that frame can show
+        // another wall. If no fresh frame arrives in time, the photo is saved with no detections.
+        val fresh = CompletableDeferred<VisionFrame>()
+        pendingOverlay.set { frame, bmp ->
+            try {
+                writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections)
+            } finally {
+                fresh.complete(frame)
+            }
+        }
         analyzer.wantBitmap = true
-        if (!settings.live) settings.analyseOnce = true
+        settings.analyseOnce = true
 
         imageCapture.takePicture(
             ImageCapture.OutputFileOptions.Builder(photo).build(),
             ContextCompat.getMainExecutor(app),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    val frame = _state.value.frame
-                    if (!overlayFile.exists()) {
-                        writeOverlay(overlayFile, frame?.frameWidth ?: 480, frame?.frameHeight ?: 640, detections)
-                    }
-                    val result = CaptureResult(photo, overlayFile, frame?.detections ?: detections, frame?.modelLabel ?: "none", stamp,
-                        frame?.scene ?: com.gharparakh.vision.SceneSummary.EMPTY)
                     viewModelScope.launch {
+                        var frame = withTimeoutOrNull(FRESH_FRAME_TIMEOUT_MS) { fresh.await() }
+                        if (frame == null) {
+                            if (pendingOverlay.getAndSet(null) != null) {
+                                // No frame took the overlay: this fallback owns the file.
+                                analyzer.wantBitmap = false
+                                Log.w(LOG_TAG, "vision capture: no fresh frame in ${FRESH_FRAME_TIMEOUT_MS} ms, saved without detections")
+                                withContext(Dispatchers.IO) { writeOverlay(overlayFile, 480, 640, emptyList()) }
+                            } else {
+                                // A frame took it just now and is writing the PNG: wait for it to finish.
+                                frame = withTimeoutOrNull(OVERLAY_WAIT_MS) { fresh.await() }
+                            }
+                        }
+                        val result = CaptureResult(photo, overlayFile, frame?.detections.orEmpty(), frame?.modelLabel ?: "none", stamp,
+                            frame?.scene ?: com.gharparakh.vision.SceneSummary.EMPTY)
                         val outcome = findingSink.save(result)
                         photo.delete()
                         overlayFile.delete()
@@ -139,6 +184,8 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
                 override fun onError(e: ImageCaptureException) {
                     Log.w(LOG_TAG, "capture failed", e)
+                    pendingOverlay.set(null)
+                    analyzer.wantBitmap = false
                     _state.update { it.copy(capturing = false, error = e.message) }
                 }
             },
@@ -154,10 +201,18 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
             stroke.color = colorFor(d.cls)
             val l = d.box.left * w; val t = d.box.top * h
             c.drawRect(l, t, d.box.right * w, d.box.bottom * h, stroke)
-            c.drawText(labelFor(d), l + 6, t + text.textSize + 4, text)
+            c.drawText(localLabel(d), l + 6, t + text.textSize + 4, text)
         }
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
+    }
+
+    /** The overlay label in the app's language, as on screen (the overlay PNG is evidence a reader sees). */
+    private fun localLabel(d: Detection): String {
+        val res = getApplication<Application>().resources
+        val cls = res.getString(if (d.cls == DefectClass.CRACK) R.string.vision_label_crack else R.string.vision_label_damp)
+        val where = d.surface?.let { " " + res.getString(R.string.vision_on_surface, res.getString(it.nameRes()).lowercase()) }.orEmpty()
+        return "$cls$where ${OverlayMapping.percent(d.score)}%"
     }
 
     override fun onCleared() {
@@ -174,14 +229,15 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** How long a capture waits for a freshly analysed frame (the model takes about 0.2 s on the emulator). */
+        const val FRESH_FRAME_TIMEOUT_MS = 3000L
+        const val SCENE_INTERVAL_MS = 1000L
+        /** How long a capture waits for the analysis thread to finish an overlay PNG it has started. */
+        const val OVERLAY_WAIT_MS = 2000L
+
         fun colorFor(cls: DefectClass) = when (cls) {
             DefectClass.CRACK -> Color.rgb(255, 82, 82)
             DefectClass.POSSIBLE_DAMP -> Color.rgb(66, 165, 245)
         }
-
-        fun labelFor(d: Detection) = when (d.cls) {
-            DefectClass.CRACK -> "Crack"
-            DefectClass.POSSIBLE_DAMP -> "Possible damp"
-        } + (d.surface?.let { " on ${it.name.lowercase()}" } ?: "") + " ${(d.score * 100).toInt()}%"
     }
 }

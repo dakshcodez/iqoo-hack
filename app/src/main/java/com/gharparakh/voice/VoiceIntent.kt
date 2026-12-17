@@ -1,6 +1,7 @@
 package com.gharparakh.voice
 
 import com.gharparakh.data.FindingType
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -95,7 +96,7 @@ object IntentNames {
 val FindingType.wireName: String get() = name.lowercase()
 
 fun findingTypeFromWire(s: String?): FindingType? =
-    s?.trim()?.lowercase()?.replace(' ', '_')?.let { w -> FindingType.entries.firstOrNull { it.wireName == w } }
+    s?.trim()?.lowercase()?.replace(Regex("[\\s-]+"), "_")?.let { w -> FindingType.entries.firstOrNull { it.wireName == w } }
 
 /** Serialises an intent back to the LLM JSON shape (used for few-shot examples and logs). */
 fun VoiceIntent.toJson(): IntentJson = when (this) {
@@ -107,8 +108,11 @@ fun VoiceIntent.toJson(): IntentJson = when (this) {
     VoiceIntent.ReadSummary -> IntentJson(IntentNames.READ_SUMMARY)
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 internal val intentJsonFormat = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
     isLenient = true
+    // Small models often leave a comma before the closing brace.
+    allowTrailingComma = true
 }

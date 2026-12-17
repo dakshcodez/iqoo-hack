@@ -19,7 +19,10 @@
     <string name="vision_label_crack">Crack</string>
     <string name="vision_label_damp">Possible damp</string>
     <string name="vision_status">%1$d fps · model %2$s · %3$s</string>
-    <string name="vision_limits">Boxes are suggestions from on-device models, not a diagnosis. Cracks and possible damp are only marked on walls, floors and ceilings. Shadows, tile joints and stains can still be marked by mistake: check by eye and by touch.</string>
+    <string name="vision_limits">Boxes are suggestions from on-device models, not a diagnosis. Only walls, floors and ceilings are checked for cracks, and only walls and ceilings for possible damp. Windows, glass, doors, furniture, rugs and very dark or glaring spots are not judged: check them by eye. The % is the model\'s score, not a measured chance that it is right. Shadows, tile joints and stains can still be marked by mistake: check by eye and by touch.</string>
+    <string name="vision_surfaces_waiting">Finding the walls, floors and ceilings in view… nothing is marked until then.</string>
+    <string name="vision_surfaces_off">The surface model is not loaded, so boxes can also land on windows, doors or furniture. Judge each one by eye.</string>
+    <string name="vision_nothing_to_judge">Nothing here can be judged: no well-lit wall, floor or ceiling in view. Point at a plain wall, floor or ceiling, away from deep shadow and glare.</string>
     <string name="vision_model_ms">%1$.0f ms (avg %2$.0f)</string>
     <string name="vision_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="vision_save_failed">Could not save the photo as a finding. Try again.</string>

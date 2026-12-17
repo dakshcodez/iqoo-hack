@@ -3,6 +3,7 @@ package com.gharparakh.voice
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
 import com.gharparakh.data.Severity
+import kotlinx.coroutines.CancellationException
 
 /**
  * One finding as the summary sees it: structured fields only. Notes are left out on purpose,
@@ -171,7 +172,8 @@ object TemplateSummaryDrafter {
 
 /**
  * LLM summary, grounded only in [TemplateSummaryDrafter.facts]. The reply is checked: every number
- * in it must appear in the facts, so the model cannot invent counts. The draft label is added by us,
+ * in it (digits, and number words from two up) must appear in the facts. That catches most invented
+ * counts, not all: "one"/"एक" are not checked, see [check]. The draft label is added by us,
  * not left to the model. Any failure returns the template draft instead.
  */
 class LlmSummaryDrafter(private val engine: LlmEngine) {
@@ -195,7 +197,10 @@ class LlmSummaryDrafter(private val engine: LlmEngine) {
         """.trimIndent()
         val reply = try {
             engine.generate(system, "Facts:\n$facts\nSummary:", MAX_OUTPUT_TOKENS)
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Throwable, not Exception: a missing native library is an UnsatisfiedLinkError.
             return Result(template, "engine error: ${e.message ?: e::class.simpleName}", elapsed())
         }
         val body = clean(reply)
@@ -220,8 +225,27 @@ class LlmSummaryDrafter(private val engine: LlmEngine) {
             return invented?.let { "summary has a number ($it) that is not in the findings" }
         }
 
-        /** Every number, with Devanagari digits read as ASCII so "३" counts as "3". */
-        private fun numbers(s: String): Sequence<String> =
-            Regex("\\p{Nd}+").findAll(s).map { m -> m.value.map { Character.digit(it, 10) }.joinToString("") }
+        /**
+         * Every number, with Devanagari digits read as ASCII so "३" counts as "3", and number words
+         * from two to twenty in English and Hindi ("two cracks", "दो दरारें"). Summaries are written
+         * in English or Devanagari, so romanised Hindi is not checked ("do" is also an English word).
+         * "One" and "एक" are left out: they are mostly the article "a", and checking them would
+         * reject most Hindi summaries. So a reply can still say "one" for a count that is wrong.
+         */
+        internal fun numbers(s: String): Sequence<String> {
+            val digits = Regex("\\p{Nd}+").findAll(s).map { m -> m.value.map { Character.digit(it, 10) }.joinToString("") }
+            val words = Regex("[\\p{L}\\p{M}]+").findAll(s.lowercase()).mapNotNull { NUMBER_WORDS[it.value]?.toString() }
+            return digits + words
+        }
+
+        private val NUMBER_WORDS: Map<String, Int> = buildMap {
+            listOf("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+                "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
+                .forEachIndexed { i, w -> put(w, i + 2) }
+            listOf("दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस", "ग्यारह", "बारह",
+                "तेरह", "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस", "बीस")
+                .forEachIndexed { i, w -> put(w, i + 2) }
+            put("पांच", 5); put("छः", 6)
+        }
     }
 }
