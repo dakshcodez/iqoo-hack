@@ -101,6 +101,9 @@ class VisionLogicTest {
         // One crack across a couple of tiles is still reported.
         val few = FloatArray(tiles.size) { if (it < 2) 0.9f else 0.1f }
         assertTrue(TileMerger.merge(tiles, few, 0.6f, DefectClass.CRACK, "t").isNotEmpty())
+        // A damp patch may cover most of the frame: with dropBusy = false it becomes one box.
+        val wet = TileMerger.merge(tiles, scores, 0.6f, DefectClass.POSSIBLE_DAMP, "t", dropBusy = false)
+        assertEquals(1, wet.size)
     }
 
     @Test

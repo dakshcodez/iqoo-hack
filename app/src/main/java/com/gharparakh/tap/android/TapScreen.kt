@@ -143,7 +143,7 @@ fun TapPanel(
 }
 
 @Composable
-private fun VerdictCard(result: TapResult?, running: Boolean) {
+internal fun VerdictCard(result: TapResult?, running: Boolean) {
     val (bg, fg) = when (result?.verdict) {
         TapVerdict.HOLLOW -> ResultColors.Defect to Color.White
         TapVerdict.SOLID -> ResultColors.Ok to Color.White

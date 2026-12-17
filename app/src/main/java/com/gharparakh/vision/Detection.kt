@@ -42,4 +42,6 @@ data class Detection(
     val score: Float,
     /** e.g. "crack-mnv3s/20261217" or "damp-heuristic/1". */
     val source: String,
+    /** Wall, floor or ceiling under the box, from the surface segmenter. Null when unknown. */
+    val surface: SceneItem? = null,
 )
