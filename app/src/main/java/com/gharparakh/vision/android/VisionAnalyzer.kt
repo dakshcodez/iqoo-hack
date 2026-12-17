@@ -13,6 +13,7 @@ import com.gharparakh.vision.DampHeuristic
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
 import com.gharparakh.vision.ExposureFilter
+import com.gharparakh.vision.SceneGate
 import com.gharparakh.vision.SceneSummary
 import com.gharparakh.vision.SurfaceFilter
 import com.gharparakh.vision.SurfaceMask
@@ -47,6 +48,11 @@ data class VisionFrame(
     val scene: SceneSummary = SceneSummary.EMPTY,
     /** Time of the last scene-model pass (segmenter + detector), ms. */
     val sceneMs: Double? = null,
+    /** Whether walls, floors and ceilings could be told apart from everything else this frame. */
+    val surfaceCheck: SceneGate.Mode = SceneGate.Mode.OFF,
+    /** Tiles that were a wall, floor or ceiling and well exposed, out of [totalTiles]. Null when no tiles ran. */
+    val judgedTiles: Int? = null,
+    val totalTiles: Int = 0,
 )
 
 /** Settings the screen or the thermal governor may change while running. */
@@ -98,8 +104,10 @@ class VisionAnalyzer(
     private val sceneBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var lastScene = 0L
     @Volatile private var sceneMs: Double? = null
-    @Volatile private var mask: SurfaceMask? = null
-    @Volatile private var scene = SceneSummary.EMPTY
+
+    /** Mask and summary from one scene pass, with the time of the frame they were computed on. */
+    private class SceneResult(val mask: SurfaceMask?, val summary: SceneSummary, val frameTime: Long)
+    @Volatile private var sceneResult: SceneResult? = null
 
     /** When true the next analysed upright bitmap is passed to onFrame (for saving the overlay). */
     @Volatile var wantBitmap = false
@@ -112,85 +120,134 @@ class VisionAnalyzer(
             if (now - lastRun < settings.minIntervalMs && !once) return
             settings.analyseOnce = false
             lastRun = now
-            val t0 = SystemClock.elapsedRealtimeNanos()
-
             val upright = uprightBitmap(proxy)
-            val small = Bitmap.createScaledBitmap(upright, upright.width / 4, upright.height / 4, true)
-            val px = IntArray(small.width * small.height)
-            small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
-            val img = ArgbImage(small.width, small.height, px)
-            small.recycle()
-            val blur = BlurMeter.laplacianVariance(img, stride = 1)
-            val luma = BlurMeter.meanLuma(img)
+            var handedOff = false
+            try {
+                handedOff = analyseUpright(upright, now, once)
+            } finally {
+                // An exception in a model must not leak the frame bitmap.
+                if (!handedOff) upright.recycle()
+            }
+        }
+    }
 
-            val raw = mutableListOf<Detection>()
-            var busy = false
-            var modelMs: Double? = null
-            val skipped = blur < settings.blurThreshold
-            if (!skipped && settings.sceneEnabled && (segmenter != null || detector != null) &&
-                (now - lastScene >= settings.sceneIntervalMs || once) && sceneBusy.compareAndSet(false, true)) {
-                lastScene = now
-                val copy = Bitmap.createScaledBitmap(upright, SurfaceSegmenter.SIZE, SurfaceSegmenter.SIZE, true)
-                sceneExecutor.execute {
-                    try {
-                        sceneLatency.measure {
-                            val m = segmenter?.segment(copy)
-                            scene = SceneSummary.of(m, detector?.detect(copy).orEmpty())
-                            mask = m
-                        }
-                        sceneMs = sceneLatency.lastMs
-                    } catch (e: Throwable) {
-                        android.util.Log.w(com.gharparakh.telemetry.LOG_TAG, "scene models failed", e)
-                    } finally {
-                        copy.recycle()
-                        sceneBusy.set(false)
+    /** Analyses one upright frame. Returns true when [upright] was handed to onFrame to keep. */
+    private fun analyseUpright(upright: Bitmap, now: Long, once: Boolean): Boolean {
+        val t0 = SystemClock.elapsedRealtimeNanos()
+        val small = Bitmap.createScaledBitmap(upright, upright.width / 4, upright.height / 4, true)
+        val px = IntArray(small.width * small.height)
+        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+        val img = ArgbImage(small.width, small.height, px)
+        small.recycle()
+        val blur = BlurMeter.laplacianVariance(img, stride = 1)
+        val luma = BlurMeter.meanLuma(img)
+
+        val raw = mutableListOf<Detection>()
+        var busy = false
+        var modelMs: Double? = null
+        var judged: Int? = null
+        var total = 0
+        val skipped = blur < settings.blurThreshold
+        val sceneOn = settings.sceneEnabled && (segmenter != null || detector != null)
+        if (!skipped && sceneOn && (now - lastScene >= settings.sceneIntervalMs || once)) {
+            // Still mode waits for the scene pass, so its single frame is judged with its own mask.
+            startScene(upright, now, wait = once && !settings.live)
+        }
+        val result = if (settings.sceneEnabled) sceneResult else null
+        val gate = SceneGate.mode(
+            segmenterOn = settings.sceneEnabled && segmenter != null,
+            maskAgeMs = result?.takeIf { it.mask != null }?.let { now - it.frameTime },
+            sceneIntervalMs = settings.sceneIntervalMs,
+        )
+        val surfaces = if (gate == SceneGate.Mode.GATED) result?.mask else null
+        // WAITING: the segmenter has no fresh mask, so nothing is judged rather than everything.
+        if (!skipped && gate != SceneGate.Mode.WAITING) {
+            if (classifier != null) {
+                val tiles = grid.tiles(upright.width, upright.height)
+                total = tiles.size
+                val all = modelLatency.measure {
+                    Array(tiles.size) { i ->
+                        val t = tiles[i]
+                        val crop = Bitmap.createBitmap(upright, t.x, t.y, t.size, t.size)
+                        try { classifier.scores(crop) } finally { crop.recycle() }
                     }
                 }
-            }
-            val surfaces = if (settings.sceneEnabled) mask else null
-            if (!skipped) {
-                if (classifier != null) {
-                    val tiles = grid.tiles(upright.width, upright.height)
-                    val all = modelLatency.measure {
-                        Array(tiles.size) { i ->
-                            val t = tiles[i]
-                            val crop = Bitmap.createBitmap(upright, t.x, t.y, t.size, t.size)
-                            classifier.scores(crop).also { crop.recycle() }
-                        }
-                    }
-                    modelMs = modelLatency.lastMs
-                    // Furniture, appliances and windows get no defect score (SurfaceFilter).
-                    // Blown-out tiles (windows, lamps) cannot be judged either (ExposureFilter).
-                    val crack = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].crack }, surfaces), img)
-                    busy = TileMerger.isBusyTexture(crack, settings.crackThreshold)
-                    raw += TileMerger.merge(tiles, crack, settings.crackThreshold, DefectClass.CRACK, modelLabel)
-                    if (settings.dampEnabled && classifier.hasDamp) {
-                        val wet = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].damp }, surfaces), img)
-                        raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
-                    }
+                modelMs = modelLatency.lastMs
+                // Only walls, floors and ceilings are judged (SurfaceFilter; damp only walls and
+                // ceilings), and only tiles that are neither too dark nor blown out (ExposureFilter).
+                val ones = FloatArray(tiles.size) { 1f }
+                val usable = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, ones, surfaces, DefectClass.CRACK), img)
+                judged = usable.count { it > 0f }
+                val crack = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].crack }, surfaces, DefectClass.CRACK), img)
+                busy = TileMerger.isBusyTexture(crack, settings.crackThreshold)
+                raw += TileMerger.merge(tiles, crack, settings.crackThreshold, DefectClass.CRACK, modelLabel)
+                if (settings.dampEnabled && classifier.hasDamp) {
+                    val wet = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].damp }, surfaces, DefectClass.POSSIBLE_DAMP), img)
+                    raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
                 }
-                // The heuristic is the fallback when no model scores damp (rule 4).
-                if (settings.dampEnabled && classifier?.hasDamp != true) raw += damp.detect(img)
             }
-            val shown = smoother.update(SurfaceFilter.label(raw, surfaces))
+            // The heuristic is the fallback when no model scores damp (rule 4).
+            if (settings.dampEnabled && classifier?.hasDamp != true) raw += SurfaceFilter.keep(damp.detect(img), surfaces)
+        }
+        val labelled = SurfaceFilter.label(raw, surfaces)
+        val shown = smoother.update(labelled)
 
-            val fps = fpsCounter.tick(now)
-            val frame = VisionFrame(
-                detections = if (once && !settings.live) SurfaceFilter.label(raw, surfaces) else shown,
-                frameWidth = upright.width, frameHeight = upright.height,
-                blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy,
-                modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
-                fps = fps.toDouble(),
-                backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
-                scene = if (settings.sceneEnabled) scene else SceneSummary.EMPTY,
-                sceneMs = sceneMs,
-            )
-            if (wantBitmap) {
-                wantBitmap = false
-                onFrame(frame, upright)
-            } else {
-                onFrame(frame, null)
-                upright.recycle()
+        val fps = fpsCounter.tick(now)
+        val frame = VisionFrame(
+            detections = if (once && !settings.live) labelled else shown,
+            frameWidth = upright.width, frameHeight = upright.height,
+            blurScore = blur, meanLuma = luma, skippedBlur = skipped, busyTexture = busy,
+            modelMs = modelMs, modelAvgMs = modelMs?.let { modelLatency.averageMs }, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
+            fps = fps.toDouble(),
+            backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
+            scene = result?.summary ?: SceneSummary.EMPTY,
+            sceneMs = sceneMs,
+            surfaceCheck = gate, judgedTiles = judged, totalTiles = total,
+        )
+        return if (wantBitmap) {
+            wantBitmap = false
+            onFrame(frame, upright)
+            true
+        } else {
+            onFrame(frame, null)
+            false
+        }
+    }
+
+    /**
+     * Runs the scene models on a small copy of [upright] on the scene thread, unless a pass is
+     * already running. With [wait] the analysis thread waits for it (still mode only).
+     */
+    private fun startScene(upright: Bitmap, frameTime: Long, wait: Boolean) {
+        if (!sceneBusy.compareAndSet(false, true)) return
+        lastScene = frameTime
+        val copy = Bitmap.createScaledBitmap(upright, SurfaceSegmenter.SIZE, SurfaceSegmenter.SIZE, true)
+        val future = try {
+            sceneExecutor.submit {
+                try {
+                    sceneLatency.measure {
+                        val m = segmenter?.segment(copy)
+                        sceneResult = SceneResult(m, SceneSummary.of(m, detector?.detect(copy).orEmpty()), frameTime)
+                    }
+                    sceneMs = sceneLatency.lastMs
+                } catch (e: Throwable) {
+                    android.util.Log.w(com.gharparakh.telemetry.LOG_TAG, "scene models failed", e)
+                } finally {
+                    copy.recycle()
+                    sceneBusy.set(false)
+                }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            // The screen is closing and the scene thread is shut down.
+            copy.recycle()
+            sceneBusy.set(false)
+            return
+        }
+        if (wait) {
+            try {
+                future.get(STILL_SCENE_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (e: Exception) {
+                android.util.Log.w(com.gharparakh.telemetry.LOG_TAG, "scene pass for still frame did not finish: ${e.message}")
             }
         }
     }
@@ -204,6 +261,11 @@ class VisionAnalyzer(
     fun shutdownScene(afterScene: () -> Unit) {
         sceneExecutor.execute(afterScene)
         sceneExecutor.shutdown()
+    }
+
+    private companion object {
+        /** How long still mode waits for the scene pass. Phone latency UNVERIFIED. */
+        const val STILL_SCENE_TIMEOUT_MS = 5000L
     }
 
     private fun uprightBitmap(proxy: ImageProxy): Bitmap {
