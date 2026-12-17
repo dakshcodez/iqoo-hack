@@ -24,6 +24,7 @@
     <string name="vision_model_ms">%1$.0f ms (avg %2$.0f)</string>
     <string name="vision_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="vision_save_failed">Could not save the photo as a finding. Try again.</string>
+    <string name="vision_damp_whole_view">Most of the view reads as damp-coloured, so nothing is marked: that is usually the wall\'s colour or the light, not a patch. Step back until a suspected patch and clean wall are both in view, and feel the wall.</string>
     <string name="vision_busy_texture">Too many lines here (wood, tile pattern, shelves) for the crack model to judge. Point at a plain wall or ceiling.</string>
     <string name="vision_seeing">In view:</string>
     <string name="vision_scene_ms">scene %1$.0f ms</string>
