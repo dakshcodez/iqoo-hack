@@ -13,6 +13,12 @@ Notes / failures: ...
 
 ## TapSound
 
+### TapSound: microphone path on the phone (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
+Setup: Tap test screen over adb, phone lying on a desk, no deliberate taps; room noise only.
+Result: capture opens on `UNPROCESSED` at 48 000 Hz; noise floor -65 to -63 dBFS. Result shown 222 to 342 ms after an onset (processing 17 to 142 ms). Vibration pulses fired through the vibrator service while listening (40 ms, 80 ms and 12 ms, all confirmed in `dumpsys vibrator_manager`) produced no tap detections.
+Notes / failures: the uncalibrated rule showed "Hollow, 100%" for an ordinary sound; it is now capped at 20 to 80% until calibrated. While WhatsApp held the microphone (active capture in `dumpsys media.audio_policy`), every source returned exact digital zeros (-99 dBFS); the app now says the microphone is in use by another app instead of showing nothing. No labelled solid/hollow taps recorded yet, so **no accuracy figure exists**. The vibration test was with the phone on a desk, not hand-held.
+
+
 ### TapSound: Kotlin and Python feature parity (2026-12-17, JVM on the dev laptop, Prakartii)
 Setup: `TapFeatureParityTest` runs the Kotlin onset detector and `tapfeat-v1` extractor on `app/src/test/resources/tap/parity.wav` (synthetic taps from `ml/tap/parity_fixture.py`) and compares with `parity_expected.csv`, written by the Python port in `ml/tap/`.
 Result: onset sample indices identical; all 42 features within 1e-6.
@@ -121,6 +127,12 @@ Notes / failures: one scan, from a screen, not a printed sticker on a door frame
 
 ## GeoMeasure
 
+### GeoMeasure: level sensor on the phone (2026-12-17, iQOO Z10 I2407, Prakartii)
+Setup: Measure → Level, phone lying on a desk on its camera bump.
+Result: rotation vector delivered at 50 Hz as requested (`SENSOR_DELAY_GAME`); the device audit measured 99.7 Hz at FASTEST, accelerometer and gyroscope at 398.9 Hz. Floor mode settled at 3.0° (pitch -2.25°, roll 3.0°), consistent with the camera bump.
+Notes / failures: wall mode with the phone flat showed "122029 mm per metre"; readings past 10° now say "rest the phone flat on the surface" and disable Add point and Save. Right after switching mode the reading showed a 44.8° transient for under a second. Not yet compared against a spirit level.
+
+
 ### GeoMeasure: maths unit tests on synthetic data (2026-12-17, JVM, Prakartii)
 Setup: `GeoTest` checks level angles from gravity vectors, mm-per-metre conversion, the 4-point homography (maps corners exactly, inverse round-trips), the Euclidean distance transform, thinning, and crack width on a synthetic photo of a card and a drawn crack of known width.
 Result: all 12 tests pass.
@@ -132,4 +144,14 @@ _No results yet._
 
 ## Live Scan
 
-_No results yet._
+### Live Scan: first run (2026-12-17, Android emulator sdk_gphone64_x86_64, Prakartii)
+Setup: Live Scan on the emulator's virtual room scene; camera, microphone and rotation vector together.
+Result: runs without crashing; status shows fps, model and scene times, app heap 22 to 24 MB, battery 25 °C, thermal none, headroom 0.90; a CSV row per second goes to `files/telemetry/`. Emulator speed (1 fps, model 2 to 3.5 s) says nothing about a phone.
+Notes / failures: detection boxes spilled over the controls below the preview (now clipped). The surface model marked the virtual scene's hazy window and wood floor as possible damp, the known false positive on rendered scenes. Not yet run on the iQOO; the 10-minute soak and the thermal back-off under real heat are not measured.
+
+## Device audit
+
+### Device audit: in-app audit (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
+Setup: Home → Device audit → Run audit; files pulled from `files/audit/`.
+Result: SoC QTI SM7635, 7401 MiB RAM, 8 cores. Back camera LEVEL_3, max 4096x3072, flash. Accelerometer and gyroscope 398.9 Hz, rotation vector 99.7 Hz (measured over 5 s). UNPROCESSED audio supported. No amplitude control and no haptic primitives or predefined effects. No NFC. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 59 ms, ECDSA sign median 12.7 ms. Surface model 4.96 ms median per 224x224 tile on CPU (20 runs after 3 warm-up). Thermal none, headroom 0.77, battery 34.6 °C. Whole audit 17.9 s.
+Notes / failures: the noise floor read -inf: every source returned exact zeros because WhatsApp held the microphone at the time; the audit now reports the silence and tries the next source. GPU and NPU not attempted.
