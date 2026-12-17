@@ -86,7 +86,8 @@ object RoomTagSheetPdf {
         }
     }
 
-    private fun drawQr(canvas: android.graphics.Canvas, m: BitMatrix, x: Float, y: Float, size: Float, paint: Paint) {
+    /** Draws [m] as vector squares, one rectangle per run of dark modules. Shared with the report PDF. */
+    fun drawQr(canvas: android.graphics.Canvas, m: BitMatrix, x: Float, y: Float, size: Float, paint: Paint) {
         val module = size / m.width
         for (row in 0 until m.height) {
             var col = 0

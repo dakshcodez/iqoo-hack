@@ -11,6 +11,7 @@ import com.gharparakh.data.InspectionStatus
 import com.gharparakh.data.MediaFileStore
 import com.gharparakh.data.SignedReport
 import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.telemetry.LatencyTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -38,6 +39,24 @@ class ReportService(
     private val reportsDir = File(context.filesDir, "reports")
 
     fun bundleFile(report: SignedReport): File = File(context.filesDir, report.bundlePath)
+
+    private val pdfLatency = LatencyTracker("report-pdf")
+
+    /**
+     * The PDF copy of a signed report, made from its own bundle the first time it is asked for
+     * (ARCHITECTURE.md 5.2). It is checked against the report hash recorded at signing.
+     */
+    suspend fun ensurePdf(report: SignedReport): File = withContext(Dispatchers.IO) {
+        val bundle = bundleFile(report)
+        val pdf = ReportPdf.fileFor(bundle)
+        if (!pdf.exists()) {
+            pdfLatency.measure {
+                ReportPdf.make(context, { bundle.inputStream() }, pdf, PdfOrigin.Signer, report.payloadSha256)
+            }
+            Log.i(LOG_TAG, "report PDF made in %.0f ms, %d kB".format(pdfLatency.lastMs, pdf.length() / 1024))
+        }
+        pdf
+    }
 
     suspend fun sign(
         inspectionId: String,
@@ -102,6 +121,9 @@ class ReportService(
             )
             withContext(Dispatchers.IO) { inspections.markSigned(record, endedAt) }
             Log.i(LOG_TAG, "report signed: keyGen=${key.keyGenMs}ms sign=${signMs}ms bytes=${reportBytes.size} level=${key.securityLevel}")
+            // The PDF copy is a convenience: if it fails, the signed bundle stands and the PDF is
+            // made again when the user asks to share it.
+            runCatching { ensurePdf(record) }.onFailure { Log.w(LOG_TAG, "PDF copy not made after signing", it) }
             return SignOutcome.Signed(record, bundle, key.keyGenMs, signMs)
         } catch (e: Exception) {
             Log.e(LOG_TAG, "signing failed", e)
