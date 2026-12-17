@@ -30,6 +30,25 @@ object TagCodec {
     }
 }
 
+/**
+ * The flat part of a tag, derived from the flat's label so the same printed codes keep working
+ * when the same flat is inspected again: "Tower B, 1204" becomes "tower-b-1204". A label with no
+ * Latin letters or digits (for example one typed in Devanagari) falls back to the inspection id,
+ * so its codes only work for that inspection.
+ */
+object FlatIds {
+    fun fromLabel(label: String, inspectionId: String): String {
+        val slug = label.lowercase()
+            .map { if (it in 'a'..'z' || it in '0'..'9') it else '-' }
+            .joinToString("")
+            .replace(Regex("-+"), "-")
+            .trim('-')
+            .take(32)
+            .trimEnd('-')
+        return slug.ifEmpty { "i-" + inspectionId.filter { it.isLetterOrDigit() }.take(12) }
+    }
+}
+
 /** Anything that can report "the user is now in this room": QR now, NFC later, manual always. */
 fun interface RoomTagSource {
     fun interface Listener { fun onTag(tag: RoomTag) }

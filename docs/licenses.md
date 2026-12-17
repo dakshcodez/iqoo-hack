@@ -11,7 +11,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | 2.5.0 / 1.11.0 / 1.13.0 | Apache-2.0 | Language, concurrency, JSON |
 | ZXing core | 3.5.4 | Apache-2.0 | QR room tags and report hash QR |
 | Plus Jakarta Sans (font) | variable, from google/fonts | SIL OFL 1.1 (licence shipped at `assets/licenses/OFL-PlusJakartaSans.txt`) | App typeface, bundled for offline use |
-| LiteRT (`litert`, `litert-gpu`) | 2.4.2 | Apache-2.0 | On-device runtime for the crack classifier, CPU and GPU accelerators |
+| LiteRT (`litert`) | 2.4.2 | Apache-2.0 | On-device runtime for the crack classifier (CPU) |
 | OpenCV (planned) | 5.1.0 | Apache-2.0 | ArUco markers, homography, crack width |
 | JUnit 4 | 4.13.2 | EPL-1.0 | JVM unit tests (test scope only, not shipped) |
 
