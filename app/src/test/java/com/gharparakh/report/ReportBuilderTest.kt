@@ -1,5 +1,6 @@
 package com.gharparakh.report
 
+import com.gharparakh.data.FindingType
 import com.gharparakh.report.ReportFixtures.photoSha
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,6 +36,27 @@ class ReportBuilderTest {
         assertTrue(text.contains("\"disclaimer\""))
         assertTrue(!text.contains("\"summary\""))
         assertNull(report.summary)
+    }
+
+    @Test
+    fun recordsTheOriginalTypeOnlyWhenTheUserChangedIt() {
+        assertNull(report.findings.single().originalType)
+        assertTrue(!ReportFixtures.reportBytes().decodeToString().contains("originalType"))
+
+        val snap = ReportFixtures.snapshot()
+        val corrected = snap.copy(
+            findings = snap.findings.map { it.copy(finding = it.finding.copy(type = FindingType.CRACK, originalType = FindingType.HOLLOW_TILE)) },
+        )
+        val built = ReportBuilder.build(
+            corrected, ReportApp("com.gharparakh", "0.1.0", 1), ReportDevice("vivo", "I2407", "16", 36), "d",
+            endedAtMs = 1_766_000_900_000, zone = ReportFixtures.zone,
+        )
+        val f = built.findings.single()
+        assertEquals("crack", f.type)
+        assertEquals("hollow_tile", f.originalType)
+        // The model and its confidence stay, so the reader sees the model's own call next to the user's.
+        assertEquals("tap-rule-1", f.model)
+        assertEquals(0.82f, f.confidence)
     }
 
     @Test

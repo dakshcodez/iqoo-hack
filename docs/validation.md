@@ -42,6 +42,13 @@ Notes / failures: single runs, not averages. Not yet tested: a report with photo
 Setup: `./gradlew testDebugUnitTest`, software EC P-256 keys standing in for Keystore.
 Result: 15 tests pass: valid bundle; one changed character fails the hash and the signature; a signature from another key fails; a swapped and a missing photo are each named; a missing signature.json and a duplicate entry fail the bundle check; non-zip input is rejected; KeyDescription parsing (security level, challenge, per-use biometric, package name, timeout, no-auth keys, truncated input); report.json field mapping.
 
+## Findings and review
+
+### Findings and review: instrumented tests and a manual pass (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: `./gradlew connectedDebugAndroidTest` against the emulator (no phone connected). `FindingRepositoryTest` uses an in-memory Room database; `ModelRegistryTest` uses the bundled crack model. Then a manual pass on the debug APK: new inspection, two captures from the emulator's virtual camera in VisionInspect, open a finding, set severity, change type, edit the note, delete one finding, review screen in English and Hindi, continue to the sign screen. Upgrade check: installed the `main` build, created an inspection with one finding, then installed this build over it.
+Result: 6/6 instrumented tests pass (edit, original type kept and cleared, delete keeps a shared file and removes an unshared one, edit and delete refused after signing, stale cached model replaced, wrong hash refused). Manual pass: all steps worked; deleting one finding removed its photo and kept the overlay file the other finding shared (3 evidence files to 2). The database upgrade from version 1 to 2 kept the inspection and its finding, and editing worked afterwards. The crack model loaded on the emulator's CPU.
+Notes / failures: emulator only. The emulator has no enrolled fingerprint, so signing was not tried; the read-only view after signing is covered by the instrumented refusal test, not by a manual pass. To repeat on the Galaxy F34 and the iQOO Z10.
+
 ## SpatialPin
 
 ### SpatialPin: QR room tags on one phone (2026-12-17, Galaxy F34 5G, Daksh)

@@ -41,7 +41,7 @@
     <string name="tool_live">Live Scan</string>
     <string name="hub_findings">Findings in this room</string>
     <string name="hub_findings_empty">No findings yet. Tap a wall or scan it with the camera.</string>
-    <string name="hub_finish">Finish and sign</string>
+    <string name="hub_finish">Review and sign</string>
 
     <!-- Module screens -->
     <string name="title_tap">TapSound</string>
@@ -202,6 +202,53 @@
     <string name="sheet_pdf_heading">GharParakh room tags: %1$s</string>
     <string name="sheet_pdf_footer">Scan with GharParakh to set the room. Each code holds only the flat and the room, and works offline.</string>
 
+    <!-- Finding detail and review -->
+    <string name="severity_not_set">Severity not set</string>
+    <string name="title_finding">Finding</string>
+    <string name="title_review">Review findings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="source_vision">From the camera</string>
+    <string name="source_tap">From the tap test</string>
+    <string name="source_measure">From GeoMeasure</string>
+    <string name="source_voice">From a voice note</string>
+    <string name="source_manual">Added by hand</string>
+    <string name="finding_model">Model: %1$s</string>
+    <string name="finding_severity_heading">Severity</string>
+    <string name="finding_severity_help">You decide how serious this is. The app never sets severity for you.</string>
+    <string name="finding_type_heading">Type</string>
+    <string name="finding_type_help">Correct it if the app got it wrong.</string>
+    <string name="type_changed_from">Changed from %1$s by the user</string>
+    <string name="finding_type_changed">You changed this from %1$s. The report keeps both, so a reader can see what the app first recorded.</string>
+    <string name="finding_note_heading">Note</string>
+    <string name="finding_note_hint">What you see, exactly where, and anything the builder should know</string>
+    <string name="finding_save_note">Save note</string>
+    <string name="finding_evidence_heading">Evidence</string>
+    <string name="finding_evidence_none">No photo or recording is attached.</string>
+    <string name="finding_show_overlay">Show detection boxes</string>
+    <string name="finding_play_audio">Play the tap recording</string>
+    <string name="finding_hash_photo">Photo fingerprint (SHA-256)</string>
+    <string name="finding_hash_overlay">Overlay fingerprint (SHA-256)</string>
+    <string name="finding_hash_audio">Recording fingerprint (SHA-256)</string>
+    <string name="finding_hash_plan">Floor plan fingerprint (SHA-256)</string>
+    <string name="finding_measurements_heading">Measurements</string>
+    <string name="finding_measure_range">%1$s %2$s (range %3$s to %4$s)</string>
+    <string name="finding_method">Method: %1$s</string>
+    <string name="measure_crack_width">Crack width</string>
+    <string name="measure_tilt">Tilt</string>
+    <string name="measure_flatness">Flatness</string>
+    <string name="finding_delete">Delete finding</string>
+    <string name="finding_delete_title">Delete this finding?</string>
+    <string name="finding_delete_body">Its photos and recordings are removed from this phone too. This cannot be undone.</string>
+    <string name="finding_delete_confirm">Delete</string>
+    <string name="finding_signed_notice">This inspection is signed, so its findings can no longer be changed. Start a new inspection to record changes.</string>
+    <string name="finding_change_refused">The inspection is signed. Nothing was changed.</string>
+    <string name="review_hint">Tap a finding to check its evidence, set its severity, correct it or delete it.</string>
+    <string name="review_all_severity">Every finding has a severity.</string>
+    <string name="review_rooms_clear">No findings in: %1$s</string>
+    <string name="review_stat_no_severity">Severity not set</string>
+    <string name="review_continue">Continue to sign</string>
+    <string name="review_view_signed">View the signed report</string>
+
     <plurals name="rooms_count">
         <item quantity="one">%1$d room</item>
         <item quantity="other">%1$d rooms</item>
@@ -209,5 +256,13 @@
     <plurals name="findings_count">
         <item quantity="one">%1$d finding</item>
         <item quantity="other">%1$d findings</item>
+    </plurals>
+    <plurals name="review_missing_severity">
+        <item quantity="one">%1$d finding has no severity yet. You can still sign; the report will show it as not set.</item>
+        <item quantity="other">%1$d findings have no severity yet. You can still sign; the report will show them as not set.</item>
+    </plurals>
+    <plurals name="review_uncertain">
+        <item quantity="one">%1$d finding has an uncertain model result (30 to 70%% confidence). Check it by hand before signing.</item>
+        <item quantity="other">%1$d findings have uncertain model results (30 to 70%% confidence). Check them by hand before signing.</item>
     </plurals>
 </resources>

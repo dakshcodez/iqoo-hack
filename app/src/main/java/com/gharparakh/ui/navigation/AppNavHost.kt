@@ -12,7 +12,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.gharparakh.audit.AuditScreen
 import com.gharparakh.geo.MeasureScreen
+import com.gharparakh.inspect.FindingScreen
 import com.gharparakh.inspect.NewInspectionScreen
+import com.gharparakh.inspect.ReviewScreen
 import com.gharparakh.inspect.RoomHubScreen
 import com.gharparakh.report.SignShareScreen
 import com.gharparakh.report.VerifierScreen
@@ -40,6 +42,8 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 @Serializable data class MeasureRoute(val inspectionId: String, val roomId: String)
 @Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
 @Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
+@Serializable data class FindingRoute(val inspectionId: String, val findingId: String)
+@Serializable data class ReviewRoute(val inspectionId: String)
 @Serializable data class SignShareRoute(val inspectionId: String)
 /** [uri] is a report file to open straight away, or null to show the file picker. */
 @Serializable data class VerifierRoute(val uri: String? = null)
@@ -91,7 +95,8 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onMeasure = { roomId -> nav.navigate(MeasureRoute(inspectionId, roomId)) },
                 onVoice = { roomId -> nav.navigate(VoiceRoute(inspectionId, roomId)) },
                 onLiveScan = { roomId -> nav.navigate(LiveScanRoute(inspectionId, roomId)) },
-                onFinish = { nav.navigate(SignShareRoute(inspectionId)) },
+                onOpenFinding = { findingId -> nav.navigate(FindingRoute(inspectionId, findingId)) },
+                onFinish = { nav.navigate(ReviewRoute(inspectionId)) },
             )
         }
         composable<RoomTagScanRoute> { e ->
@@ -112,6 +117,16 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
         composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
         composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
+        composable<FindingRoute> { e -> e.toRoute<FindingRoute>().let { FindingScreen(it.inspectionId, it.findingId, back) } }
+        composable<ReviewRoute> { e ->
+            val inspectionId = e.toRoute<ReviewRoute>().inspectionId
+            ReviewScreen(
+                inspectionId = inspectionId,
+                onBack = back,
+                onOpenFinding = { findingId -> nav.navigate(FindingRoute(inspectionId, findingId)) },
+                onContinue = { nav.navigate(SignShareRoute(inspectionId)) },
+            )
+        }
         composable<SignShareRoute> { e ->
             SignShareScreen(
                 inspectionId = e.toRoute<SignShareRoute>().inspectionId,
