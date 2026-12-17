@@ -37,7 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
 import com.gharparakh.geo.Level
@@ -121,43 +124,51 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
 
     var gravity by remember { mutableStateOf<GravityReading?>(null) }
     val level = remember { LevelSensor(context) { gravity = it } }
-    DisposableEffect(Unit) {
+    // Microphone and level sensor run only while Live Scan is in the foreground. The camera is
+    // bound to the same lifecycle by CameraX.
+    WhileResumed(Unit, start = {
         level.start()
         @Suppress("MissingPermission")
         tap.start()
-        onDispose {
-            level.stop()
-            tap.stop()
-            vision.setMinFrameInterval(0)
-        }
+    }, stop = {
+        level.stop()
+        tap.stop()
+    })
+    DisposableEffect(Unit) {
+        onDispose { vision.setMinFrameInterval(0) }
     }
 
     // Telemetry and back-off, once a second. The full-rate frame time is remembered so HALF really halves fps.
     var vitals by remember { mutableStateOf(Vitals()) }
     val log = remember { TelemetryLog(context, "livescan") }
-    LaunchedEffect(Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
         val start = SystemClock.elapsedRealtime()
         var fullFrameMs: Double? = null
         var current = VisionRate.FULL
-        while (true) {
-            val battery = telemetry.batteryTemperatureC()
-            val decision = ThermalGovernor.decide(telemetry.thermal.value, battery)
-            val frame = vision.state.value.frame
-            if (current == VisionRate.FULL && frame != null && frame.fps > 0) fullFrameMs = 1000.0 / frame.fps
-            if (decision.rate != current) {
-                Log.i(LOG_TAG, "livescan back-off ${current} -> ${decision.rate} (${decision.reason})")
-                current = decision.rate
-                vision.setMinFrameInterval(ThermalGovernor.minIntervalMs(current, fullFrameMs))
-            }
-            vitals = Vitals(telemetry.appHeapMb(), telemetry.availableSystemMemoryMb(), battery, telemetry.thermalHeadroom(), current, decision.reason)
-            log.append(
-                TelemetrySample(
-                    SystemClock.elapsedRealtime() - start, "livescan", frame?.fps, frame?.modelMs, frame?.sceneMs,
-                    frame?.backend ?: "none", vitals.heapMb, vitals.availMb, battery, telemetry.batteryPercent(),
-                    telemetry.thermal.value, vitals.headroom, current,
+        // Sample only while the screen is in the foreground; the loop is cancelled on pause and
+        // resumes with the same back-off state, so the log has no rows from the background.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val battery = telemetry.batteryTemperatureC()
+                val decision = ThermalGovernor.decide(telemetry.thermal.value, battery)
+                val frame = vision.state.value.frame
+                if (current == VisionRate.FULL && frame != null && frame.fps > 0) fullFrameMs = 1000.0 / frame.fps
+                if (decision.rate != current) {
+                    Log.i(LOG_TAG, "livescan back-off ${current} -> ${decision.rate} (${decision.reason})")
+                    current = decision.rate
+                    vision.setMinFrameInterval(ThermalGovernor.minIntervalMs(current, fullFrameMs))
+                }
+                vitals = Vitals(telemetry.appHeapMb(), telemetry.availableSystemMemoryMb(), battery, telemetry.thermalHeadroom(), current, decision.reason)
+                log.append(
+                    TelemetrySample(
+                        SystemClock.elapsedRealtime() - start, "livescan", frame?.fps, frame?.modelMs, frame?.sceneMs,
+                        frame?.backend ?: "none", vitals.heapMb, vitals.availMb, battery, telemetry.batteryPercent(),
+                        telemetry.thermal.value, vitals.headroom, current,
+                    )
                 )
-            )
-            delay(1000)
+                delay(1000)
+            }
         }
     }
 
