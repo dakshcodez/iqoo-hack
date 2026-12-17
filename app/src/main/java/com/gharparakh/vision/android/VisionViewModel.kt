@@ -21,6 +21,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
+import com.gharparakh.vision.OverlayMapping
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,8 +83,12 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
     val state: StateFlow<VisionUiState> = _state.asStateFlow()
 
-    /** Set by [capture]: receives the next analysed frame and its upright bitmap, on the analysis thread. */
-    @Volatile private var pendingOverlay: ((VisionFrame, Bitmap) -> Unit)? = null
+    /**
+     * Set by [capture]: receives the next analysed frame and its upright bitmap, on the analysis
+     * thread. Whoever takes it first owns the overlay file: the analysis thread with a fresh frame,
+     * or the capture's timeout fallback. Before, both could write the same PNG at once.
+     */
+    private val pendingOverlay = AtomicReference<((VisionFrame, Bitmap) -> Unit)?>(null)
 
     /** True while the thermal governor has paused vision: a frame still in flight is not shown. */
     @Volatile private var paused = false
@@ -90,9 +96,11 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     val analyzer = VisionAnalyzer(classifier, settings, segmenter, detector) { frame, bitmap ->
         if (!paused) _state.update { it.copy(frame = frame) }
         if (bitmap != null) {
-            pendingOverlay?.invoke(frame, bitmap)
-            pendingOverlay = null
-            bitmap.recycle()
+            try {
+                pendingOverlay.getAndSet(null)?.invoke(frame, bitmap)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 
@@ -137,9 +145,12 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         // it, never from the last frame on screen: after a pause or back-off that frame can show
         // another wall. If no fresh frame arrives in time, the photo is saved with no detections.
         val fresh = CompletableDeferred<VisionFrame>()
-        pendingOverlay = { frame, bmp ->
-            writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections)
-            fresh.complete(frame)
+        pendingOverlay.set { frame, bmp ->
+            try {
+                writeOverlay(overlayFile, bmp.width, bmp.height, frame.detections)
+            } finally {
+                fresh.complete(frame)
+            }
         }
         analyzer.wantBitmap = true
         settings.analyseOnce = true
@@ -150,12 +161,17 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     viewModelScope.launch {
-                        val frame = withTimeoutOrNull(FRESH_FRAME_TIMEOUT_MS) { fresh.await() }
+                        var frame = withTimeoutOrNull(FRESH_FRAME_TIMEOUT_MS) { fresh.await() }
                         if (frame == null) {
-                            pendingOverlay = null
-                            analyzer.wantBitmap = false
-                            Log.w(LOG_TAG, "vision capture: no fresh frame in ${FRESH_FRAME_TIMEOUT_MS} ms, saved without detections")
-                            withContext(Dispatchers.IO) { writeOverlay(overlayFile, 480, 640, emptyList()) }
+                            if (pendingOverlay.getAndSet(null) != null) {
+                                // No frame took the overlay: this fallback owns the file.
+                                analyzer.wantBitmap = false
+                                Log.w(LOG_TAG, "vision capture: no fresh frame in ${FRESH_FRAME_TIMEOUT_MS} ms, saved without detections")
+                                withContext(Dispatchers.IO) { writeOverlay(overlayFile, 480, 640, emptyList()) }
+                            } else {
+                                // A frame took it just now and is writing the PNG: wait for it to finish.
+                                frame = withTimeoutOrNull(OVERLAY_WAIT_MS) { fresh.await() }
+                            }
                         }
                         val result = CaptureResult(photo, overlayFile, frame?.detections.orEmpty(), frame?.modelLabel ?: "none", stamp,
                             frame?.scene ?: com.gharparakh.vision.SceneSummary.EMPTY)
@@ -168,7 +184,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
                 override fun onError(e: ImageCaptureException) {
                     Log.w(LOG_TAG, "capture failed", e)
-                    pendingOverlay = null
+                    pendingOverlay.set(null)
                     analyzer.wantBitmap = false
                     _state.update { it.copy(capturing = false, error = e.message) }
                 }
@@ -196,7 +212,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         val res = getApplication<Application>().resources
         val cls = res.getString(if (d.cls == DefectClass.CRACK) R.string.vision_label_crack else R.string.vision_label_damp)
         val where = d.surface?.let { " " + res.getString(R.string.vision_on_surface, res.getString(it.nameRes()).lowercase()) }.orEmpty()
-        return "$cls$where ${(d.score * 100).toInt()}%"
+        return "$cls$where ${OverlayMapping.percent(d.score)}%"
     }
 
     override fun onCleared() {
@@ -216,15 +232,12 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         /** How long a capture waits for a freshly analysed frame (the model takes about 0.2 s on the emulator). */
         const val FRESH_FRAME_TIMEOUT_MS = 3000L
         const val SCENE_INTERVAL_MS = 1000L
+        /** How long a capture waits for the analysis thread to finish an overlay PNG it has started. */
+        const val OVERLAY_WAIT_MS = 2000L
 
         fun colorFor(cls: DefectClass) = when (cls) {
             DefectClass.CRACK -> Color.rgb(255, 82, 82)
             DefectClass.POSSIBLE_DAMP -> Color.rgb(66, 165, 245)
         }
-
-        fun labelFor(d: Detection) = when (d.cls) {
-            DefectClass.CRACK -> "Crack"
-            DefectClass.POSSIBLE_DAMP -> "Possible damp"
-        } + (d.surface?.let { " on ${it.name.lowercase()}" } ?: "") + " ${(d.score * 100).toInt()}%"
     }
 }

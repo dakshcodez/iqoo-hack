@@ -223,14 +223,15 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
 - **Scene context:** two Google models (Apache-2.0) run on their own thread about once a second, on CPU through the LiteRT `Interpreter`. Each defect frame uses the latest result.
   - DeepLabV3+ ADE20K-32 segmenter: wall, floor, ceiling, door, window, cabinet ... per pixel.
   - EfficientDet-Lite0 COCO detector: sink, toilet, fridge, oven, microwave, TV, furniture.
-  - A tile gets no defect score unless it is at least 40% wall, floor or ceiling and less than 30% window, mirror or curtain.
-  - Tiles more than 25% blown out (luma at or above 240) are skipped as well.
+  - A tile gets no crack score unless it is at least 40% wall, floor or ceiling, and no damp score unless it is at least 40% wall or ceiling. Either way it must be less than 30% a named non-surface: window, door, furniture, cabinet, shelf, mirror, curtain, rug, painting, person, or anything outdoor such as sky or a building seen through a window.
+  - Without a fresh mask (none yet, or older than three scene intervals) nothing is judged while the segmenter is loaded; still mode waits for its own scene pass. Without a segmenter, tiles pass ungated and the screen says so.
+  - Tiles more than 25% blown out (luma at or above 240), or with a mean luma below 40 or above 225, are skipped as well.
   - Boxes are labelled with the surface they sit on ("possible crack on wall").
   - The screen lists the items in view, with fixed inspection checks we wrote for each item, in English and Hindi.
 - **Possible damp:** comes from the model. It is always labelled "possible damp", never a diagnosis. The colour-and-texture rule (score capped at 0.5) is the fallback when no damp-capable model is loaded.
 - **Frame filtering:** frames with a Laplacian variance below a threshold are skipped as blurred; low mean brightness suggests the torch.
 - **Temporal smoothing:** a box must match (same class, IoU >= 0.3) in 3 consecutive frames before it is drawn, and is held for 2 frames after it was last seen.
-- **Overlay:** drawn in a Compose `Canvas` over the centre-cropped preview, with label, surface and score. A status line shows fps, model time, scene-model time and the backend that actually compiled.
+- **Overlay:** drawn in a Compose `Canvas` over the centre-cropped preview (`OverlayMapping`, JVM-tested), with label, surface and score; boxes in the cropped margin are hidden. The screen says when nothing is being judged and why. A status line shows fps, model time, scene-model time and the backend that actually compiled.
 - **Capture:** `ImageCapture` saves the full-resolution photo without the overlay, and the overlay is drawn on the matching analysis frame as a separate PNG.
   - One capture becomes a `CRACK` and/or `DAMP_PATCH` finding (or `OTHER` if nothing was detected), with both images as evidence through `MediaFileStore`.
   - The finding note records the surface and the items in view. The temporary files are deleted afterwards.
