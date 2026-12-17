@@ -1,0 +1,201 @@
+package com.gharparakh.vision.android
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.SurfaceRequest
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gharparakh.R
+import com.gharparakh.vision.DefectClass
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * VisionInspect screen (ARCHITECTURE.md 5.3): camera preview with the live overlay, capture,
+ * live/still switch (still is the fallback when live inference is too slow), torch.
+ * Preview and analysis share a 4:3 aspect ratio so overlay boxes line up with the preview.
+ */
+@Composable
+fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state by vm.state.collectAsStateWithLifecycle()
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+
+    if (!granted) {
+        Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.vision_camera_permission))
+            Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.vision_grant))
+            }
+        }
+        return
+    }
+
+    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
+    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build())
+            .build()
+    }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        providerFuture.addListener({
+            provider = providerFuture.get()
+            val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> surfaceRequest = req } }
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                        .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                        .build()
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+                .also { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            provider?.unbindAll()
+            camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, imageCapture)
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { provider?.unbindAll() }
+    }
+    LaunchedEffect(camera, state.torchOn) { camera?.cameraControl?.enableTorch(state.torchOn) }
+
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            DetectionOverlay(state.frame, Modifier.fillMaxSize())
+            StatusLine(state, Modifier.align(Alignment.TopStart))
+        }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!state.modelAvailable) {
+                Text(stringResource(R.string.vision_no_model), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            state.frame?.let { f ->
+                if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
+                if (f.skippedBlur) Text(stringResource(R.string.vision_blurred), style = MaterialTheme.typography.bodySmall)
+                if (f.busyTexture) Text(stringResource(R.string.vision_busy_texture), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = state.live, onClick = { vm.setLive(true) }, label = { Text(stringResource(R.string.vision_mode_live)) })
+                FilterChip(selected = !state.live, onClick = { vm.setLive(false) }, label = { Text(stringResource(R.string.vision_mode_still)) })
+                FilterChip(selected = state.torchOn, onClick = { vm.setTorch(!state.torchOn) }, label = { Text(stringResource(R.string.vision_torch)) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!state.live) {
+                    OutlinedButton(onClick = vm::analyseNow, Modifier.weight(1f).heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.vision_analyse), fontSize = 18.sp)
+                    }
+                }
+                Button(onClick = { vm.capture(imageCapture) }, enabled = !state.capturing, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+                    Text(stringResource(if (state.capturing) R.string.vision_capturing else R.string.vision_capture), fontSize = 18.sp)
+                }
+            }
+            when (state.saveOutcome) {
+                SaveOutcome.SAVED -> state.lastCapture?.let {
+                    Text(stringResource(R.string.vision_captured, it.detections.size), style = MaterialTheme.typography.bodySmall)
+                }
+                SaveOutcome.SIGNED -> Text(stringResource(R.string.vision_save_signed), color = MaterialTheme.colorScheme.error)
+                SaveOutcome.FAILED -> Text(stringResource(R.string.vision_save_failed), color = MaterialTheme.colorScheme.error)
+                null -> Unit
+            }
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(R.string.vision_limits), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Draws boxes over a FILL_CENTER preview: the frame is scaled to cover the view and centred. */
+@Composable
+private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
+    val crack = stringResource(R.string.vision_label_crack)
+    val damp = stringResource(R.string.vision_label_damp)
+    Canvas(modifier) {
+        val f = frame ?: return@Canvas
+        val scale = max(size.width / f.frameWidth, size.height / f.frameHeight)
+        val dx = (size.width - f.frameWidth * scale) / 2
+        val dy = (size.height - f.frameHeight * scale) / 2
+        val paint = android.graphics.Paint().apply {
+            color = android.graphics.Color.WHITE; textSize = 40f; isAntiAlias = true
+            setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK)
+        }
+        for (d in f.detections) {
+            val l = dx + d.box.left * f.frameWidth * scale
+            val t = dy + d.box.top * f.frameHeight * scale
+            val w = d.box.width * f.frameWidth * scale
+            val h = d.box.height * f.frameHeight * scale
+            val color = if (d.cls == DefectClass.CRACK) Color(0xFFFF5252) else Color(0xFF42A5F5)
+            drawRect(color, Offset(l, t), Size(w, h), style = Stroke(width = 6f))
+            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + " ${(d.score * 100).roundToInt()}%"
+            drawContext.canvas.nativeCanvas.drawText(label, l + 8, t + 44, paint)
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(state: VisionUiState, modifier: Modifier) {
+    val f = state.frame ?: return
+    val model = f.modelMs?.let { stringResource(R.string.vision_model_ms, it, f.modelAvgMs ?: it) } ?: "—"
+    Text(
+        stringResource(R.string.vision_status, f.fps.roundToInt(), model, f.backend),
+        color = Color.White, fontSize = 12.sp,
+        modifier = modifier.padding(8.dp).background(Color(0x88000000)).padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
