@@ -32,4 +32,9 @@
     <string name="geo_photo_failed">यह फ़ोटो खुल नहीं सकी।</string>
     <string name="geo_save_signed">यह निरीक्षण पहले ही साइन हो चुका है, इसमें नई समस्याएँ नहीं जोड़ी जा सकतीं। नया निरीक्षण शुरू करें।</string>
     <string name="geo_save_failed">माप सेव नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="geo_ref_card">बैंक कार्ड</string>
+    <string name="geo_ref_marker">छपा हुआ मार्कर 50 mm</string>
+    <string name="geo_marker_searching">छपा हुआ मार्कर ढूँढ रहे हैं…</string>
+    <string name="geo_marker_found">छपा हुआ मार्कर अपने-आप मिल गया। देखें कि पीली रेखा उसके कोनों पर है; खुद कोने चुनने के लिए "फिर से" दबाएँ।</string>
+    <string name="geo_marker_not_found">छपा हुआ मार्कर नहीं मिला। कार्ड या मार्कर के चारों कोनों पर टैप करें।</string>
 </resources>

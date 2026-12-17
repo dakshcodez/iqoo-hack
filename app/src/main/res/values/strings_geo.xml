@@ -33,4 +33,9 @@
     <string name="geo_photo_failed">Could not open that photo.</string>
     <string name="geo_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="geo_save_failed">Could not save the measurement. Try again.</string>
+    <string name="geo_ref_card">Bank card</string>
+    <string name="geo_ref_marker">Printed marker 50 mm</string>
+    <string name="geo_marker_searching">Looking for the printed marker…</string>
+    <string name="geo_marker_found">Printed marker found automatically. Check that the yellow outline sits on its corners; tap Redo to tap them yourself.</string>
+    <string name="geo_marker_not_found">No printed marker found. Tap the four corners of the card or marker.</string>
 </resources>

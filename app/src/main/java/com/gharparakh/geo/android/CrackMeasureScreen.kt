@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,10 +37,13 @@ import androidx.compose.ui.unit.dp
 import com.gharparakh.R
 import com.gharparakh.geo.AutoCrackWidth
 import com.gharparakh.geo.CrackWidth
+import com.gharparakh.geo.MarkerDetector
 import com.gharparakh.geo.PlaneScale
 import com.gharparakh.geo.Pt
 import com.gharparakh.geo.ScaleReference
 import com.gharparakh.geo.WidthEstimate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.min
 
 /** What the measure screen hands back: the estimate, the reference used and the points tapped. */
@@ -64,6 +68,16 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
     val crack = remember { mutableStateListOf<Pt>() }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val luma = remember(photo) { lumaOf(photo) }
+    // null: still looking; true/false: whether the printed marker was found automatically.
+    var autoFound by remember(photo) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(photo) {
+        val found = withContext(Dispatchers.Default) { MarkerDetector.find(luma, photo.width, photo.height) }
+        if (found != null && corners.isEmpty()) {
+            reference = ScaleReference.MARKER_50
+            corners.addAll(found.corners)
+        }
+        autoFound = found != null
+    }
 
     val scale = remember(corners.toList(), reference) {
         if (corners.size == 4) runCatching { PlaneScale(corners.toList(), reference) }.getOrNull() else null
@@ -87,7 +101,7 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ScaleReference.entries.forEach { r ->
-                FilterChip(selected = reference == r, onClick = { reference = r }, label = { Text(r.label) })
+                FilterChip(selected = reference == r, onClick = { reference = r }, label = { Text(stringResource(labelFor(r))) })
             }
         }
         Text(
@@ -100,6 +114,11 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
+        when (autoFound) {
+            null -> Text(stringResource(R.string.geo_marker_searching), style = MaterialTheme.typography.bodySmall)
+            true -> Text(stringResource(R.string.geo_marker_found), style = MaterialTheme.typography.bodySmall)
+            false -> Text(stringResource(R.string.geo_marker_not_found), style = MaterialTheme.typography.bodySmall)
+        }
         Box(
             Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewSize = it }.pointerInput(photo) {
                 detectTapGestures { o ->
@@ -142,6 +161,11 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
         }
         Text(stringResource(R.string.geo_width_limits), style = MaterialTheme.typography.bodySmall)
     }
+}
+
+private fun labelFor(r: ScaleReference) = when (r) {
+    ScaleReference.CARD_ID1 -> R.string.geo_ref_card
+    ScaleReference.MARKER_50 -> R.string.geo_ref_marker
 }
 
 private fun lumaOf(b: Bitmap): FloatArray {
