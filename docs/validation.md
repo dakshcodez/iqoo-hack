@@ -13,11 +13,17 @@ Notes / failures: ...
 
 ## TapSound
 
-_No results yet._
+### TapSound: Kotlin and Python feature parity (2026-12-17, JVM on the dev laptop, Prakartii)
+Setup: `TapFeatureParityTest` runs the Kotlin onset detector and `tapfeat-v1` extractor on `app/src/test/resources/tap/parity.wav` (synthetic taps from `ml/tap/parity_fixture.py`) and compares with `parity_expected.csv`, written by the Python port in `ml/tap/`.
+Result: onset sample indices identical; all 42 features within 1e-6.
+Notes / failures: this checks that training and the app compute the same features. It says nothing about accuracy. No real tap recordings exist yet, so there is **no TapSound accuracy number**.
 
 ## VisionInspect
 
-_No results yet._
+### VisionInspect: crack patch classifier on held-out METU crops (2026-12-17, dev laptop CPU, Prakartii)
+Setup: `ml/vision/train_crack_classifier.py --per-class 6000 --head-epochs 2 --fine-epochs 2 --batch 64`. 12,000 crops from the METU set, random split 9600 train / 1200 val / 1200 test, seed 1234. MobileNetV3-Small, 2 epochs head only, then 2 epochs with the top 40% of the backbone unfrozen. The run was cut off during evaluation; `--eval-only` reloaded the saved model and split and finished it.
+Result: Keras model on the 1200 test crops: 1200 / 1200 correct (592 crack, 608 no crack). LiteRT fp16 on the first 400 test crops: 400 / 400 (XNNPACK, desktop). LiteRT int8 on the same 400: 391 / 400 (97.75%), and only with the plain built-in kernels because XNNPACK refused to prepare it.
+Notes / failures: **This number does not describe real flats.** METU crops are clean bare concrete, and crops from one source photo can land in both train and test, so the split leaks. Tiles, grout lines, paint texture and shadows are not in the data. The app ships the fp16 file. Accuracy on our own phone photos and on-phone latency are still to be measured.
 
 ## TrustReport
 
@@ -48,7 +54,10 @@ Notes / failures: one scan, from a screen, not a printed sticker on a door frame
 
 ## GeoMeasure
 
-_No results yet._
+### GeoMeasure: maths unit tests on synthetic data (2026-12-17, JVM, Prakartii)
+Setup: `GeoTest` checks level angles from gravity vectors, mm-per-metre conversion, the 4-point homography (maps corners exactly, inverse round-trips), the Euclidean distance transform, thinning, and crack width on a synthetic photo of a card and a drawn crack of known width.
+Result: all 12 tests pass.
+Notes / failures: synthetic only. Tilt accuracy against a spirit level and crack width against a feeler gauge on a real wall are not measured yet; until then the app shows width ranges and calls tilt a screening check.
 
 ## VoiceGuide
 
