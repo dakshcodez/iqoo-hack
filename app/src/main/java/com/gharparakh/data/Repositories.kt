@@ -65,6 +65,15 @@ class InspectionRepository(private val db: GharParakhDatabase) {
         )
     }
 
+    /** Records how a room was confirmed (QR now, NFC later). Signed inspections are left unchanged. */
+    suspend fun markRoomTagged(room: FlatRoom, source: TagSource) {
+        db.withTransaction {
+            val inspection = db.inspections().get(room.inspectionId) ?: return@withTransaction
+            if (inspection.status != InspectionStatus.DRAFT || room.tagSource == source) return@withTransaction
+            db.rooms().update(room.copy(tagSource = source))
+        }
+    }
+
     suspend fun latestReport(inspectionId: String): SignedReport? = db.reports().latestForInspection(inspectionId)
 
     /** Records the signed bundle and locks the inspection. After this, findings can no longer be added. */
