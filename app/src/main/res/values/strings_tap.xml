@@ -32,4 +32,5 @@
     <string name="tap_collect_count">%1$d taps saved in %2$s</string>
     <string name="tap_save_signed">This inspection is already signed, so it cannot take new findings. Start a new inspection.</string>
     <string name="tap_save_failed">Could not save the finding. Try again.</string>
+    <string name="tap_mic_silenced">The microphone is being used by another app (a call or voice note?). Tap results are paused until it is free.</string>
 </resources>

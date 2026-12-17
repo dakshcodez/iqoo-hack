@@ -94,6 +94,9 @@ fun TapPanel(
         }
         Text(stringResource(R.string.tap_hint), style = MaterialTheme.typography.bodyMedium)
 
+        if (state.micSilenced) {
+            Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
         VerdictCard(state.spot, state.running)
         state.lastTap?.let { Text(stringResource(R.string.tap_last_tap, verdictText(it.verdict), pct(it.confidence))) }
 

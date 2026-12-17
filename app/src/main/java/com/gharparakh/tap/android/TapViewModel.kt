@@ -74,6 +74,8 @@ data class TapUiState(
     val collected: Int = 0,
     val collectDir: String? = null,
     val error: String? = null,
+    /** True while Android silences our recording (another app holds the mic) or it returns only zeros. */
+    val micSilenced: Boolean = false,
     val saving: Boolean = false,
     /** Result of the last save; cleared when a new tap arrives or a new spot starts. */
     val saveOutcome: SaveOutcome? = null,
@@ -123,7 +125,9 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         val classifier = TapModelStore.load(getApplication())
         val ch = Channel<FloatArray>(capacity = 64)
         blocks = ch
-        val cap = AudioCapture(getApplication(), onBlock = { buf, n ->
+        val cap = AudioCapture(getApplication(), onSilenced = { silenced ->
+            _state.update { it.copy(micSilenced = silenced) }
+        }, onBlock = { buf, n ->
             // Drop blocks rather than block the audio thread if processing falls behind.
             ch.trySend(buf.copyOf(n))
         })
