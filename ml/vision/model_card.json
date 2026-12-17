@@ -7,43 +7,47 @@
   "split_counts": {
     "train": {
       "crack": 20990,
-      "ok": 32437,
-      "damp": 11068
+      "ok": 34102,
+      "damp": 12783
     },
     "val": {
       "crack": 2474,
-      "ok": 3514,
-      "damp": 1290
+      "ok": 3562,
+      "damp": 1350
     },
     "test": {
       "crack": 2184,
-      "ok": 4105,
-      "damp": 1451
+      "ok": 4132,
+      "damp": 1473
     }
   },
-  "train_used": 64495,
+  "train_used": 74661,
   "epochs": {
     "head": 1,
-    "fine": 3
+    "fine": 3,
+    "resumed": 4
   },
+  "oversample": [
+    "mould=3"
+  ],
   "test": {
-    "n": 7740,
-    "accuracy": 0.9278,
+    "n": 7789,
+    "accuracy": 0.9207,
     "confusion_rows_true_cols_pred": [
       [
-        3858,
-        157,
-        90
+        3821,
+        188,
+        123
       ],
       [
-        225,
-        1952,
-        7
+        207,
+        1964,
+        13
       ],
       [
-        74,
-        6,
-        1371
+        77,
+        10,
+        1386
       ]
     ],
     "classes": [
@@ -53,137 +57,158 @@
     ],
     "per_class": {
       "ok": {
-        "n": 4105,
-        "precision": 0.9281,
-        "recall": 0.9398
+        "n": 4132,
+        "precision": 0.9308,
+        "recall": 0.9247
       },
       "crack": {
         "n": 2184,
-        "precision": 0.9229,
-        "recall": 0.8938
+        "precision": 0.9084,
+        "recall": 0.8993
       },
       "damp": {
-        "n": 1451,
-        "precision": 0.9339,
-        "recall": 0.9449
+        "n": 1473,
+        "precision": 0.9106,
+        "recall": 0.9409
       }
     },
     "by_source": {
+      "mould:damp": {
+        "n": 25,
+        "true": "damp",
+        "accuracy": 0.76,
+        "predicted": {
+          "damp": 19,
+          "ok": 6
+        }
+      },
+      "mould:ok": {
+        "n": 27,
+        "true": "ok",
+        "accuracy": 0.9259,
+        "predicted": {
+          "ok": 25,
+          "damp": 2
+        }
+      },
       "polyhaven-scene:ok": {
         "n": 1820,
         "true": "ok",
-        "accuracy": 0.9632,
+        "accuracy": 0.9615,
         "predicted": {
-          "ok": 1753,
-          "damp": 49,
-          "crack": 18
+          "ok": 1750,
+          "damp": 56,
+          "crack": 14
         }
       },
       "polyhaven-scene+crack:crack": {
         "n": 280,
         "true": "crack",
-        "accuracy": 0.9286,
+        "accuracy": 0.9143,
         "predicted": {
-          "crack": 260,
-          "ok": 15,
-          "damp": 5
+          "crack": 256,
+          "ok": 18,
+          "damp": 6
         }
       },
       "polyhaven-scene+damp:damp": {
         "n": 346,
         "true": "damp",
-        "accuracy": 0.8353,
+        "accuracy": 0.8208,
         "predicted": {
-          "damp": 289,
-          "ok": 56,
-          "crack": 1
+          "damp": 284,
+          "ok": 55,
+          "crack": 7
         }
       },
       "polyhaven-tex:ok": {
         "n": 504,
         "true": "ok",
-        "accuracy": 0.9147,
+        "accuracy": 0.9067,
         "predicted": {
-          "ok": 461,
-          "damp": 14,
-          "crack": 29
+          "ok": 457,
+          "damp": 22,
+          "crack": 25
         }
       },
       "polyhaven-tex+crack:crack": {
         "n": 1134,
         "true": "crack",
-        "accuracy": 0.9436,
+        "accuracy": 0.9471,
         "predicted": {
-          "crack": 1070,
-          "ok": 62,
-          "damp": 2
+          "crack": 1074,
+          "ok": 55,
+          "damp": 5
         }
       },
       "polyhaven-tex+damp:damp": {
-        "n": 874,
+        "n": 871,
         "true": "damp",
-        "accuracy": 0.9771,
+        "accuracy": 0.9839,
         "predicted": {
-          "damp": 854,
-          "ok": 16,
-          "crack": 4
+          "damp": 857,
+          "ok": 12,
+          "crack": 2
         }
       },
       "polyhaven-tex+lookalike:ok": {
         "n": 882,
         "true": "ok",
-        "accuracy": 0.9422,
+        "accuracy": 0.9354,
         "predicted": {
-          "ok": 831,
-          "damp": 25,
-          "crack": 26
+          "damp": 34,
+          "ok": 825,
+          "crack": 23
         }
       },
       "sdnetD:crack": {
         "n": 217,
         "true": "crack",
-        "accuracy": 0.7235,
+        "accuracy": 0.7696,
         "predicted": {
-          "crack": 157,
-          "ok": 60
+          "crack": 167,
+          "ok": 49,
+          "damp": 1
         }
       },
       "sdnetD:ok": {
         "n": 422,
         "true": "ok",
-        "accuracy": 0.9147,
+        "accuracy": 0.8578,
         "predicted": {
-          "ok": 386,
-          "crack": 35,
-          "damp": 1
+          "ok": 362,
+          "crack": 54,
+          "damp": 6
         }
       },
       "sdnetD+damp:damp": {
         "n": 108,
         "true": "damp",
-        "accuracy": 0.9815,
+        "accuracy": 0.963,
         "predicted": {
-          "damp": 106,
-          "crack": 1,
-          "ok": 1
+          "damp": 104,
+          "ok": 3,
+          "crack": 1
         }
       },
       "sdnetP:crack": {
         "n": 196,
         "true": "crack",
-        "accuracy": 0.8776,
+        "accuracy": 0.8469,
         "predicted": {
-          "crack": 172,
-          "ok": 24
+          "crack": 166,
+          "ok": 29,
+          "damp": 1
         }
       },
       "sdnetP:ok": {
         "n": 237,
         "true": "ok",
-        "accuracy": 0.9072,
+        "accuracy": 0.8861,
         "predicted": {
-          "ok": 215,
-          "crack": 22
+          "ok": 210,
+          "crack": 25,
+          "damp": 2
         }
       },
       "sdnetP+damp:damp": {
@@ -198,19 +223,19 @@
       "sdnetW:crack": {
         "n": 357,
         "true": "crack",
-        "accuracy": 0.8207,
+        "accuracy": 0.8431,
         "predicted": {
-          "crack": 293,
-          "ok": 64
+          "crack": 301,
+          "ok": 56
         }
       },
       "sdnetW:ok": {
         "n": 240,
         "true": "ok",
-        "accuracy": 0.8833,
+        "accuracy": 0.8,
         "predicted": {
-          "ok": 212,
-          "crack": 27,
+          "ok": 192,
+          "crack": 47,
           "damp": 1
         }
       },
@@ -225,23 +250,23 @@
     }
   },
   "val": {
-    "n": 7278,
-    "accuracy": 0.8996,
+    "n": 7386,
+    "accuracy": 0.8955,
     "confusion_rows_true_cols_pred": [
       [
-        3128,
-        249,
-        137
+        3158,
+        256,
+        148
       ],
       [
-        250,
-        2206,
-        18
+        248,
+        2212,
+        14
       ],
       [
-        64,
-        13,
-        1213
+        94,
+        12,
+        1244
       ]
     ],
     "classes": [
@@ -251,136 +276,154 @@
     ],
     "per_class": {
       "ok": {
-        "n": 3514,
-        "precision": 0.9088,
-        "recall": 0.8902
+        "n": 3562,
+        "precision": 0.9023,
+        "recall": 0.8866
       },
       "crack": {
         "n": 2474,
-        "precision": 0.8938,
-        "recall": 0.8917
+        "precision": 0.8919,
+        "recall": 0.8941
       },
       "damp": {
-        "n": 1290,
-        "precision": 0.8867,
-        "recall": 0.9403
+        "n": 1350,
+        "precision": 0.8848,
+        "recall": 0.9215
       }
     },
     "by_source": {
       "metu:crack": {
         "n": 500,
         "true": "crack",
-        "accuracy": 1.0,
+        "accuracy": 0.998,
         "predicted": {
-          "crack": 500
+          "crack": 499,
+          "ok": 1
         }
       },
       "metu:ok": {
         "n": 500,
         "true": "ok",
-        "accuracy": 0.978,
+        "accuracy": 0.98,
         "predicted": {
-          "ok": 489,
-          "crack": 7,
+          "ok": 490,
+          "crack": 6,
           "damp": 4
         }
       },
       "metu+damp:damp": {
         "n": 122,
         "true": "damp",
-        "accuracy": 0.9836,
+        "accuracy": 1.0,
         "predicted": {
-          "damp": 120,
-          "ok": 2
+          "damp": 122
+        }
+      },
+      "mould:damp": {
+        "n": 57,
+        "true": "damp",
+        "accuracy": 0.6491,
+        "predicted": {
+          "damp": 37,
+          "ok": 20
+        }
+      },
+      "mould:ok": {
+        "n": 48,
+        "true": "ok",
+        "accuracy": 0.9167,
+        "predicted": {
+          "ok": 44,
+          "damp": 4
         }
       },
       "polyhaven-scene:ok": {
         "n": 780,
         "true": "ok",
-        "accuracy": 0.8564,
+        "accuracy": 0.8846,
         "predicted": {
-          "ok": 668,
-          "damp": 59,
-          "crack": 53
+          "ok": 690,
+          "crack": 29,
+          "damp": 61
         }
       },
       "polyhaven-scene+crack:crack": {
         "n": 120,
         "true": "crack",
-        "accuracy": 0.825,
+        "accuracy": 0.8,
         "predicted": {
-          "crack": 99,
-          "ok": 18,
+          "ok": 21,
+          "crack": 96,
           "damp": 3
         }
       },
       "polyhaven-scene+damp:damp": {
         "n": 146,
         "true": "damp",
-        "accuracy": 0.6712,
+        "accuracy": 0.6438,
         "predicted": {
-          "ok": 39,
-          "damp": 98,
-          "crack": 9
+          "damp": 94,
+          "ok": 45,
+          "crack": 7
         }
       },
       "polyhaven-tex:ok": {
         "n": 440,
         "true": "ok",
-        "accuracy": 0.8909,
+        "accuracy": 0.8977,
         "predicted": {
-          "ok": 392,
-          "damp": 26,
-          "crack": 22
+          "ok": 395,
+          "damp": 29,
+          "crack": 16
         }
       },
       "polyhaven-tex+crack:crack": {
         "n": 990,
         "true": "crack",
-        "accuracy": 0.9465,
+        "accuracy": 0.9455,
         "predicted": {
-          "crack": 937,
-          "ok": 39,
-          "damp": 14
+          "crack": 936,
+          "ok": 48,
+          "damp": 6
         }
       },
       "polyhaven-tex+damp:damp": {
-        "n": 760,
+        "n": 763,
         "true": "damp",
-        "accuracy": 0.9671,
+        "accuracy": 0.9607,
         "predicted": {
-          "damp": 735,
-          "ok": 21,
-          "crack": 4
+          "damp": 733,
+          "ok": 25,
+          "crack": 5
         }
       },
       "polyhaven-tex+lookalike:ok": {
         "n": 770,
         "true": "ok",
-        "accuracy": 0.8974,
+        "accuracy": 0.9078,
         "predicted": {
-          "ok": 691,
+          "ok": 699,
           "damp": 46,
-          "crack": 33
+          "crack": 25
         }
       },
       "sdnetD:crack": {
         "n": 107,
         "true": "crack",
-        "accuracy": 0.7103,
+        "accuracy": 0.7477,
         "predicted": {
-          "crack": 76,
-          "ok": 31
+          "crack": 80,
+          "ok": 27
         }
       },
       "sdnetD:ok": {
         "n": 288,
         "true": "ok",
-        "accuracy": 0.8819,
+        "accuracy": 0.8403,
         "predicted": {
-          "ok": 254,
-          "crack": 33,
-          "damp": 1
+          "ok": 242,
+          "crack": 44,
+          "damp": 2
         }
       },
       "sdnetD+damp:damp": {
@@ -394,48 +437,50 @@
       "sdnetP:crack": {
         "n": 328,
         "true": "crack",
-        "accuracy": 0.7805,
+        "accuracy": 0.7561,
         "predicted": {
-          "crack": 256,
-          "ok": 72
+          "crack": 248,
+          "ok": 78,
+          "damp": 2
         }
       },
       "sdnetP:ok": {
         "n": 297,
         "true": "ok",
-        "accuracy": 0.8754,
+        "accuracy": 0.8889,
         "predicted": {
-          "ok": 260,
-          "crack": 36,
+          "ok": 264,
+          "crack": 32,
           "damp": 1
         }
       },
       "sdnetP+damp:damp": {
         "n": 77,
         "true": "damp",
-        "accuracy": 0.974,
+        "accuracy": 0.9481,
         "predicted": {
-          "damp": 75,
-          "ok": 2
+          "damp": 73,
+          "ok": 4
         }
       },
       "sdnetW:crack": {
         "n": 429,
         "true": "crack",
-        "accuracy": 0.7879,
+        "accuracy": 0.8228,
         "predicted": {
-          "ok": 90,
-          "crack": 338,
-          "damp": 1
+          "crack": 353,
+          "ok": 73,
+          "damp": 3
         }
       },
       "sdnetW:ok": {
         "n": 439,
         "true": "ok",
-        "accuracy": 0.8519,
+        "accuracy": 0.7608,
         "predicted": {
-          "ok": 374,
-          "crack": 65
+          "ok": 334,
+          "crack": 104,
+          "damp": 1
         }
       },
       "sdnetW+damp:damp": {
@@ -450,13 +495,13 @@
   },
   "tflite_fp16_vs_keras_on_test": {
     "n": 300,
-    "argmax_agreement": 0.9933,
-    "max_abs_prob_diff": 0.0343
+    "argmax_agreement": 1.0,
+    "max_abs_prob_diff": 0.0497
   },
   "file": {
     "file": "surface_mnv3s_fp16.tflite",
     "bytes": 1903640,
-    "sha256": "505ab6ad9f654b6c347e34aefec2bf3b94e03315ef7796463de1abb808519b24"
+    "sha256": "9b84d0b6cc6fde75f58a9b49b428142a05732a5c61d90fa8c09e796bde6e5838"
   },
   "limits": [
     "Test holds whole SDNET source photos, Poly Haven textures and scenes never seen in training; METU is train/val only.",
@@ -464,5 +509,5 @@
     "Synthetic cracks are drawn; real-crack performance is the sdnet* rows of by_source.",
     "No photos of Indian flats yet. Real performance must be measured on our own labelled phone photos (docs/validation.md)."
   ],
-  "trained_at": "2026-12-17T13:28:57"
+  "trained_at": "2026-12-17T14:16:09"
 }

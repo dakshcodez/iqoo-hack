@@ -98,7 +98,7 @@ class CrackClassifier private constructor(
          * by file name, so a new model under an old name would meet the stale cached copy, fail
          * the hash check and not load (seen on the emulator after an update).
          */
-        const val FILE = "surface_mnv3s_505ab6ad.tflite"
+        const val FILE = "surface_mnv3s_9b84d0b6.tflite"
 
         /**
          * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and
@@ -110,7 +110,7 @@ class CrackClassifier private constructor(
         val INFO = ModelInfo(
             name = "surface-mnv3s",
             version = "20261217",
-            sha256 = "505ab6ad9f654b6c347e34aefec2bf3b94e03315ef7796463de1abb808519b24",
+            sha256 = "9b84d0b6cc6fde75f58a9b49b428142a05732a5c61d90fa8c09e796bde6e5838",
             license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0 and CC0 (docs/licenses.md)",
             source = "ml/vision/train_surface_classifier.py on ml/vision/make_patches.py output (METU, SDNET2018, Roboflow mold, Poly Haven, synthetic)",
         )

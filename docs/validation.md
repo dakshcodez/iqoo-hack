@@ -54,6 +54,23 @@ Notes / failures:
 - On the emulator's virtual room, a blown-out window was marked "possible damp on wall 93%". Two fixes: the app now ignores over-exposed tiles, and glare and bright-window patches were added to training as "ok".
 - No photos of Indian flats yet. On-phone latency is still to be measured on the iQOO Z10.
 
+### VisionInspect: surface model v2 with real mould photos (2026-12-17, dev laptop CPU, Prakartii)
+Setup: patch set v2 has 85,577 patches: the v1 sources, glare and bright-window look-alikes, and the Roboflow "mold" export with its own split. Mould and water-ring photos count as damp and mould-free home photos as ok; real mould rows are oversampled 3x in training. Training resumed from the previous best checkpoint for 4 epochs with the top 75% of the backbone unfrozen; the best validation epoch (1) was kept.
+Result on test (7,789 patches):
+- Accuracy 92.1%.
+- Recall: ok 92.5%, crack 89.9%, damp 94.1%.
+- Real SDNET photos:
+  - wall cracks 301 / 357 (84.3%), clean walls 192 / 240 (80.0%);
+  - deck cracks 167 / 217 (77.0%), clean decks 362 / 422 (85.8%);
+  - pavement cracks 166 / 196 (84.7%), clean pavements 210 / 237 (88.6%).
+- Real mould set, valid and test images together, called damp from the whole image (fp16 LiteRT):
+  - mould photos: 61 / 82 for v2, against 11 / 82 for the previous model;
+  - mould-free home photos: 4 / 75 for v2, against 6 / 75.
+Notes / failures:
+- v2 calls fewer clean SDNET walls ok than the previous model (80.0% against 88.3%). It was still shipped because it is the first model that finds most real mould.
+- The emulator's rendered window still scores damp 0.94 with both models. Not yet checked on a real phone.
+- The mould test split has only 25 + 27 images, so these rates are rough.
+
 ### VisionInspect: scene models on CC0 room panoramas (2026-12-17, dev laptop CPU, Prakartii)
 Setup: EfficientDet-Lite0 (COCO) and DeepLabV3+ ADE20K-32 (both Apache-2.0, Google) run with the TFLite Python interpreter on crops of Poly Haven room panoramas.
 Result:
