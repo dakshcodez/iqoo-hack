@@ -75,6 +75,11 @@ data class Finding(
     val createdAt: Long,
     val modelName: String? = null,
     val modelVersion: String? = null,
+    /**
+     * The type the app first recorded, kept when the user corrects the type, so the report shows
+     * both: what the model or tool said and what the user changed it to. Null if never changed.
+     */
+    val originalType: FindingType? = null,
 )
 
 /** Evidence file attached to a finding. [path] is relative to the app's files directory. */

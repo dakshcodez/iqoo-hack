@@ -24,8 +24,8 @@ class App : Application() {
 class AppContainer(app: Application) {
     val database: GharParakhDatabase = GharParakhDatabase.create(app)
     val inspections = InspectionRepository(database)
-    val findings = FindingRepository(database)
     val mediaStore = MediaFileStore(app.filesDir)
+    val findings = FindingRepository(database, mediaStore)
     val models = ModelRegistry(app)
     val telemetry = Telemetry(app)
     val reports = ReportService(app, inspections, mediaStore)
