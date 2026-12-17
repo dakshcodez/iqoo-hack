@@ -6,6 +6,7 @@ import com.gharparakh.data.GharParakhDatabase
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.MediaFileStore
 import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.report.ReportService
 import com.gharparakh.telemetry.Telemetry
 
 class App : Application() {
@@ -27,4 +28,5 @@ class AppContainer(app: Application) {
     val mediaStore = MediaFileStore(app.filesDir)
     val models = ModelRegistry(app)
     val telemetry = Telemetry(app)
+    val reports = ReportService(app, inspections, mediaStore)
 }
