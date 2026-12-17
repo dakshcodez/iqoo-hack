@@ -29,7 +29,7 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | --- | --- |
 | Scaffold: navigation, Room database, `ModelRunner`, telemetry base | On `main` |
 | TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
-| SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
+| SpatialPin: QR room tags, printable sheet, room list, floor plan with pins | On `main`. QR tags checked on the Galaxy F34; floor plan and PDF plan checked on the emulator. Imported plan images not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
 | VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10; detection quality on real flats not yet measured |
 | GeoMeasure | On `main`: level, flatness, crack width from a card or the printed marker (corners in any order). Not yet measured on a phone |
@@ -246,7 +246,7 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
   - **`flatId`** is derived from the flat label (`FlatIds.fromLabel`), so codes printed for a flat still work when it is inspected again. A scan selects the room in the open inspection and records `tagSource = QR`; another flat's code or an unknown room only shows a message.
   - **Manual:** pick the room from a list.
 - **Final (planned, not built):** NFC on phones with `PackageManager.FEATURE_NFC`. `NfcAdapter.enableReaderMode` reads an NDEF text record carrying the same payload from NTAG213/215 stickers, and a writer screen programs them. It plugs into the same `RoomTagSource` interface as QR, so nothing downstream changes.
-- **Floor plan:** an imported image or a quick room-rectangle editor. Pins are stored as normalised (x, y) on the plan and coloured by type and confidence.
+- **Floor plan:** a schematic drawn from the room list (`inspect/PlanLayout`): one box per room, in room order, in a grid of up to three columns, not to scale. Each finding is a pin numbered as in the report and the PDF (room by room, then by time), coloured by type. A pin is stored on the finding as plan coordinates `planX`, `planY` (0..1 across the whole plan) and goes into report.json as `plan`. Pins the user placed are filled; a finding with no pin is drawn hollow in its room. The user places a pin from the finding's screen with a tap inside its room. The PDF draws the same plan from report.json's rooms, so both match. Planned, not built: importing a photo of the builder's plan, which would need the image in the signed bundle.
 
 ### 5.5 VoiceGuide (P1)
 
