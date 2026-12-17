@@ -1,0 +1,74 @@
+package com.gharparakh.tap
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TapClassifierTest {
+    private val sr = 48_000
+    private val extractor = TapFeatureExtractor(sr)
+
+    @Test
+    fun ruleSeparatesSyntheticRingingFromSyntheticThud() {
+        // Sanity check of the rule's direction only (long + low = hollow). Not an accuracy claim.
+        val rule = RuleClassifier()
+        val thud = extractor.extract(Synth.tap(sr, 3500.0, 3.0, lengthMs = 200.0))
+        val ring = extractor.extract(Synth.tap(sr, 700.0, 40.0, lengthMs = 200.0))
+        assertTrue(rule.pHollow(thud) < TapDecision.SOLID_AT)
+        assertTrue(rule.pHollow(ring) > TapDecision.HOLLOW_AT)
+        assertEquals("1-uncalibrated", rule.modelVersion)
+    }
+
+    @Test
+    fun logisticModelParsesAndScores() {
+        val model = LogisticTapClassifier.parse(
+            """
+            # test model
+            model tap-logreg
+            version 7
+            features ${TapFeatures.VERSION}
+            bias 0.5
+            feature decay_ms 20.0 10.0 2.0
+            """.trimIndent()
+        )
+        assertEquals("7", model.modelVersion)
+        val v = DoubleArray(TapFeatures.NAMES.size)
+        v[TapFeatures.index("decay_ms")] = 20.0
+        assertEquals(sigmoid(0.5), model.pHollow(TapFeatures(v)), 1e-12)
+        v[TapFeatures.index("decay_ms")] = 30.0
+        assertEquals(sigmoid(2.5), model.pHollow(TapFeatures(v)), 1e-12)
+    }
+
+    @Test
+    fun logisticModelRejectsOtherFeatureVersions() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LogisticTapClassifier.parse("features tapfeat-v0\nbias 0")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LogisticTapClassifier.parse("features ${TapFeatures.VERSION}\nfeature not_a_feature 0 1 1")
+        }
+    }
+
+    @Test
+    fun decisionThresholds() {
+        assertEquals(TapVerdict.HOLLOW, TapDecision.decide(0.70).verdict)
+        assertEquals(TapVerdict.SOLID, TapDecision.decide(0.30).verdict)
+        assertEquals(TapVerdict.UNCERTAIN, TapDecision.decide(0.5).verdict)
+        assertEquals(0.9, TapDecision.decide(0.1).confidence, 1e-12)
+    }
+
+    @Test
+    fun spotUsesMedianOfLastThree() {
+        val spot = SpotAccumulator(3)
+        spot.add(0.9)
+        spot.add(0.1)
+        val r = spot.add(0.8)
+        assertEquals(0.8, r.pHollow, 1e-12)
+        assertEquals(3, r.tapCount)
+        val r2 = spot.add(0.2) // window is now 0.1, 0.8, 0.2
+        assertEquals(0.2, r2.pHollow, 1e-12)
+        spot.newSpot()
+        assertEquals(0, spot.count)
+    }
+}
