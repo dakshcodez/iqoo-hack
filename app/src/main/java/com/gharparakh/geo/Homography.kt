@@ -67,6 +67,10 @@ class Homography(private val h: DoubleArray) {
 enum class ScaleReference(val widthMm: Double, val heightMm: Double, val label: String) {
     /** ISO/IEC 7810 ID-1, the size of a bank or credit card. */
     CARD_ID1(85.60, 53.98, "Bank card (ID-1)"),
-    /** Our printed ArUco marker: the black square's outer edge is printed at 50 mm. UNVERIFIED until the print is measured. */
-    ARUCO_50(50.0, 50.0, "Printed marker 50 mm"),
+    /**
+     * Our printed marker, a solid black square 50 mm on a side (docs/print/geo-marker-50mm.svg),
+     * found automatically by [MarkerDetector]. The printed size is UNVERIFIED until measured with
+     * a ruler; printers often scale by a few percent unless "actual size" is chosen.
+     */
+    MARKER_50(50.0, 50.0, "Printed marker 50 mm"),
 }

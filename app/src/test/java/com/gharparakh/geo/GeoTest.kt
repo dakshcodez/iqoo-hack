@@ -7,8 +7,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class GeoTest {
+
+    /** Grey wall with noise, a thin dark crack, and optionally a black square seen in perspective. */
+    private fun scene(w: Int, h: Int, square: List<Pt>?, crack: Boolean): FloatArray {
+        val rnd = java.util.Random(7)
+        val img = FloatArray(w * h) { 175f + rnd.nextGaussian().toFloat() * 6f }
+        if (crack) for (x in 40 until w - 40) {
+            val y = (h * 0.8 + 12 * sin(x / 40.0)).toInt()
+            for (dy in 0..2) img[(y + dy) * w + x] = 60f
+        }
+        if (square != null) {
+            // Fill pixels inside the convex quad (same-side test on all four edges).
+            for (y in 0 until h) for (x in 0 until w) {
+                val px = x + 0.5; val py = y + 0.5
+                var inside = true
+                for (i in 0 until 4) {
+                    val a = square[i]; val b = square[(i + 1) % 4]
+                    if ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x) < 0) { inside = false; break }
+                }
+                if (inside) img[y * w + x] = 25f + rnd.nextGaussian().toFloat() * 4f
+            }
+        }
+        return img
+    }
+
+    @Test
+    fun markerDetectorFindsARotatedSquareInPerspective() {
+        val w = 1600; val h = 1200
+        // Clockwise on screen, rotated about 20 degrees with mild perspective.
+        val truth = listOf(Pt(700.0, 380.0), Pt(980.0, 470.0), Pt(905.0, 760.0), Pt(610.0, 665.0))
+        val found = MarkerDetector.find(scene(w, h, truth, crack = true), w, h)
+        assertNotNull(found)
+        found!!.corners.zip(truth).forEach { (c, t) -> assertTrue("corner $c vs $t", c.dist(t) < 3.0) }
+        assertTrue(found.fill > 0.9)
+        // The detected corners give the right scale: 50 mm square, measured across its diagonal.
+        val s = PlaneScale(found.corners, ScaleReference.MARKER_50)
+        assertEquals(50.0 * sqrt(2.0), s.distanceMm(found.corners[0], found.corners[2]), 0.5)
+    }
+
+    @Test
+    fun markerDetectorIgnoresCracksAndBlankWalls() {
+        val w = 1200; val h = 900
+        assertNull(MarkerDetector.find(scene(w, h, null, crack = true), w, h))
+        assertNull(MarkerDetector.find(scene(w, h, null, crack = false), w, h))
+    }
+
+    @Test
+    fun markerCornersAreOrderedTopLeftClockwise() {
+        val shuffled = listOf(Pt(10.0, 90.0), Pt(90.0, 10.0), Pt(10.0, 10.0), Pt(90.0, 90.0))
+        assertEquals(listOf(Pt(10.0, 10.0), Pt(90.0, 10.0), Pt(90.0, 90.0), Pt(10.0, 90.0)), MarkerDetector.order(shuffled))
+    }
 
     @Test
     fun rotationVectorGivesGravity() {
