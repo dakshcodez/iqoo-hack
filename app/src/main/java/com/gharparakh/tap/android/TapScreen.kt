@@ -98,6 +98,9 @@ fun TapPanel(
             Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
         VerdictCard(state.spot, state.running)
+        if (state.lastClipped) {
+            Text(stringResource(R.string.tap_clipped), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
         state.lastTap?.let { Text(stringResource(R.string.tap_last_tap, verdictText(it.verdict), pct(it.confidence))) }
 
         SpectrogramStrip(vm.spectrogram, state.spectrogramVersion, Modifier.fillMaxWidth().height(120.dp))
