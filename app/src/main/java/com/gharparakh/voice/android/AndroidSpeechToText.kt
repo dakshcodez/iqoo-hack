@@ -96,7 +96,7 @@ class AndroidSpeechToText(private val context: Context) : SpeechToText {
     }
 
     private fun create(): SpeechRecognizer =
-        if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         else SpeechRecognizer.createSpeechRecognizer(context)
 
     private fun best(b: Bundle?): String? =
