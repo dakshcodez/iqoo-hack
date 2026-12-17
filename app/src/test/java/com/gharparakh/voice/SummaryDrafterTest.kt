@@ -94,6 +94,14 @@ class SummaryDrafterTest {
         assertNotNull(LlmSummaryDrafter.check("रसोई में ९ दरारें हैं।", facts))
     }
 
+    @Test fun numberWordsAreCheckedToo() {
+        val facts = TemplateSummaryDrafter.facts(input)
+        assertNotNull(LlmSummaryDrafter.check("There are nine cracks in the kitchen walls.", facts))
+        assertNotNull(LlmSummaryDrafter.check("रसोई में नौ दरारें हैं, इंजीनियर से जाँच कराएँ।", facts))
+        // "a"/"one" is not a count we can check; "do" is an English word, not Hindi "two".
+        assertNull(LlmSummaryDrafter.check("One damp patch was seen. Do get it checked by a plumber.", facts))
+    }
+
     @Test fun llmErrorOrEmptyReplyFallsBack() = runTest {
         assertEquals("template", LlmSummaryDrafter(FakeLlm(error = RuntimeException("oom"))).draft(input, "hi").draft.draftedBy)
         assertEquals("template", LlmSummaryDrafter(FakeLlm("<think>hmm</think>")).draft(input, "en").draft.draftedBy)

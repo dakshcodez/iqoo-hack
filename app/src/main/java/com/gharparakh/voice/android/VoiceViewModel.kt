@@ -10,6 +10,7 @@ import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
 import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.telemetry.LatencyTracker
 import com.gharparakh.voice.FindingFact
 import com.gharparakh.voice.KeywordParser
 import com.gharparakh.voice.LlmParser
@@ -48,6 +49,8 @@ sealed interface VoiceNotice {
     data class Saved(val type: FindingType, val roomName: String) : VoiceNotice
     data object Signed : VoiceNotice
     data object SaveFailed : VoiceNotice
+    /** A finding with no room named and no current room: nothing was saved. */
+    data object NoRoom : VoiceNotice
     data class RoomChanged(val roomName: String) : VoiceNotice
     data object GoTap : VoiceNotice
     data object GoPhoto : VoiceNotice
@@ -61,7 +64,8 @@ data class VoiceUiState(
     val partial: String = "",
     val transcript: String = "",
     val sttLatencyMs: Long? = null,
-    val sttError: String? = null,
+    /** A [android.speech.SpeechRecognizer] error code from the last attempt, or null. */
+    val sttError: Int? = null,
     val parsing: Boolean = false,
     val pending: ParseResult? = null,
     val pendingTranscript: String = "",
@@ -90,6 +94,8 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
 
     private val keyword = KeywordParser()
+    private val sttLatency = LatencyTracker("voice-stt")
+    private val parseLatency = LatencyTracker("voice-parse")
     private var engine: LiteRtLmEngine? = null
     private var inspectionId: String? = null
 
@@ -136,9 +142,10 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
             is SpeechToText.Event.Partial -> _state.update { it.copy(partial = event.text) }
             is SpeechToText.Event.Final -> {
                 _state.update { it.copy(listening = false, partial = "", transcript = event.text, sttLatencyMs = event.latencyMs) }
+                event.latencyMs?.let { sttLatency.record(it.toDouble(), "mode=${_state.value.sttMode} lang=${_state.value.languageTag}") }
                 if (event.text.isNotBlank()) parse(event.text)
             }
-            is SpeechToText.Event.Error -> _state.update { it.copy(listening = false, partial = "", sttError = event.message) }
+            is SpeechToText.Event.Error -> _state.update { it.copy(listening = false, partial = "", sttError = event.code) }
         }
     }
 
@@ -158,7 +165,7 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
         if (llmEngine != null && !llmEngine.loaded) markLlmLoading(true)
         viewModelScope.launch {
             val result = if (llmEngine != null) LlmParser(llmEngine, keyword).parse(text, ctx) else keyword.parse(text, ctx)
-            Log.i(LOG_TAG, "voice parse parser=${result.parser} ${"%.1f".format(result.latencyMs)}ms llmFailure=${result.llmFailure}")
+            parseLatency.record(result.latencyMs, "parser=${result.parser} llmFailure=${result.llmFailure}")
             if (llmEngine != null) markLlmLoading(false, llmEngine.lastLoadMs)
             _state.update { it.copy(parsing = false, pending = result, pendingTranscript = text) }
         }
@@ -200,7 +207,11 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
     private fun save(intent: VoiceIntent.AddFinding, parser: ParserKind) {
         val s = _state.value
         val inspection = inspectionId ?: return
-        val room = s.rooms.firstOrNull { it.code.equals(intent.roomCode, ignoreCase = true) } ?: s.currentRoom ?: return
+        val room = s.rooms.firstOrNull { it.code.equals(intent.roomCode, ignoreCase = true) } ?: s.currentRoom
+        if (room == null) {
+            _state.update { it.copy(notice = VoiceNotice.NoRoom) }
+            return
+        }
         val finding = Finding(
             id = UUID.randomUUID().toString(),
             inspectionId = inspection,

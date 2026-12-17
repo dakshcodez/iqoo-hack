@@ -107,6 +107,7 @@ object IntentValidator {
     fun roomMentioned(room: RoomRef, tokens: List<String>): Boolean {
         if (TextMatch.find(tokens, room.name) != null || TextMatch.find(tokens, room.code) != null) return true
         val code = room.code.uppercase()
+        if (code.startsWith("BR") && TextMatch.findAny(tokens, Glossary.genericRoomWords) != null) return true
         return Glossary.roomKinds.any { (prefix, words) ->
             code.startsWith(prefix) && code.removePrefix(prefix).all(Char::isDigit) && TextMatch.findAny(tokens, words) != null
         }

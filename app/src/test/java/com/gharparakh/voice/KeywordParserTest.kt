@@ -249,4 +249,22 @@ class KeywordParserTest {
         // A loose tile is still a hollow tile: the specific type wins.
         assertEquals(FindingType.HOLLOW_TILE, (k.parseNow("tile is loose in the kitchen", ctx).intent as VoiceIntent.AddFinding).type)
     }
+
+    @Test fun kamraAloneMeansTheCurrentRoom() {
+        assertFinding("is kamre mein seelan hai", FindingType.DAMP_PATCH, room = null)
+        assertFinding("इस कमरे में सीलन है", FindingType.DAMP_PATCH, room = null)
+    }
+
+    @Test fun aNumberedKamraIsABedroom() {
+        assertIntent("doosre kamre mein chalo", VoiceIntent.SetRoom("BR2"))
+    }
+
+    @Test fun theRoomAfterSeIsTheTarget() {
+        assertIntent("kitchen se bedroom 2 mein chalo", VoiceIntent.SetRoom("BR2"))
+    }
+
+    @Test fun splitAcIsNotACrack() {
+        assertTrue(parse("split AC not cooling").intent !is VoiceIntent.AddFinding || (parse("split AC not cooling").intent as VoiceIntent.AddFinding).type != FindingType.CRACK)
+        assertFinding("split in the wall", FindingType.CRACK)
+    }
 }
