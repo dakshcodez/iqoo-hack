@@ -48,4 +48,6 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - **The app names what is in view and shows checks for it** (sink, toilet, door, window ...), using EfficientDet-Lite0 (Apache-2.0, COCO) and the segmenter. The checks are fixed text written by us; the models only choose which ones to show. Taps, switchboards and fans are not recognised; the user inspects them by hand.
 - **Scene models run on their own thread about once a second,** so the slower segmenter never holds up the defect model; each defect frame uses the latest scene result.
 - **Roboflow datasets need an API key.** They were skipped until one is available. The one Roboflow set we use came through its Kaggle mirror, under the stricter of the two licences stated (CC BY 4.0 over CC0).
+- **Vision model files carry their hash in the name** (`surface_mnv3s_<sha8>.tflite`). `ModelRegistry` caches asset models by file name and keeps an old copy after an app update, so a new model under an old name fails the hash check and silently does not load (seen on the emulator). Versioned names avoid it without touching the shared registry; the registry fix is for its owner.
+- **Tiles that are 30% or more window, mirror or curtain get no defect score,** in addition to the 40% structure rule.
 

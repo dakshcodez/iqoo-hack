@@ -82,4 +82,14 @@ class SceneContextTest {
         val gated = ExposureFilter.gate(tiles, FloatArray(tiles.size) { 0.9f }, img)
         for ((i, t) in tiles.withIndex()) assertEquals(if (t.col == 0) 0f else 0.9f, gated[i], 0f)
     }
+
+    @Test
+    fun gateDropsTilesThatAreHalfWindowEvenOnAWall() {
+        val w = 100; val h = 100
+        // Left 40 columns window (9), the rest wall (1).
+        val m = SurfaceMask(w, h, ByteArray(w * h) { i -> if (i % w < 40) 9 else 1 })
+        val tiles = TileGrid(2, 0f).tiles(200, 200)
+        val gated = SurfaceFilter.gate(tiles, FloatArray(tiles.size) { 0.9f }, m)
+        for ((i, t) in tiles.withIndex()) assertEquals(if (t.col == 0) 0f else 0.9f, gated[i], 0f)
+    }
 }

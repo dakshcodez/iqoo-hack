@@ -93,7 +93,12 @@ class CrackClassifier private constructor(
 
     companion object {
         const val SIZE = 224
-        const val FILE = "surface_mnv3s_fp16.tflite"
+        /**
+         * The name carries the first 8 hex digits of the SHA-256. ModelRegistry caches asset models
+         * by file name, so a new model under an old name would meet the stale cached copy, fail
+         * the hash check and not load (seen on the emulator after an update).
+         */
+        const val FILE = "surface_mnv3s_505ab6ad.tflite"
 
         /**
          * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and

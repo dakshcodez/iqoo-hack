@@ -55,6 +55,14 @@ class SurfaceMask(val width: Int, val height: Int, val classes: ByteArray) {
         return if (n == 0) 0f else hit.toFloat() / n
     }
 
+    /** Fraction of pixels in [box] that are glass or fabric: windows, mirrors, curtains. */
+    fun glassFraction(box: NRect): Float {
+        var n = 0
+        var hit = 0
+        forEachPixel(box) { item -> n++; if (item in GLASS) hit++ }
+        return if (n == 0) 0f else hit.toFloat() / n
+    }
+
     /** The most common structural item in [box], or null if there is none. */
     fun dominantStructure(box: NRect): SceneItem? {
         val counts = IntArray(SceneItem.entries.size)
@@ -80,6 +88,8 @@ class SurfaceMask(val width: Int, val height: Int, val classes: ByteArray) {
     }
 }
 
+private val GLASS = setOf(SceneItem.WINDOW, SceneItem.MIRROR, SceneItem.CURTAIN)
+
 /** One detected object, box in normalised frame coordinates. */
 data class SceneObject(val item: SceneItem, val label: String, val score: Float, val box: NRect)
 
@@ -104,11 +114,18 @@ object SurfaceFilter {
      */
     const val MIN_STRUCTURAL = 0.4f
 
+    /**
+     * Tiles that are at least this much window, mirror or curtain get no score either: a hazy
+     * window next to a wall was marked "possible damp" on the emulator. UNVERIFIED value.
+     */
+    const val MAX_GLASS = 0.3f
+
     /** Zeroes [scores] for tiles that are not mostly structure. No mask: scores pass unchanged. */
     fun gate(tiles: List<Tile>, scores: FloatArray, mask: SurfaceMask?): FloatArray {
         if (mask == null) return scores
         return FloatArray(scores.size) { i ->
-            if (mask.structuralFraction(tiles[i].box) >= MIN_STRUCTURAL) scores[i] else 0f
+            val box = tiles[i].box
+            if (mask.structuralFraction(box) >= MIN_STRUCTURAL && mask.glassFraction(box) < MAX_GLASS) scores[i] else 0f
         }
     }
 
