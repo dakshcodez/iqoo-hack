@@ -249,10 +249,14 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
         val roomNames = report.rooms.associate { it.code to it.name }
         report.findings.forEach { f ->
             val type = runCatching { FindingType.valueOf(f.type.uppercase()) }.getOrNull()
+            val changedFrom = f.originalType?.let { o ->
+                val original = runCatching { FindingType.valueOf(o.uppercase()) }.getOrNull()
+                stringResource(R.string.type_changed_from, original?.let { stringResource(it.labelRes()) } ?: o)
+            }
             val colors = MaterialTheme.colorScheme
             ListRowCard(
                 title = type?.let { stringResource(it.labelRes()) } ?: f.type,
-                subtitle = listOfNotNull(roomNames[f.room] ?: f.room, f.surface, f.note.takeIf { it.isNotBlank() }).joinToString(" · "),
+                subtitle = listOfNotNull(roomNames[f.room] ?: f.room, changedFrom, f.surface, f.note.takeIf { it.isNotBlank() }).joinToString(" · "),
                 icon = (type ?: FindingType.OTHER).icon(),
                 accent = colors.onErrorContainer,
                 accentContainer = colors.errorContainer,
