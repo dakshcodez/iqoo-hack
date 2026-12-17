@@ -13,6 +13,13 @@ import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.dsp.PcmAudio
 import com.gharparakh.tap.dsp.Spectrogram
 import com.gharparakh.tap.dsp.Wav
+import com.gharparakh.App
+import com.gharparakh.data.TapLabel
+import com.gharparakh.data.TapSample
+import com.gharparakh.tap.TapFeatures
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.telemetry.LatencyTracker
 import kotlinx.coroutines.Dispatchers
@@ -188,7 +195,9 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             haptics.onResult(e.spot.verdict)
             latest = e
             _state.value.collecting?.takeIf { it.isValid() }?.let { labels ->
-                runCatching { collector?.save(e, labels) }.onFailure { Log.w(LOG_TAG, "tap sample not recorded", it) }
+                runCatching { collector?.save(e, labels) }
+                    .onSuccess { file -> if (file != null) recordSample(file, e, labels) }
+                    .onFailure { Log.w(LOG_TAG, "tap sample not recorded", it) }
             }
         }
         _state.update { st ->
@@ -212,6 +221,32 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             next
         }
     }
+
+    /** Indexes a collected tap in the tap_samples table, next to the WAV and manifest row. */
+    private fun recordSample(file: java.io.File, e: TapEvent, labels: CollectLabels) {
+        val db = (getApplication<Application>() as App).container.database
+        val sample = TapSample(
+            id = UUID.randomUUID().toString(),
+            label = if (labels.label == "hollow") TapLabel.HOLLOW else TapLabel.SOLID,
+            spotId = labels.spot.trim(),
+            surface = labels.surface.trim(),
+            tool = labels.tool.trim(),
+            wavPath = file.absolutePath,
+            featuresJson = featuresJson(e, labels),
+            createdAt = System.currentTimeMillis(),
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { db.tapSamples().insert(sample) }.onFailure { Log.w(LOG_TAG, "tap sample row not written", it) }
+        }
+    }
+
+    private fun featuresJson(e: TapEvent, labels: CollectLabels): String = buildJsonObject {
+        put("version", TapFeatures.VERSION)
+        put("position", labels.position.trim())
+        put("features", buildJsonObject {
+            TapFeatures.NAMES.forEachIndexed { i, n -> put(n, e.features.values[i]) }
+        })
+    }.toString()
 
     override fun onCleared() {
         stop()
