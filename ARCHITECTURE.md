@@ -31,10 +31,11 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
 | SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
-| VisionInspect | On `main`; PR #5 adds the 3-class surface model, scene context (segmenter + household detector) and item checks. CPU; not yet run on the iQOO Z10 |
-| GeoMeasure | In review (PR #3) |
-| VoiceGuide, device audit | In review (PRs #7, #9); placeholder screens on `main` |
-| Live Scan | Branch `livescan/core`; placeholder screen on `main` |
+| VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10; detection quality on real flats not yet measured |
+| GeoMeasure | On `main`: level, flatness, crack width from a card or the printed marker (corners in any order). Not yet measured on a phone |
+| VoiceGuide | On `main`: on-device speech only, keyword parser, Qwen3-0.6B parser and summary draft from a model pack. LLM checked in a release build on the emulator |
+| Device audit | On `main`; run on the iQOO Z10 (see `docs/device-audit.md`) |
+| Live Scan | On `main`: camera, tap and level together, thermal back-off with hysteresis, telemetry CSV. Checked on the emulator, including a simulated hot battery |
 | Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
 | About and limits screen | On `main`: honest limits, the models and rule that actually run (name, version, licence, fingerprint, CPU), privacy |
 

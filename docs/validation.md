@@ -176,6 +176,11 @@ Setup: Live Scan on the emulator's virtual room scene; camera, microphone and ro
 Result: runs without crashing; status shows fps, model and scene times, app heap 22 to 24 MB, battery 25 °C, thermal none, headroom 0.90; a CSV row per second goes to `files/telemetry/`. Emulator speed (1 fps, model 2 to 3.5 s) says nothing about a phone.
 Notes / failures: detection boxes spilled over the controls below the preview (now clipped). The surface model marked the virtual scene's hazy window and wood floor as possible damp, the known false positive on rendered scenes. Not yet run on the iQOO; the 10-minute soak and the thermal back-off under real heat are not measured.
 
+### Live Scan: review fixes on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: debug build of `livescan/core` merged with `main`, on the emulator's virtual scene. A capture at full rate. Home, wait 8 s, back. Battery temperature set with `adb shell dumpsys battery set temp` to 48.0 °C, then 45.5, then 41.5, then reset, with a capture while paused.
+Result: the capture at full rate saved a photo with 2 marked areas from a freshly analysed frame, and the screen said so. No CSV rows were written in the 8 s away, and rows resumed on return. At 48.0 °C vision paused within a second: the banner showed, the boxes went, and the CSV rows logged no fps or model time with `PAUSED`. A capture while paused saved the photo with 0 marked areas, not the old boxes. At 45.5 °C it went to `HALF`, not `FULL` (hysteresis), and at 41.5 °C back to `FULL`. Emulator rate 1 to 3 fps, surface model 590 to 950 ms per frame, scene models about 1.0 to 1.3 s.
+Notes / failures: the first try still logged the last frame's numbers while paused, because a frame already being analysed finished after the pause; frames are now dropped while paused. Battery temperature was simulated; real heat on the iQOO and the 10-minute soak are still to run.
+
 ## Device audit
 
 ### Device audit: in-app audit (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
