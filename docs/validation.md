@@ -120,6 +120,11 @@ Setup: `main` at a8adf52 plus R8 minification, resource shrinking and ABI filter
 Result: release APK 13.4 MB for arm64 (15.8 MB for x86_64). Debug APK 99.5 MB (arm64 + x86_64, not shrunk); for comparison, the debug APK of `livescan/core` (all open branches merged, three ABIs) was 149.6 MB. On the shrunk build every step worked: the crack model loaded and ran on CPU, the tap screen listened, signing produced a .gpr and the Verifier passed all checks (key level SOFTWARE on the emulator, as expected). No crash in logcat.
 Notes / failures: emulator only; to repeat on the Galaxy F34 and the iQOO Z10. Open branches (VoiceGuide's LiteRT-LM in particular) were not part of this check and need a release-build run after they merge. Also found and fixed: the sign screen did not notice a fingerprint added in Settings while the app was open.
 
+### Build: release APK size after every module merged (2026-12-17, dev laptop, Daksh)
+Setup: `main` at 5815a44 (VoiceGuide with LiteRT-LM, VisionInspect scene models, Live Scan and the floor plan merged). `./gradlew assembleRelease`, size from `ls -l`.
+Result: release APK 37,936,067 bytes (37.9 MB) for arm64, up from 13.4 MB in the entry above. The growth is the LiteRT-LM native library and the bundled scene models (wall/floor segmenter, object detector). The Qwen3 model pack (343 MB) is not in the APK.
+Notes / failures: the release build with the LLM was run on the emulator (x86_64) in the VoiceGuide entry; the arm64 APK still has to be installed and run on both phones.
+
 ## About screen
 
 ### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
