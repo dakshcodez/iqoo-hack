@@ -41,7 +41,7 @@
     <string name="tool_live">Live Scan</string>
     <string name="hub_findings">Findings in this room</string>
     <string name="hub_findings_empty">No findings yet. Tap a wall or scan it with the camera.</string>
-    <string name="hub_finish">Finish and sign</string>
+    <string name="hub_finish">Review and sign</string>
 
     <!-- Module screens -->
     <string name="title_tap">TapSound</string>
@@ -202,6 +202,53 @@
     <string name="sheet_pdf_heading">GharParakh room tags: %1$s</string>
     <string name="sheet_pdf_footer">Scan with GharParakh to set the room. Each code holds only the flat and the room, and works offline.</string>
 
+    <!-- Finding detail and review -->
+    <string name="severity_not_set">Severity not set</string>
+    <string name="title_finding">Finding</string>
+    <string name="title_review">Review findings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="source_vision">From the camera</string>
+    <string name="source_tap">From the tap test</string>
+    <string name="source_measure">From GeoMeasure</string>
+    <string name="source_voice">From a voice note</string>
+    <string name="source_manual">Added by hand</string>
+    <string name="finding_model">Model: %1$s</string>
+    <string name="finding_severity_heading">Severity</string>
+    <string name="finding_severity_help">You decide how serious this is. The app never sets severity for you.</string>
+    <string name="finding_type_heading">Type</string>
+    <string name="finding_type_help">Correct it if the app got it wrong.</string>
+    <string name="type_changed_from">Changed from %1$s by the user</string>
+    <string name="finding_type_changed">You changed this from %1$s. The report keeps both, so a reader can see what the app first recorded.</string>
+    <string name="finding_note_heading">Note</string>
+    <string name="finding_note_hint">What you see, exactly where, and anything the builder should know</string>
+    <string name="finding_save_note">Save note</string>
+    <string name="finding_evidence_heading">Evidence</string>
+    <string name="finding_evidence_none">No photo or recording is attached.</string>
+    <string name="finding_show_overlay">Show detection boxes</string>
+    <string name="finding_play_audio">Play the tap recording</string>
+    <string name="finding_hash_photo">Photo fingerprint (SHA-256)</string>
+    <string name="finding_hash_overlay">Overlay fingerprint (SHA-256)</string>
+    <string name="finding_hash_audio">Recording fingerprint (SHA-256)</string>
+    <string name="finding_hash_plan">Floor plan fingerprint (SHA-256)</string>
+    <string name="finding_measurements_heading">Measurements</string>
+    <string name="finding_measure_range">%1$s %2$s (range %3$s to %4$s)</string>
+    <string name="finding_method">Method: %1$s</string>
+    <string name="measure_crack_width">Crack width</string>
+    <string name="measure_tilt">Tilt</string>
+    <string name="measure_flatness">Flatness</string>
+    <string name="finding_delete">Delete finding</string>
+    <string name="finding_delete_title">Delete this finding?</string>
+    <string name="finding_delete_body">Its photos and recordings are removed from this phone too. This cannot be undone.</string>
+    <string name="finding_delete_confirm">Delete</string>
+    <string name="finding_signed_notice">This inspection is signed, so its findings can no longer be changed. Start a new inspection to record changes.</string>
+    <string name="finding_change_refused">The inspection is signed. Nothing was changed.</string>
+    <string name="review_hint">Tap a finding to check its evidence, set its severity, correct it or delete it.</string>
+    <string name="review_all_severity">Every finding has a severity.</string>
+    <string name="review_rooms_clear">No findings in: %1$s</string>
+    <string name="review_stat_no_severity">Severity not set</string>
+    <string name="review_continue">Continue to sign</string>
+    <string name="review_view_signed">View the signed report</string>
+
     <plurals name="rooms_count">
         <item quantity="one">%1$d room</item>
         <item quantity="other">%1$d rooms</item>
@@ -210,4 +257,67 @@
         <item quantity="one">%1$d finding</item>
         <item quantity="other">%1$d findings</item>
     </plurals>
+    <plurals name="review_missing_severity">
+        <item quantity="one">%1$d finding has no severity yet. You can still sign; the report will show it as not set.</item>
+        <item quantity="other">%1$d findings have no severity yet. You can still sign; the report will show them as not set.</item>
+    </plurals>
+    <plurals name="review_uncertain">
+        <item quantity="one">%1$d finding has an uncertain model result (30 to 70%% confidence). Check it by hand before signing.</item>
+        <item quantity="other">%1$d findings have uncertain model results (30 to 70%% confidence). Check them by hand before signing.</item>
+    </plurals>
+
+    <!-- Report PDF copy -->
+    <string name="pdf_title">Inspection report</string>
+    <string name="pdf_period">Inspected %1$s to %2$s</string>
+    <string name="pdf_phone">Phone: %1$s · Android %2$s · GharParakh %3$s</string>
+    <string name="pdf_signed">Signed %1$s</string>
+    <string name="pdf_key_level">Signing key kept in: %1$s (as the signing phone reported it; the Verifier checks this claim)</string>
+    <string name="pdf_hash_label">REPORT HASH (SHA-256)</string>
+    <string name="pdf_not_signed_note">This PDF is a readable copy and is not signed itself. The proof is the .gpr file: open it in GharParakh under Verify a report, and check that the report hash shown there matches the one above.</string>
+    <string name="pdf_made_signer">Made on the signing phone from the signed file.</string>
+    <string name="pdf_made_verifier">Made on %1$s on %2$s, from a file that passed every check.</string>
+    <string name="pdf_summary_heading">Summary</string>
+    <string name="pdf_summary_llm">Drafted on the phone by the on-device language model and confirmed by the inspector.</string>
+    <string name="pdf_summary_template">Drafted from a fixed template and confirmed by the inspector.</string>
+    <string name="pdf_summary_unconfirmed">Not confirmed by the inspector.</string>
+    <string name="pdf_overview_heading">Overview</string>
+    <string name="pdf_tag_qr">room set by QR tag</string>
+    <string name="pdf_tag_nfc">room set by NFC tag</string>
+    <string name="pdf_tag_manual">room chosen by hand</string>
+    <string name="pdf_room_empty">No findings recorded in this room.</string>
+    <string name="pdf_found_by">%1$s</string>
+    <string name="pdf_model">model %1$s</string>
+    <string name="pdf_confidence">confidence %1$d%%</string>
+    <string name="pdf_confidence_uncertain">confidence %1$d%% (uncertain)</string>
+    <string name="pdf_surface">Surface: %1$s</string>
+    <string name="pdf_note">Note: %1$s</string>
+    <string name="pdf_recorded">Recorded %1$s</string>
+    <string name="pdf_photo_missing">Photo not included: it was missing from the file or did not match its listed fingerprint.</string>
+    <string name="pdf_audio">Tap recording %1$s is inside the .gpr file.</string>
+    <string name="pdf_evidence_hashes">EVIDENCE FINGERPRINTS (SHA-256)</string>
+    <string name="pdf_limits_heading">What this report can and cannot show</string>
+    <string name="pdf_models_heading">On-device models used</string>
+    <string name="pdf_footer">GharParakh · %1$s · report hash %2$s … · page %3$d of %4$d</string>
+    <string name="sign_share_pdf">Share PDF copy</string>
+    <string name="pdf_making">Making the PDF…</string>
+    <string name="pdf_failed">Could not make the PDF: %1$s</string>
+    <string name="pdf_share_chooser">Share PDF copy</string>
+    <string name="verify_share_pdf">Share as PDF</string>
+    <string name="verify_pdf_note">The PDF is made from the file that just passed. It is a readable copy; only the .gpr file can be verified.</string>
+
+    <!-- About: models and privacy -->
+    <string name="about_models_heading">What runs on this phone</string>
+    <string name="about_model_backend">Every model runs on the phone\'s CPU. The GPU and NPU are not used yet.</string>
+    <string name="about_model_license">Licence: %1$s</string>
+    <string name="about_model_hash">File fingerprint %1$s …</string>
+    <string name="about_model_missing">The model file is missing from this build, so this check falls back to its simple rule.</string>
+    <string name="about_model_rule">A small rule written in the app’s own code, with no model file.</string>
+    <string name="about_model_vision">Crack detection (camera). Possible damp is a colour rule, not this model.</string>
+    <string name="about_model_vision_note">Trained on public photos of concrete cracks. Not yet tested on photos of Indian flats, so treat boxes as suggestions.</string>
+    <string name="about_model_tap">Hollow-tile check (tap sound)</string>
+    <string name="about_model_tap_uncalibrated">Starting thresholds, not yet fitted on recorded taps. Treat its results as a guide.</string>
+    <string name="about_model_tap_fitted_rule">Thresholds fitted on taps recorded with this app.</string>
+    <string name="about_model_tap_learned">A small model trained on taps recorded with this app.</string>
+    <string name="about_privacy_heading">Privacy</string>
+    <string name="about_privacy_body">The app has no internet permission. Photos, recordings and reports stay in its own storage on this phone until you share a file. Android checks your fingerprint; the app never sees it.</string>
 </resources>

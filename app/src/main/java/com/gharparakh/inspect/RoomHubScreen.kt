@@ -61,14 +61,11 @@ import com.gharparakh.ui.components.ActionTile
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.BigButton
 import com.gharparakh.ui.components.BottomActionBar
-import com.gharparakh.ui.components.ConfidenceChip
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
 import com.gharparakh.ui.components.PagePadding
 import com.gharparakh.ui.components.Pill
 import com.gharparakh.ui.components.SectionHeader
-import com.gharparakh.ui.icon
-import com.gharparakh.ui.labelRes
 import com.gharparakh.ui.roomIcon
 import com.gharparakh.ui.theme.GharParakhTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,6 +123,7 @@ fun RoomHubScreen(
     onMeasure: (roomId: String) -> Unit,
     onVoice: (roomId: String) -> Unit,
     onLiveScan: (roomId: String) -> Unit,
+    onOpenFinding: (findingId: String) -> Unit,
     onFinish: () -> Unit,
 ) {
     val vm = appViewModel(key = inspectionId) { RoomHubViewModel(inspectionId, it.inspections, it.findings) }
@@ -239,7 +237,7 @@ fun RoomHubScreen(
                 }
             }
             items(state.currentFindings, key = { it.id }) { finding ->
-                FindingRow(finding, Modifier.padding(horizontal = PagePadding))
+                FindingRow(finding, onClick = { onOpenFinding(finding.id) }, Modifier.padding(horizontal = PagePadding))
             }
         }
     }
@@ -355,20 +353,4 @@ private fun LiveScanTile(onClick: () -> Unit, modifier: Modifier) {
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
     }
-}
-
-@Composable
-private fun FindingRow(finding: Finding, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val detail = listOfNotNull(finding.surfaceLabel, finding.note.takeIf { it.isNotBlank() }).joinToString(" · ")
-    ListRowCard(
-        title = stringResource(finding.type.labelRes()),
-        subtitle = detail,
-        icon = finding.type.icon(),
-        accent = colors.onErrorContainer,
-        accentContainer = colors.errorContainer,
-        onClick = null,
-        modifier = modifier,
-        trailing = { finding.confidence?.let { ConfidenceChip(it, isDefect = true) } },
-    )
 }

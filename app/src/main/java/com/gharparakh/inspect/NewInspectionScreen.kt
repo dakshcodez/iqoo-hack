@@ -36,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gharparakh.R
@@ -67,7 +66,8 @@ private val LANGUAGES = listOf("en" to R.string.language_en, "hi" to R.string.la
 @Composable
 fun NewInspectionScreen(onBack: () -> Unit, onStarted: (String) -> Unit) {
     val container = appContainer()
-    val context = LocalContext.current
+    // Read in composition so the names follow the current configuration (language).
+    val roomNames = DEFAULT_ROOMS.associate { it.code to stringResource(it.name) }
     val scope = rememberCoroutineScope()
 
     var flatLabel by rememberSaveable { mutableStateOf("") }
@@ -87,7 +87,7 @@ fun NewInspectionScreen(onBack: () -> Unit, onStarted: (String) -> Unit) {
                     onClick = {
                         starting = true
                         val rooms = DEFAULT_ROOMS.filter { it.code in selected }
-                            .map { RoomTemplate(it.code, context.getString(it.name)) }
+                            .map { RoomTemplate(it.code, roomNames.getValue(it.code)) }
                         scope.launch { onStarted(container.inspections.start(flatLabel.trim(), language, rooms)) }
                     },
                 )

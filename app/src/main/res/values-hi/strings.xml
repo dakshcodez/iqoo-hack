@@ -41,7 +41,7 @@
     <string name="tool_live">लाइव स्कैन</string>
     <string name="hub_findings">इस कमरे की खामियाँ</string>
     <string name="hub_findings_empty">अभी तक कोई खामी नहीं। दीवार को ठोकें या कैमरे से स्कैन करें।</string>
-    <string name="hub_finish">पूरा करें और हस्ताक्षर करें</string>
+    <string name="hub_finish">जाँचें और हस्ताक्षर करें</string>
 
     <!-- Module screens -->
     <string name="title_tap">टैपसाउंड</string>
@@ -202,6 +202,53 @@
     <string name="sheet_pdf_heading">GharParakh कमरा टैग: %1$s</string>
     <string name="sheet_pdf_footer">कमरा चुनने के लिए GharParakh से स्कैन करें। हर कोड में सिर्फ़ फ़्लैट और कमरा है, और यह बिना इंटरनेट काम करता है।</string>
 
+    <!-- Finding detail and review -->
+    <string name="severity_not_set">गंभीरता तय नहीं</string>
+    <string name="title_finding">खामी</string>
+    <string name="title_review">खामियों की जाँच</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="source_vision">कैमरे से</string>
+    <string name="source_tap">टैप जाँच से</string>
+    <string name="source_measure">GeoMeasure से</string>
+    <string name="source_voice">आवाज़ नोट से</string>
+    <string name="source_manual">हाथ से जोड़ा गया</string>
+    <string name="finding_model">मॉडल: %1$s</string>
+    <string name="finding_severity_heading">गंभीरता</string>
+    <string name="finding_severity_help">यह कितना गंभीर है, यह आप तय करते हैं। ऐप खुद गंभीरता तय नहीं करता।</string>
+    <string name="finding_type_heading">प्रकार</string>
+    <string name="finding_type_help">अगर ऐप ने गलत पहचाना है तो इसे ठीक करें।</string>
+    <string name="type_changed_from">उपयोगकर्ता ने %1$s से बदला</string>
+    <string name="finding_type_changed">आपने इसे %1$s से बदला है। रिपोर्ट में दोनों रहते हैं, ताकि पढ़ने वाला देख सके कि ऐप ने पहले क्या दर्ज किया था।</string>
+    <string name="finding_note_heading">नोट</string>
+    <string name="finding_note_hint">आप क्या देख रहे हैं, ठीक कहाँ, और बिल्डर को क्या जानना चाहिए</string>
+    <string name="finding_save_note">नोट सहेजें</string>
+    <string name="finding_evidence_heading">सबूत</string>
+    <string name="finding_evidence_none">कोई फ़ोटो या रिकॉर्डिंग जुड़ी नहीं है।</string>
+    <string name="finding_show_overlay">पहचान के बॉक्स दिखाएँ</string>
+    <string name="finding_play_audio">टैप की रिकॉर्डिंग चलाएँ</string>
+    <string name="finding_hash_photo">फ़ोटो का फ़िंगरप्रिंट (SHA-256)</string>
+    <string name="finding_hash_overlay">ओवरले का फ़िंगरप्रिंट (SHA-256)</string>
+    <string name="finding_hash_audio">रिकॉर्डिंग का फ़िंगरप्रिंट (SHA-256)</string>
+    <string name="finding_hash_plan">फ़्लोर प्लान का फ़िंगरप्रिंट (SHA-256)</string>
+    <string name="finding_measurements_heading">माप</string>
+    <string name="finding_measure_range">%1$s %2$s (सीमा %3$s से %4$s)</string>
+    <string name="finding_method">तरीका: %1$s</string>
+    <string name="measure_crack_width">दरार की चौड़ाई</string>
+    <string name="measure_tilt">झुकाव</string>
+    <string name="measure_flatness">समतलता</string>
+    <string name="finding_delete">खामी हटाएँ</string>
+    <string name="finding_delete_title">यह खामी हटाएँ?</string>
+    <string name="finding_delete_body">इसकी फ़ोटो और रिकॉर्डिंग भी इस फ़ोन से हट जाएँगी। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="finding_delete_confirm">हटाएँ</string>
+    <string name="finding_signed_notice">इस जाँच पर हस्ताक्षर हो चुके हैं, इसलिए इसकी खामियाँ अब बदली नहीं जा सकतीं। बदलाव दर्ज करने के लिए नई जाँच शुरू करें।</string>
+    <string name="finding_change_refused">इस जाँच पर हस्ताक्षर हो चुके हैं। कुछ नहीं बदला गया।</string>
+    <string name="review_hint">किसी खामी पर टैप करके उसका सबूत देखें, गंभीरता तय करें, उसे ठीक करें या हटाएँ।</string>
+    <string name="review_all_severity">हर खामी की गंभीरता तय है।</string>
+    <string name="review_rooms_clear">इनमें कोई खामी नहीं: %1$s</string>
+    <string name="review_stat_no_severity">गंभीरता तय नहीं</string>
+    <string name="review_continue">हस्ताक्षर के लिए आगे बढ़ें</string>
+    <string name="review_view_signed">हस्ताक्षरित रिपोर्ट देखें</string>
+
     <plurals name="rooms_count">
         <item quantity="one">%1$d कमरा</item>
         <item quantity="other">%1$d कमरे</item>
@@ -210,4 +257,67 @@
         <item quantity="one">%1$d खामी</item>
         <item quantity="other">%1$d खामियाँ</item>
     </plurals>
+    <plurals name="review_missing_severity">
+        <item quantity="one">%1$d खामी की गंभीरता अभी तय नहीं है। आप फिर भी हस्ताक्षर कर सकते हैं; रिपोर्ट में यह "तय नहीं" दिखेगी।</item>
+        <item quantity="other">%1$d खामियों की गंभीरता अभी तय नहीं है। आप फिर भी हस्ताक्षर कर सकते हैं; रिपोर्ट में ये "तय नहीं" दिखेंगी।</item>
+    </plurals>
+    <plurals name="review_uncertain">
+        <item quantity="one">%1$d खामी पर मॉडल का नतीजा अनिश्चित है (30 से 70%% भरोसा)। हस्ताक्षर से पहले इसे हाथ से जाँचें।</item>
+        <item quantity="other">%1$d खामियों पर मॉडल के नतीजे अनिश्चित हैं (30 से 70%% भरोसा)। हस्ताक्षर से पहले इन्हें हाथ से जाँचें।</item>
+    </plurals>
+
+    <!-- Report PDF copy -->
+    <string name="pdf_title">निरीक्षण रिपोर्ट</string>
+    <string name="pdf_period">निरीक्षण %1$s से %2$s तक</string>
+    <string name="pdf_phone">फ़ोन: %1$s · Android %2$s · GharParakh %3$s</string>
+    <string name="pdf_signed">हस्ताक्षर %1$s</string>
+    <string name="pdf_key_level">हस्ताक्षर की कुंजी यहाँ रखी गई: %1$s (जैसा हस्ताक्षर करने वाले फ़ोन ने बताया; Verifier इस दावे की जाँच करता है)</string>
+    <string name="pdf_hash_label">रिपोर्ट हैश (SHA-256)</string>
+    <string name="pdf_not_signed_note">यह PDF पढ़ने के लिए एक प्रति है, इस पर खुद हस्ताक्षर नहीं है। प्रमाण .gpr फ़ाइल है: उसे GharParakh में \"रिपोर्ट सत्यापित करें\" में खोलें, और देखें कि वहाँ दिखा रिपोर्ट हैश ऊपर वाले से मिलता है।</string>
+    <string name="pdf_made_signer">हस्ताक्षर करने वाले फ़ोन पर, हस्ताक्षरित फ़ाइल से बनाई गई।</string>
+    <string name="pdf_made_verifier">%1$s पर %2$s को, उस फ़ाइल से बनाई गई जो हर जाँच में सही निकली।</string>
+    <string name="pdf_summary_heading">सारांश</string>
+    <string name="pdf_summary_llm">फ़ोन पर चलने वाले भाषा मॉडल ने लिखा और निरीक्षक ने पुष्टि की।</string>
+    <string name="pdf_summary_template">तय ढाँचे से लिखा गया और निरीक्षक ने पुष्टि की।</string>
+    <string name="pdf_summary_unconfirmed">निरीक्षक ने पुष्टि नहीं की।</string>
+    <string name="pdf_overview_heading">एक नज़र में</string>
+    <string name="pdf_tag_qr">कमरा QR टैग से चुना गया</string>
+    <string name="pdf_tag_nfc">कमरा NFC टैग से चुना गया</string>
+    <string name="pdf_tag_manual">कमरा हाथ से चुना गया</string>
+    <string name="pdf_room_empty">इस कमरे में कोई कमी दर्ज नहीं हुई।</string>
+    <string name="pdf_found_by">%1$s</string>
+    <string name="pdf_model">मॉडल %1$s</string>
+    <string name="pdf_confidence">भरोसा %1$d%%</string>
+    <string name="pdf_confidence_uncertain">भरोसा %1$d%% (पक्का नहीं)</string>
+    <string name="pdf_surface">सतह: %1$s</string>
+    <string name="pdf_note">नोट: %1$s</string>
+    <string name="pdf_recorded">दर्ज %1$s</string>
+    <string name="pdf_photo_missing">फ़ोटो शामिल नहीं: वह फ़ाइल में नहीं थी या उसका फ़िंगरप्रिंट सूची से नहीं मिला।</string>
+    <string name="pdf_audio">टैप की रिकॉर्डिंग %1$s .gpr फ़ाइल के अंदर है।</string>
+    <string name="pdf_evidence_hashes">सबूत के फ़िंगरप्रिंट (SHA-256)</string>
+    <string name="pdf_limits_heading">यह रिपोर्ट क्या दिखा सकती है और क्या नहीं</string>
+    <string name="pdf_models_heading">फ़ोन पर चले मॉडल</string>
+    <string name="pdf_footer">GharParakh · %1$s · रिपोर्ट हैश %2$s … · पेज %3$d / %4$d</string>
+    <string name="sign_share_pdf">PDF प्रति भेजें</string>
+    <string name="pdf_making">PDF बन रही है…</string>
+    <string name="pdf_failed">PDF नहीं बन सकी: %1$s</string>
+    <string name="pdf_share_chooser">PDF प्रति भेजें</string>
+    <string name="verify_share_pdf">PDF के रूप में भेजें</string>
+    <string name="verify_pdf_note">PDF उसी फ़ाइल से बनती है जो अभी जाँच में सही निकली। यह पढ़ने की प्रति है; जाँच सिर्फ़ .gpr फ़ाइल की हो सकती है।</string>
+
+    <!-- About: models and privacy -->
+    <string name="about_models_heading">इस फ़ोन पर क्या चलता है</string>
+    <string name="about_model_backend">हर मॉडल फ़ोन के CPU पर चलता है। GPU और NPU का अभी उपयोग नहीं होता।</string>
+    <string name="about_model_license">लाइसेंस: %1$s</string>
+    <string name="about_model_hash">फ़ाइल फ़िंगरप्रिंट %1$s …</string>
+    <string name="about_model_missing">इस बिल्ड में मॉडल फ़ाइल नहीं है, इसलिए यह जाँच अपने सरल नियम पर चलती है।</string>
+    <string name="about_model_rule">ऐप के अपने कोड में लिखा एक छोटा नियम, कोई मॉडल फ़ाइल नहीं।</string>
+    <string name="about_model_vision">दरार की पहचान (कैमरा)। संभावित सीलन रंग के एक नियम से है, इस मॉडल से नहीं।</string>
+    <string name="about_model_vision_note">कंक्रीट की दरारों की सार्वजनिक फ़ोटो पर सिखाया गया। भारतीय फ़्लैटों की फ़ोटो पर अभी परखा नहीं गया, इसलिए बॉक्स को सुझाव मानें।</string>
+    <string name="about_model_tap">खोखली टाइल जाँच (टैप की आवाज़)</string>
+    <string name="about_model_tap_uncalibrated">शुरुआती सीमाएँ, रिकॉर्ड किए गए टैप पर अभी मिलाई नहीं गईं। नतीजों को सिर्फ़ संकेत मानें।</string>
+    <string name="about_model_tap_fitted_rule">सीमाएँ इस ऐप से रिकॉर्ड किए गए टैप पर मिलाई गई हैं।</string>
+    <string name="about_model_tap_learned">इस ऐप से रिकॉर्ड किए गए टैप पर सिखाया गया एक छोटा मॉडल।</string>
+    <string name="about_privacy_heading">निजता</string>
+    <string name="about_privacy_body">ऐप के पास इंटरनेट की अनुमति नहीं है। फ़ोटो, रिकॉर्डिंग और रिपोर्ट इसी फ़ोन पर ऐप की अपनी जगह में रहती हैं, जब तक आप कोई फ़ाइल न भेजें। फ़िंगरप्रिंट Android जाँचता है; ऐप उसे कभी नहीं देखता।</string>
 </resources>

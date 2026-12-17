@@ -28,13 +28,15 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | Part | State |
 | --- | --- |
 | Scaffold: navigation, Room database, `ModelRunner`, telemetry base | On `main` |
-| TrustReport: sign, bundle, verify, tamper test | On `main`, checked on the Galaxy F34. PDF not built |
+| TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
 | SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
 | VisionInspect | On `main`. Crack model on CPU; not yet run on the iQOO Z10 |
 | GeoMeasure | In review (PR #3) |
-| VoiceGuide, Live Scan, device audit | Placeholder screens |
-| Review screen, About/Models screen | Not built |
+| VoiceGuide, device audit | In review (PRs #7, #9); placeholder screens on `main` |
+| Live Scan | Branch `livescan/core`; placeholder screen on `main` |
+| Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
+| About and limits screen | On `main`: honest limits, the models and rule that actually run (name, version, licence, fingerprint, CPU), privacy |
 
 ## 2. Stack
 
@@ -130,7 +132,6 @@ signature.json       signature, public key, attestation chain, metadata
 media/<sha256>.jpg   evidence photos (no overlay)
 media/<sha256>.png   overlay images
 media/<sha256>.wav   tap clips
-report.pdf           human-readable copy (not signed; it carries the report hash and a QR)
 ```
 
 **`report.json`** (schema version 1):
@@ -147,7 +148,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
   "language": "en",
   "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual"}],
   "findings": [{
-    "id": "uuid", "room": "BR2", "type": "hollow_tile", "source": "tap",
+    "id": "uuid", "room": "BR2", "type": "hollow_tile", "originalType": "other (only if the user changed the type)", "source": "tap",
     "confidence": 0.82, "severity": "medium", "surface": "north wall",
     "plan": {"x": 0.31, "y": 0.64}, "note": "near window",
     "createdAt": "...", "model": "tap-rule-v1",
@@ -180,7 +181,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
      "signedAt": "ISO-8601"
    }
    ```
-5. Zip the bundle, generate the PDF, and offer to share. (PDF: not built yet.)
+5. Zip the bundle, make the PDF copy from it, and offer to share either.
 6. Delete the key. The public key and chain are in `signature.json`, so no key ever signs a second report.
 
 Key generation tries StrongBox (when the phone has it), then the TEE, then the TEE without attestation as a last resort; the verifier warns in that last case. Measured on the Galaxy F34: Class 3 fingerprint, no StrongBox, TEE key in 317 ms, chain of 5 to Google's root (`docs/validation.md`). UNVERIFIED on the iQOO Z10.
@@ -195,7 +196,12 @@ Key generation tries StrongBox (when the phone has it), then the TEE, then the T
 
 **Tamper demo.** The Verifier has a "View raw report" screen with an explicit "Edit (for tamper test)" action that changes one character in its own copy and then re-runs verification.
 
-**PDF.** Built with Android `PdfDocument` from the same data, grouped room by room, including photos, measurements with ranges, confidences, the disclaimer, the payload hash and a QR of the hash. The PDF is a convenience copy. Only the bundle is verifiable.
+**PDF.** A readable copy for people without the app (the builder, a bank, a lawyer), built with Android `PdfDocument` in the report's language:
+- Contents: the flat and the phone; a box with the signing time, the claimed key level, the full report hash and a QR of it; the summary; counts by severity; then room by room every finding with severity, source, model and confidence (30 to 70% marked uncertain), a changed type, note, measurements with range and method, photos with their detection overlay, and evidence hashes; finally the honest limits and the models used.
+- **Made from the bundle, never from the database** (`PdfSourceReader`), so it shows exactly what was signed. report.json must hash to `payloadSha256`, and an image whose hash differs from its listing is left out with a note.
+- **Kept beside the bundle, not inside it** (`reports/<name>.pdf`). An unsigned file inside a valid bundle could be edited while the Verifier still says Valid.
+- The signing phone makes it right after signing (or later on request). The Verifier offers "Share as PDF" only for a file that passed every check, re-reads the file, and refuses if report.json no longer hashes to the value it just verified. The PDF says which phone made it.
+- It is not signed and says so, pointing to the `.gpr` file and the hash to compare. Photos are drawn at about 130 dpi because `PdfDocument` stores images losslessly.
 
 ### 5.3 VisionInspect (P0)
 
@@ -288,7 +294,7 @@ fun interface ModelLoader { fun load(modelFile: File, info: ModelInfo, preferred
 ```
 Inspection(id, flatLabel, startedAt, endedAt?, language, appVersion, deviceModel, status[draft|signed])
 Room(id, inspectionId, code, name, tagSource[nfc|qr|manual]?, floorPlanPath?)
-Finding(id, roomId, type, severity, confidence?, source[vision|tap|voice|manual|measure],
+Finding(id, roomId, type, originalType?, severity, confidence?, source[vision|tap|voice|manual|measure],
         planX?, planY?, surfaceLabel?, note, createdAt, modelName?, modelVersion?)
 Media(id, findingId, kind[photo|overlay|audio|plan], path, sha256, createdAt)
 Measurement(id, findingId, kind[crack_width|tilt|flatness], value, unit, low, high, method)
@@ -298,11 +304,14 @@ TapSample(id, label?, spotId, surface, tool, wavPath, features, createdAt)   // 
 
 - Finding types: `crack`, `hollow_tile`, `damp_patch`, `uneven_surface`, `finish_defect`, `other`.
 - Severity (`low`, `medium`, `high`) is set by the user. The app may suggest one but never finalises it.
-- Once an inspection is signed it is read-only. Further changes need a new inspection, which produces a new report.
+- The user may correct a finding's type. The type the app first recorded is kept in `originalType` and written to `report.json`, so a model's name and confidence are never shown next to a type the model did not report as if it had.
+- Once an inspection is signed it is read-only: `FindingRepository` refuses adds, edits and deletes. Further changes need a new inspection, which produces a new report.
+- Deleting a finding removes its media and measurement rows (foreign keys cascade) and any evidence file no other finding uses (files are named by hash, so one photo can back two findings).
+- Schema changes ship with a Room migration (version 2 added `originalType`), so inspections already on a phone survive an update.
 
 ## 8. Screens
 
-Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Review (edit findings, confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
+Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Finding (evidence with overlay toggle and evidence hashes, playback of tap audio, measurements, model and confidence; set severity, correct type, edit note, delete) → Review (every finding room by room; counts findings without severity and with uncertain model results; never blocks signing; confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
 
 ## 9. Device audit
 
@@ -335,5 +344,6 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |
+| Repository rules and model loading | Instrumented tests (`app/src/androidTest`) on the emulator or a phone: review edits, original type, delete with shared evidence files, refusals after signing, stale model copy replaced |
 | Keystore, biometric, camera, mic, QR | Manual checks on both phones, logged in `docs/validation.md` |
 | Live Scan stability | 10-minute soak on the iQOO Z10: crashes, peak memory, temperature, fps |

@@ -38,6 +38,7 @@ object ReportBuilder {
                     id = f.id,
                     room = roomCodes[f.roomId] ?: "?",
                     type = f.type.name.lowercase(),
+                    originalType = f.originalType?.name?.lowercase(),
                     source = f.source.name.lowercase(),
                     confidence = f.confidence,
                     severity = f.severity?.name?.lowercase(),

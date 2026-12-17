@@ -15,6 +15,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | OpenCV (not used) | 5.1.0 | Apache-2.0 | Was planned for markers and crack width; GeoMeasure does this in its own Kotlin instead. Still in the version catalog, not on the classpath |
 | LiteRT-LM Android (`com.google.ai.edge.litertlm:litertlm-android`) | 0.20.1 | Apache-2.0 (POM and bundled `LICENSE`) | VoiceGuide on-device LLM runtime (CPU). Brings `litert-gpu` 2.4.1 (Apache-2.0), Gson 2.14.0 (Apache-2.0) and kotlin-reflect (Apache-2.0) as dependencies; its AAR manifest asks for no permissions |
 | JUnit 4 | 4.13.2 | EPL-1.0 | JVM unit tests (test scope only, not shipped) |
+| AndroidX Test runner, ext-junit | 1.7.0, 1.3.0 | Apache-2.0 | Instrumented tests on the emulator or a phone (test scope only, not shipped) |
 
 ### Training and tooling (off the phone, not shipped)
 
