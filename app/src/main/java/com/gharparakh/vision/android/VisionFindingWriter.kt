@@ -65,6 +65,10 @@ class VisionFindingWriter(
                     FindingType.CRACK, best.score,
                     "Camera: possible crack$where in ${dets.size} area(s), best score ${pct(best)}$inView", best,
                 )
+                DefectClass.POSSIBLE_FLAKING -> finding(
+                    FindingType.FINISH_DEFECT, best.score,
+                    "Camera: possible peeling paint or broken plaster$where (surface model, not a diagnosis), score ${pct(best)}$inView", best,
+                )
                 DefectClass.POSSIBLE_DAMP -> {
                     val how = if (best.source.startsWith(DampHeuristic.SOURCE)) "colour heuristic" else "surface model"
                     finding(

@@ -32,6 +32,12 @@ enum class DefectClass(val findingType: String) {
     CRACK("crack"),
     /** Never a diagnosis: the UI always says "possible damp" (CLAUDE.md honest limits). */
     POSSIBLE_DAMP("damp_patch"),
+    /**
+     * Peeling paint or broken (spalled) plaster, from the 4-class surface model. Saved as a finish
+     * defect. Like damp it is "possible": flaking paint usually has a cause (seepage, poor surface
+     * preparation) that the camera cannot see.
+     */
+    POSSIBLE_FLAKING("finish_defect"),
 }
 
 /** One thing drawn on the overlay. */

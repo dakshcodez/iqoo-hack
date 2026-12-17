@@ -67,6 +67,8 @@ class VisionSettings {
     @Volatile var crackThreshold: Float = 0.6f
     /** Model damp probability for a "possible damp" tile. UNVERIFIED: the model saw only drawn stains. */
     @Volatile var dampThreshold: Float = 0.7f
+    /** Model probability for a "possible peeling or broken plaster" tile. UNVERIFIED on our phones. */
+    @Volatile var flakingThreshold: Float = 0.7f
     /** Frames with a Laplacian variance below this are skipped. UNVERIFIED: tune on the iQOO Z10. */
     @Volatile var blurThreshold: Double = 40.0
     @Volatile var dampEnabled: Boolean = true
@@ -193,6 +195,14 @@ class VisionAnalyzer(
                     wholeDamp = TileMerger.isWholeViewDamp(wet, settings.dampThreshold, dampJudged)
                     // A patch must stand out from clean wall around it; a whole view of "damp" is the wall's colour or the light.
                     if (!wholeDamp) raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
+                }
+                if (classifier.hasFlaking) {
+                    val flake = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].flaking }, surfaces, DefectClass.POSSIBLE_FLAKING), img)
+                    val flakeJudged = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, ones, surfaces, DefectClass.POSSIBLE_FLAKING), img).count { it > 0f }
+                    // Same rule as damp: a whole view scoring "flaking" is the wall's texture, not a patch.
+                    if (!TileMerger.isWholeViewDamp(flake, settings.flakingThreshold, flakeJudged)) {
+                        raw += TileMerger.merge(tiles, flake, settings.flakingThreshold, DefectClass.POSSIBLE_FLAKING, modelLabel, dropBusy = false)
+                    }
                 }
             }
             // The heuristic is the fallback when no model scores damp (rule 4).

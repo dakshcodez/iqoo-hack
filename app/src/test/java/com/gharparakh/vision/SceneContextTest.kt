@@ -184,4 +184,10 @@ class SceneContextTest {
         // A short interval never makes the limit shorter than MIN_MAX_AGE_MS.
         assertEquals(SceneGate.MIN_MAX_AGE_MS, SceneGate.maxAgeMs(100))
     }
+
+    @Test
+    fun flakingIsJudgedOnWallsAndCeilingsOnly() {
+        assertEquals(SurfaceFilter.surfacesFor(DefectClass.POSSIBLE_DAMP), SurfaceFilter.surfacesFor(DefectClass.POSSIBLE_FLAKING))
+        assertFalse(SceneItem.FLOOR in SurfaceFilter.surfacesFor(DefectClass.POSSIBLE_FLAKING))
+    }
 }

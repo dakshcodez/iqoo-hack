@@ -44,6 +44,10 @@ class CrackClassifier private constructor(
     var hasDamp: Boolean = false
         private set
 
+    /** True when the model also scores peeling paint or broken plaster (4-class model). Known after the first [scores] call. */
+    var hasFlaking: Boolean = false
+        private set
+
     /** Probability of a crack in [patch]. Not thread-safe. */
     fun classify(patch: Bitmap): Float = scores(patch).crack
 
@@ -65,7 +69,8 @@ class CrackClassifier private constructor(
 
     private fun toScores(out: FloatArray): PatchScores = if (out.size >= 3) {
         hasDamp = true
-        PatchScores(ok = out[0], crack = out[1], damp = out[2])
+        hasFlaking = out.size >= 4
+        PatchScores(ok = out[0], crack = out[1], damp = out[2], flaking = if (out.size >= 4) out[3] else 0f)
     } else {
         PatchScores(ok = 1f - out[0], crack = out[0], damp = 0f)
     }
@@ -140,4 +145,4 @@ class CrackClassifier private constructor(
 }
 
 /** Softmax scores of one patch. They sum to 1 for the 3-class model. */
-data class PatchScores(val ok: Float, val crack: Float, val damp: Float)
+data class PatchScores(val ok: Float, val crack: Float, val damp: Float, val flaking: Float = 0f)

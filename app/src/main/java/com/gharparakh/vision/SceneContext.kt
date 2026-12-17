@@ -167,6 +167,8 @@ object SurfaceFilter {
     fun surfacesFor(cls: DefectClass): Set<SceneItem> = when (cls) {
         DefectClass.CRACK -> STRUCTURE
         DefectClass.POSSIBLE_DAMP -> WALL_OR_CEILING
+        // Peeling paint and spalled plaster were only trained on wall and ceiling photos (BD3).
+        DefectClass.POSSIBLE_FLAKING -> WALL_OR_CEILING
     }
 
     /** True when [box] is mostly a surface [cls] is judged on and not much of anything else. */
