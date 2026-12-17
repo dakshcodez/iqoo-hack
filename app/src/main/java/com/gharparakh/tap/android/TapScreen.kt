@@ -1,0 +1,236 @@
+package com.gharparakh.tap.android
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gharparakh.R
+import com.gharparakh.ui.theme.ResultColors
+import com.gharparakh.tap.TapResult
+import com.gharparakh.tap.TapVerdict
+import kotlin.math.roundToInt
+
+/**
+ * Tap test panel (ARCHITECTURE.md 5.1), shown inside the app scaffold by com.gharparakh.tap.TapScreen.
+ * Large targets for one-handed use: the other hand holds the coin. A long press on the model line
+ * reveals the hidden training-data recorder.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TapPanel(
+    vm: TapViewModel = viewModel(),
+    modifier: Modifier = Modifier,
+) {
+    var showCollect by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val state by vm.state.collectAsStateWithLifecycle()
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+
+    // Listening is tied to this screen being shown.
+    DisposableEffect(granted) {
+        if (granted) {
+            @Suppress("MissingPermission")
+            vm.start()
+        }
+        onDispose { vm.stop() }
+    }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (!granted) {
+            Text(stringResource(R.string.tap_mic_permission))
+            Button(onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.tap_grant))
+            }
+            return@Column
+        }
+        Text(stringResource(R.string.tap_hint), style = MaterialTheme.typography.bodyMedium)
+
+        VerdictCard(state.spot, state.running)
+        state.lastTap?.let { Text(stringResource(R.string.tap_last_tap, verdictText(it.verdict), pct(it.confidence))) }
+
+        SpectrogramStrip(vm.spectrogram, state.spectrogramVersion, Modifier.fillMaxWidth().height(120.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = vm::newSpot, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+                Text(stringResource(R.string.tap_new_spot), fontSize = 18.sp)
+            }
+            val saved = state.saveOutcome == SaveOutcome.SAVED
+            Button(
+                onClick = vm::saveFinding,
+                // A solid spot is not a defect, so only hollow or uncertain spots become findings.
+                enabled = state.spot != null && state.spot?.verdict != TapVerdict.SOLID && !saved && !state.saving,
+                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+            ) { Text(stringResource(if (saved) R.string.tap_saved else R.string.tap_save_finding), fontSize = 18.sp) }
+        }
+        when (state.saveOutcome) {
+            SaveOutcome.SIGNED -> Text(stringResource(R.string.tap_save_signed), color = MaterialTheme.colorScheme.error)
+            SaveOutcome.FAILED -> Text(stringResource(R.string.tap_save_failed), color = MaterialTheme.colorScheme.error)
+            else -> Unit
+        }
+
+        Text(
+            stringResource(R.string.tap_model, state.modelName, state.modelVersion),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { showCollect = !showCollect }),
+        )
+        if (state.modelVersion.endsWith("uncalibrated")) {
+            Text(stringResource(R.string.tap_model_uncalibrated), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        state.onsetToResultMs?.let { total ->
+            Text(stringResource(R.string.tap_latency, total.roundToInt(), state.processingMs ?: 0.0), style = MaterialTheme.typography.bodySmall)
+        }
+        state.capture?.let { c ->
+            val floor = state.noiseFloorDbfs.takeIf { it.isFinite() }?.roundToInt() ?: -99
+            Text(stringResource(R.string.tap_audio_info, c.source, c.sampleRate, floor), style = MaterialTheme.typography.bodySmall)
+        }
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text(stringResource(R.string.tap_limits), style = MaterialTheme.typography.bodySmall)
+
+        if (showCollect) CollectPanel(state, vm)
+    }
+}
+
+@Composable
+private fun VerdictCard(result: TapResult?, running: Boolean) {
+    val (bg, fg) = when (result?.verdict) {
+        TapVerdict.HOLLOW -> ResultColors.Defect to Color.White
+        TapVerdict.SOLID -> ResultColors.Ok to Color.White
+        TapVerdict.UNCERTAIN -> ResultColors.Uncertain to Color.Black
+        null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = bg), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (result == null) {
+                Text(if (running) stringResource(R.string.tap_waiting) else "—", color = fg, fontSize = 24.sp)
+            } else {
+                Text(verdictText(result.verdict), color = fg, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tap_confidence, pct(result.confidence)), color = fg, fontSize = 20.sp)
+                Text(stringResource(R.string.tap_spot_summary, verdictText(result.verdict), pct(result.confidence), result.tapCount), color = fg, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun verdictText(v: TapVerdict) = stringResource(
+    when (v) {
+        TapVerdict.SOLID -> R.string.tap_verdict_solid
+        TapVerdict.HOLLOW -> R.string.tap_verdict_hollow
+        TapVerdict.UNCERTAIN -> R.string.tap_verdict_uncertain
+    }
+)
+
+private fun pct(x: Double) = (x * 100).roundToInt()
+
+/** Scrolling spectrogram: time runs left to right, low frequencies at the bottom, taps marked in white. */
+@Composable
+fun SpectrogramStrip(history: SpectrogramHistory, version: Long, modifier: Modifier = Modifier) {
+    Canvas(modifier.background(Color.Black, RoundedCornerShape(8.dp))) {
+        @Suppress("UNUSED_EXPRESSION") version // redraw when new columns arrive
+        val cols = history.columns
+        val bins = history.bins
+        val cw = size.width / cols
+        val bh = size.height / bins
+        synchronized(history) {
+            for (i in 0 until cols) {
+                val col = history.data[(history.head + 1 + i) % cols]
+                for (b in 0 until bins) {
+                    val t = ((col[b] + 100f) / 70f).coerceIn(0f, 1f) // -100..-30 dB mapped to 0..1
+                    if (t <= 0.02f) continue
+                    drawRect(heat(t), Offset(i * cw, size.height - (b + 1) * bh), Size(cw + 0.5f, bh + 0.5f))
+                }
+            }
+            val oldest = history.written - cols
+            for (mark in history.tapMarks) {
+                val x = (mark - oldest) * cw
+                if (x in 0f..size.width) drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2f)
+            }
+        }
+    }
+}
+
+private fun heat(t: Float): Color = when {
+    t < 0.33f -> Color(0f, 0f, t * 3f)
+    t < 0.66f -> Color((t - 0.33f) * 3f, 0f, 1f - (t - 0.33f) * 3f)
+    else -> Color(1f, (t - 0.66f) * 3f, 0f)
+}
+
+@Composable
+private fun CollectPanel(state: TapUiState, vm: TapViewModel) {
+    var label by rememberSaveable { mutableStateOf("solid") }
+    var spot by rememberSaveable { mutableStateOf("s01") }
+    var surface by rememberSaveable { mutableStateOf("floor-tile") }
+    var tool by rememberSaveable { mutableStateOf("coin") }
+    var position by rememberSaveable { mutableStateOf("handheld") }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.tap_collect_title), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("solid", "hollow").forEach { l -> FilterChip(selected = label == l, onClick = { label = l }, label = { Text(l) }) }
+            }
+            OutlinedTextField(spot, { spot = it }, label = { Text(stringResource(R.string.tap_collect_spot)) }, singleLine = true)
+            OutlinedTextField(surface, { surface = it }, label = { Text(stringResource(R.string.tap_collect_surface)) }, singleLine = true)
+            OutlinedTextField(tool, { tool = it }, label = { Text(stringResource(R.string.tap_collect_tool)) }, singleLine = true)
+            OutlinedTextField(position, { position = it }, label = { Text(stringResource(R.string.tap_collect_position)) }, singleLine = true)
+            if (state.collecting == null) {
+                Button(onClick = { vm.startCollecting(CollectLabels(label, spot, surface, tool, position)) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.tap_collect_start))
+                }
+            } else {
+                OutlinedButton(onClick = vm::stopCollecting, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.tap_collect_stop))
+                }
+            }
+            state.collectDir?.let { Text(stringResource(R.string.tap_collect_count, state.collected, it), style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
