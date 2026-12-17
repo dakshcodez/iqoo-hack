@@ -63,7 +63,15 @@ class RuleClassifier(val params: Params = Params()) : TapClassifier {
         val dominant = features.dominantHz.coerceAtLeast(1.0)
         val octavesBelow = ln(params.dominantMidHz / dominant) / ln(2.0)
         val freqTerm = params.dominantWeight * octavesBelow / params.dominantScaleOctaves
-        return sigmoid(decayTerm + freqTerm)
+        val p = sigmoid(decayTerm + freqTerm)
+        // Uncalibrated guesses must not claim near-certainty: the logistic ramp saturates to 0 or 1
+        // on loud taps without any evidence that the thresholds fit real tiles.
+        return if (params.calibrated) p else p.coerceIn(UNCALIBRATED_MIN, UNCALIBRATED_MAX)
+    }
+
+    companion object {
+        const val UNCALIBRATED_MIN = 0.2
+        const val UNCALIBRATED_MAX = 0.8
     }
 }
 
@@ -75,7 +83,7 @@ class RuleClassifier(val params: Params = Params()) : TapClassifier {
  * # comments
  * model tap-logreg
  * version 3
- * features tapfeat-v1
+ * features tapfeat-v2
  * bias -0.42
  * feature decay_ms 24.1 9.7 1.83      (name, mean, std, weight)
  * ```

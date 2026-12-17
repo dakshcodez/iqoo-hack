@@ -13,6 +13,12 @@ Notes / failures: ...
 
 ## TapSound
 
+### TapSound: microphone path on the phone (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
+Setup: Tap test screen over adb, phone lying on a desk, no deliberate taps; room noise only.
+Result: capture opens on `UNPROCESSED` at 48 000 Hz; noise floor -65 to -63 dBFS. Result shown 222 to 342 ms after an onset (processing 17 to 142 ms). Vibration pulses fired through the vibrator service while listening (40 ms, 80 ms and 12 ms, all confirmed in `dumpsys vibrator_manager`) produced no tap detections.
+Notes / failures: the uncalibrated rule showed "Hollow, 100%" for an ordinary sound; it is now capped at 20 to 80% until calibrated. While WhatsApp held the microphone (active capture in `dumpsys media.audio_policy`), every source returned exact digital zeros (-99 dBFS); the app now says the microphone is in use by another app instead of showing nothing. No labelled solid/hollow taps recorded yet, so **no accuracy figure exists**. The vibration test was with the phone on a desk, not hand-held.
+
+
 ### TapSound: Kotlin and Python feature parity (2026-12-17, JVM on the dev laptop, Prakartii)
 Setup: `TapFeatureParityTest` runs the Kotlin onset detector and `tapfeat-v1` extractor on `app/src/test/resources/tap/parity.wav` (synthetic taps from `ml/tap/parity_fixture.py`) and compares with `parity_expected.csv`, written by the Python port in `ml/tap/`.
 Result: onset sample indices identical; all 42 features within 1e-6.
@@ -102,6 +108,37 @@ Notes / failures: single runs, not averages. Not yet tested: a report with photo
 Setup: `./gradlew testDebugUnitTest`, software EC P-256 keys standing in for Keystore.
 Result: 15 tests pass: valid bundle; one changed character fails the hash and the signature; a signature from another key fails; a swapped and a missing photo are each named; a missing signature.json and a duplicate entry fail the bundle check; non-zip input is rejected; KeyDescription parsing (security level, challenge, per-use biometric, package name, timeout, no-auth keys, truncated input); report.json field mapping.
 
+### TrustReport: PDF copy (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: instrumented `ReportPdfTest` builds a signed bundle with a drawn photo and overlay, three rooms and eight findings (one with a 40-sentence note), in English and in Hindi, makes the PDF and renders every page back with `PdfRenderer` to PNG for a visual check. JVM `PdfSourceReaderTest` covers the hash checks. Then in the app: "Share PDF copy" on a report signed before the PDF existed, and "Share as PDF" in the Verifier.
+Result: 3/3 instrumented and 5/5 JVM tests pass. 5 pages each; the long note breaks across pages; the overlay sits on its photo; Hindi labels, dates and Devanagari render correctly. In the app the PDF for a one-photo report was made in 231 ms (534 kB before the image size was lowered to 1.8 px per point), the camera photo came out upright, and the share sheet opened from both screens. After the tamper test the Verifier hides "Share as PDF".
+Notes / failures: the first Hindi run came out in English: inside `Configuration().apply { }`, a bare `locale` named the Configuration's own field. Fixed. Not yet tried on a phone.
+
+## Build
+
+### Build: release APK shrunk with R8 (2026-12-17, dev laptop + Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: `main` at a8adf52 plus R8 minification, resource shrinking and ABI filters (release: arm64-v8a; debug: arm64-v8a and x86_64). Sizes from `ls` on the built APKs. Then a release build for x86_64 installed on the emulator and taken through: new inspection, VisionInspect (live, capture), TapSound (listening), review, sign with an emulator fingerprint, Verifier on the same phone.
+Result: release APK 13.4 MB for arm64 (15.8 MB for x86_64). Debug APK 99.5 MB (arm64 + x86_64, not shrunk); for comparison, the debug APK of `livescan/core` (all open branches merged, three ABIs) was 149.6 MB. On the shrunk build every step worked: the crack model loaded and ran on CPU, the tap screen listened, signing produced a .gpr and the Verifier passed all checks (key level SOFTWARE on the emulator, as expected). No crash in logcat.
+Notes / failures: emulator only; to repeat on the Galaxy F34 and the iQOO Z10. Open branches (VoiceGuide's LiteRT-LM in particular) were not part of this check and need a release-build run after they merge. Also found and fixed: the sign screen did not notice a fingerprint added in Settings while the app was open.
+
+### Build: release APK size after every module merged (2026-12-17, dev laptop, Daksh)
+Setup: `main` at 5815a44 (VoiceGuide with LiteRT-LM, VisionInspect scene models, Live Scan and the floor plan merged). `./gradlew assembleRelease`, size from `ls -l`.
+Result: release APK 37,936,067 bytes (37.9 MB) for arm64, up from 13.4 MB in the entry above. The growth is the LiteRT-LM native library and the bundled scene models (wall/floor segmenter, object detector). The Qwen3 model pack (343 MB) is not in the APK.
+Notes / failures: the release build with the LLM was run on the emulator (x86_64) in the VoiceGuide entry; the arm64 APK still has to be installed and run on both phones.
+
+## About screen
+
+### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: debug build on the emulator, About opened from Home, in English and in Hindi.
+Result: the screen lists the crack model (crack-mnv3s, version 20261217, with its licence line and a SHA-256 fingerprint starting faa6 dfcc 88e1 6ef4) as present, and TapSound's classifier as "tap-rule 1-uncalibrated" with the note that it has not been fitted to this phone's taps. The backend line says CPU. The privacy note and the limits rows render in both languages.
+Notes / failures: emulator only. The list shows what this build ships; the VoiceGuide models and the scene models will appear once their branches merge.
+
+## Findings and review
+
+### Findings and review: instrumented tests and a manual pass (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: `./gradlew connectedDebugAndroidTest` against the emulator (no phone connected). `FindingRepositoryTest` uses an in-memory Room database; `ModelRegistryTest` uses the bundled crack model. Then a manual pass on the debug APK: new inspection, two captures from the emulator's virtual camera in VisionInspect, open a finding, set severity, change type, edit the note, delete one finding, review screen in English and Hindi, continue to the sign screen. Upgrade check: installed the `main` build, created an inspection with one finding, then installed this build over it.
+Result: 6/6 instrumented tests pass (edit, original type kept and cleared, delete keeps a shared file and removes an unshared one, edit and delete refused after signing, stale cached model replaced, wrong hash refused). Manual pass: all steps worked; deleting one finding removed its photo and kept the overlay file the other finding shared (3 evidence files to 2). The database upgrade from version 1 to 2 kept the inspection and its finding, and editing worked afterwards. The crack model loaded on the emulator's CPU.
+Notes / failures: emulator only. The emulator has no enrolled fingerprint, so signing was not tried; the read-only view after signing is covered by the instrumented refusal test, not by a manual pass. To repeat on the Galaxy F34 and the iQOO Z10.
+
 ## SpatialPin
 
 ### SpatialPin: QR room tags on one phone (2026-12-17, Galaxy F34 5G, Daksh)
@@ -112,17 +149,56 @@ Result:
 - The printable A4 sheet (6 codes) was pulled off the phone, rendered with `pdftoppm` and decoded with `zbarimg`, an independent decoder: all 6 payloads read correctly. The code on the phone's screen also decoded with `zbarimg`.
 Notes / failures: one scan, from a screen, not a printed sticker on a door frame. Not yet tested: printed codes in a real room, low light with the torch, the iQOO Z10.
 
+### SpatialPin: floor plan and pins (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)
+Setup: JVM `PlanLayoutTest` (layouts for 1 to 12 rooms, pins). Instrumented `ReportPdfTest` with two findings carrying plan points, in English and Hindi. In the app: open Floor plan from the room hub of an inspection with six rooms and four findings, place one finding's pin from its screen, tap in another room, tap the placed pin; then the same in Hindi.
+Result: 5/5 JVM and 3/3 instrumented tests pass. The rooms tile the plan with no gap or overlap for every count from 1 to 12. The PDF's first page shows the plan with pins numbered as the findings below it, filled where placed and hollow otherwise. In the app the placed pin moved where tapped; a tap in another room was ignored; tapping the pin opened its finding (from GeoMeasure, as expected); the Hindi screen read correctly.
+Notes / failures: first try drew unplaced pins over the room's bottom edge and a placed pin under a hollow one; both fixed. Not yet tried on a phone.
+
 ## GeoMeasure
+
+### GeoMeasure: level sensor on the phone (2026-12-17, iQOO Z10 I2407, Prakartii)
+Setup: Measure → Level, phone lying on a desk on its camera bump.
+Result: rotation vector delivered at 50 Hz as requested (`SENSOR_DELAY_GAME`); the device audit measured 99.7 Hz at FASTEST, accelerometer and gyroscope at 398.9 Hz. Floor mode settled at 3.0° (pitch -2.25°, roll 3.0°), consistent with the camera bump.
+Notes / failures: wall mode with the phone flat showed "122029 mm per metre"; readings past 10° now say "rest the phone flat on the surface" and disable Add point and Save. Right after switching mode the reading showed a 44.8° transient for under a second. Not yet compared against a spirit level.
+
 
 ### GeoMeasure: maths unit tests on synthetic data (2026-12-17, JVM, Prakartii)
 Setup: `GeoTest` checks level angles from gravity vectors, mm-per-metre conversion, the 4-point homography (maps corners exactly, inverse round-trips), the Euclidean distance transform, thinning, and crack width on a synthetic photo of a card and a drawn crack of known width.
 Result: all 12 tests pass.
 Notes / failures: synthetic only. Tilt accuracy against a spirit level and crack width against a feeler gauge on a real wall are not measured yet; until then the app shows width ranges and calls tilt a screening check.
 
+### GeoMeasure and TapSound: sensing correctness fixes (2026-12-17, JVM, Prakartii)
+Setup: new JVM tests on synthetic signals and vectors, each written to fail on the old code before the fix: `OnsetDetectorTest.aBeatingRingFromOneKnockTriggersOnce`, `TapFeaturesTest.featuresDoNotDependOnTheSampleRate`, `TapPipelineTest.aClippedTapIsUncertainAndLeftOutOfTheSpot`, `GeoTest.floorSlopeCombinesBothAxes`, `GeoTest.rateMeterIgnoresTheTimeTheSensorWasStopped`, `GeoTest.cardScaleRejectsOutlinesThatAreNotACard`, and `ForegroundOnlyTest`. The parity fixture was regenerated for `tapfeat-v2`.
+Result: before the fixes, a two-mode ring (1000 and 1002 Hz, tau 120 ms) gave 2 onsets 275 ms apart. The same tap at 44.1 and 48 kHz gave MFCCs up to 2 units apart (zero-crossing rate 0.062 against 0.068 per sample). A clipped tap measured a decay of 62 ms against 36 ms unclipped, and a centroid of 3125 Hz against 1500 Hz. A 3° + 3° floor tilt read 3.0° against 4.24°. A concave outline and a near-collinear outline were both accepted. After the fixes: 1 onset; MFCCs within 0.25 (Python port: within 0.08 over three synthetic taps); clipped taps Uncertain and kept out of the spot; slope 4.24°; bad outlines rejected. Full `testDebugUnitTest` passes.
+Notes / failures: synthetic only, and **no accuracy claim**. The 50 ms re-arm, the 0.99 clip level and the outline limits are not yet checked against real taps or photos. The floor reading logged above (pitch -2.25°, roll 3.0°, shown as 3.0°) would show about 3.7° with the combined slope; that figure is computed from the logged angles, not re-measured. The lifecycle change (mic and sensors stop on pause) is tested on the JVM through `ForegroundOnly` only. It has not yet been checked on a phone, for example with `dumpsys media.audio_policy` after pressing Home.
+
 ## VoiceGuide
 
-_No results yet._
+### VoiceGuide: JVM tests of the parsers and the summary check (2026-12-17, laptop, Daksh)
+Setup: `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.*'` on `voice/llm` with the review fixes. A scripted fake stands in for the LLM; no model runs in these tests.
+Result: 60 tests pass (keyword parser 27, intent validator 10, LLM parser 13, summary 10). They cover English, Hindi and Hinglish commands, negation, room names and numbers, "kamra" meaning the current room, "kitchen se bedroom 2" picking the bedroom, "split AC" not being a crack, the LLM's JSON checks, a retry when its type contradicts the words said, a fallback to the keyword parser when the native library is missing, and invented numbers (digits and number words) in the summary.
+Notes / failures: parser accuracy on real speech is not measured here. Speech recognition and Qwen3-0.6B timing on the phones are still to log. Recognition now uses only Android's on-device recogniser, so which phones offer it, and for which languages, also needs checking on each phone.
+
+### VoiceGuide: release build with the LLM on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: `./gradlew assembleRelease -Pgharparakh.abis=x86_64` (R8) installed on the emulator; the Qwen3-0.6B pack downloaded from the litert-community repo (SHA-256 matched `docs/licenses.md`) and pushed to `files/models/`. Typed "big crack on the kitchen wall" with the LLM switched on, and "is kamre mein seelan hai" with the keyword parser.
+Result: the first release build aborted natively on the first LLM call: R8 had renamed LiteRT-LM getters that its JNI code calls by name (`NoSuchMethodError SamplerConfig.getTopK()`). A keep rule for `com.google.ai.edge.litertlm.**` fixed it. After that: pack hash check 4.2 s, model load 15.3 s, one generation 49.2 s, 64.6 s end to end; the result was a crack in the Kitchen on the wall with the note as said. The keyword parser answered in 14 ms and put the "kamra" sentence in the current room. Release APK for x86_64 grew from 15.8 MB to 33.3 MB with the LiteRT-LM native library.
+Notes / failures: emulator timings on the laptop CPU under emulation, not phone numbers; to measure on the iQOO Z10 and the Galaxy F34. The emulator's on-device recogniser returned a generic error for held-to-talk with no audio input.
 
 ## Live Scan
 
-_No results yet._
+### Live Scan: first run (2026-12-17, Android emulator sdk_gphone64_x86_64, Prakartii)
+Setup: Live Scan on the emulator's virtual room scene; camera, microphone and rotation vector together.
+Result: runs without crashing; status shows fps, model and scene times, app heap 22 to 24 MB, battery 25 °C, thermal none, headroom 0.90; a CSV row per second goes to `files/telemetry/`. Emulator speed (1 fps, model 2 to 3.5 s) says nothing about a phone.
+Notes / failures: detection boxes spilled over the controls below the preview (now clipped). The surface model marked the virtual scene's hazy window and wood floor as possible damp, the known false positive on rendered scenes. Not yet run on the iQOO; the 10-minute soak and the thermal back-off under real heat are not measured.
+
+### Live Scan: review fixes on the emulator (2026-12-17, Android emulator Medium_Phone_API_37.0, x86_64, Daksh)
+Setup: debug build of `livescan/core` merged with `main`, on the emulator's virtual scene. A capture at full rate. Home, wait 8 s, back. Battery temperature set with `adb shell dumpsys battery set temp` to 48.0 °C, then 45.5, then 41.5, then reset, with a capture while paused.
+Result: the capture at full rate saved a photo with 2 marked areas from a freshly analysed frame, and the screen said so. No CSV rows were written in the 8 s away, and rows resumed on return. At 48.0 °C vision paused within a second: the banner showed, the boxes went, and the CSV rows logged no fps or model time with `PAUSED`. A capture while paused saved the photo with 0 marked areas, not the old boxes. At 45.5 °C it went to `HALF`, not `FULL` (hysteresis), and at 41.5 °C back to `FULL`. Emulator rate 1 to 3 fps, surface model 590 to 950 ms per frame, scene models about 1.0 to 1.3 s.
+Notes / failures: the first try still logged the last frame's numbers while paused, because a frame already being analysed finished after the pause; frames are now dropped while paused. Battery temperature was simulated; real heat on the iQOO and the 10-minute soak are still to run.
+
+## Device audit
+
+### Device audit: in-app audit (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
+Setup: Home → Device audit → Run audit; files pulled from `files/audit/`.
+Result: SoC QTI SM7635, 7401 MiB RAM, 8 cores. Back camera LEVEL_3, max 4096x3072, flash. Accelerometer and gyroscope 398.9 Hz, rotation vector 99.7 Hz (measured over 5 s). UNPROCESSED audio supported. No amplitude control and no haptic primitives or predefined effects. No NFC. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 59 ms, ECDSA sign median 12.7 ms. Surface model 4.96 ms median per 224x224 tile on CPU (20 runs after 3 warm-up). Thermal none, headroom 0.77, battery 34.6 °C. Whole audit 17.9 s.
+Notes / failures: the noise floor read -inf: every source returned exact zeros because WhatsApp held the microphone at the time; the audit now reports the silence and tries the next source. GPU and NPU not attempted.

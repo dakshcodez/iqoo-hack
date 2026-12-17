@@ -5,7 +5,7 @@ on a laptop, Kaggle or Colab with `pip install -r requirements.txt`.
 
 | File | What it does |
 | --- | --- |
-| `features.py` | Python port of `TapFeatures.kt` (tapfeat-v1). Must stay identical to the Kotlin code |
+| `features.py` | Python port of `TapFeatures.kt` (tapfeat-v2). Must stay identical to the Kotlin code |
 | `onset.py` | Python port of `OnsetDetector.kt` and `TapSegmenter.kt` |
 | `dataset.py` | Recordings → one CSV row per tap (metadata + features) |
 | `train.py` | By-spot cross-validation of the rule and logistic models, writes model files and `report.md` |

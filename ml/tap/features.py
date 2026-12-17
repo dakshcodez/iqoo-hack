@@ -1,4 +1,4 @@
-"""Python port of the on-device tap features (tapfeat-v1).
+"""Python port of the on-device tap features (tapfeat-v2).
 
 This must match app/src/main/java/com/gharparakh/tap/TapFeatures.kt exactly: same names,
 order and definitions. The parity test (TapFeatureParityTest.kt) checks the Kotlin code
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-VERSION = "tapfeat-v1"
+VERSION = "tapfeat-v2"
 BAND_COUNT = 8
 MFCC_COUNT = 13
 EARLY_MS = 50.0
@@ -22,10 +22,11 @@ BAND_LO_HZ = 100.0
 BAND_HI_HZ = 16_000.0
 MEL_BANDS = 40
 MEL_LO_HZ = 20.0
+MEL_HI_HZ = 16_000.0
 EPS = 1e-12
 
 NAMES = (
-    ["peak_dbfs", "rms_dbfs", "decay_ms", "ring_ratio_db", "centroid_hz", "rolloff_hz", "dominant_hz", "zcr"]
+    ["peak_dbfs", "rms_dbfs", "decay_ms", "ring_ratio_db", "centroid_hz", "rolloff_hz", "dominant_hz", "zcr_hz"]
     + [f"band{i}" for i in range(BAND_COUNT)]
     + [f"mfcc{i}" for i in range(MFCC_COUNT)]
     + [f"dmfcc{i}" for i in range(MFCC_COUNT)]
@@ -78,7 +79,7 @@ def _mel_bank(sr: int, nfft: int) -> np.ndarray:
     if key not in _MEL_CACHE:
         bins = nfft // 2 + 1
         f = np.arange(bins) * sr / nfft
-        lo, hi = hz_to_mel(MEL_LO_HZ), hz_to_mel(sr / 2.0)
+        lo, hi = hz_to_mel(MEL_LO_HZ), hz_to_mel(min(MEL_HI_HZ, sr / 2.0))
         pts = mel_to_hz(lo + (hi - lo) * np.arange(MEL_BANDS + 2) / (MEL_BANDS + 1))
         bank = np.zeros((MEL_BANDS, bins))
         for m in range(MEL_BANDS):
@@ -94,7 +95,8 @@ def _mel_bank(sr: int, nfft: int) -> np.ndarray:
 def mfcc(x: np.ndarray, sr: int) -> np.ndarray:
     nfft = _next_pow2(max(len(x), 2))
     p = _power(x, nfft)
-    log_mel = np.log(_mel_bank(sr, nfft) @ p + 1e-10)
+    # Divided by sr * nfft so the mel energies do not depend on the sample rate or the padding.
+    log_mel = np.log((_mel_bank(sr, nfft) @ p) / (sr * nfft) + 1e-20)
     m = np.arange(MEL_BANDS)
     out = np.empty(MFCC_COUNT)
     for c in range(MFCC_COUNT):
@@ -147,7 +149,8 @@ def extract(post_onset: np.ndarray, sr: int) -> np.ndarray:
     v[6] = float((min_k + int(np.argmax(p[min_k:]))) * bin_hz)
 
     signs = x >= 0
-    v[7] = float(np.count_nonzero(signs[1:] != signs[:-1]) / (len(x) - 1)) if len(x) > 1 else 0.0
+    # Crossings per second, not per sample, so 44.1 kHz and 48 kHz give the same value.
+    v[7] = float(np.count_nonzero(signs[1:] != signs[:-1]) * sr / (len(x) - 1)) if len(x) > 1 else 0.0
 
     hi_edge = min(BAND_HI_HZ, sr / 2.0)
     for b in range(BAND_COUNT):

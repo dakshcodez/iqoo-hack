@@ -4,7 +4,7 @@ Creates a deterministic synthetic recording (several damped-sine taps in noise),
 Python onset detector and feature extractor on it, and writes:
 
     app/src/test/resources/tap/parity.wav           16-bit PCM, 48 kHz
-    app/src/test/resources/tap/parity_expected.csv  onset index + tapfeat-v1 per tap
+    app/src/test/resources/tap/parity_expected.csv  onset index + tapfeat-v2 per tap
 
 TapFeatureParityTest.kt runs the Kotlin pipeline on the same WAV and must reproduce the CSV.
 Re-run this after changing features.py or onset.py, then run the Kotlin tests.

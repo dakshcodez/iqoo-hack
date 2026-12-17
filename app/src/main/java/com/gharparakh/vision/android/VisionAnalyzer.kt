@@ -119,6 +119,9 @@ class VisionAnalyzer(
             if (!settings.live && !once) return
             if (now - lastRun < settings.minIntervalMs && !once) return
             settings.analyseOnce = false
+            // After a pause or a long back-off interval, the smoother's history shows another
+            // view: start it again so old boxes are not carried into this frame.
+            if (now - lastRun > STALE_AFTER_MS) smoother.reset()
             lastRun = now
             val upright = uprightBitmap(proxy)
             var handedOff = false
@@ -254,6 +257,12 @@ class VisionAnalyzer(
 
     fun reset() = smoother.reset()
 
+    private companion object {
+        const val STALE_AFTER_MS = 1500L
+        /** How long still mode waits for the scene pass. Phone latency UNVERIFIED. */
+        const val STILL_SCENE_TIMEOUT_MS = 5000L
+    }
+
     /**
      * Stops the scene thread. [afterScene] runs on it once any in-flight pass is done, so the
      * caller can close the scene models there without racing that pass.
@@ -261,11 +270,6 @@ class VisionAnalyzer(
     fun shutdownScene(afterScene: () -> Unit) {
         sceneExecutor.execute(afterScene)
         sceneExecutor.shutdown()
-    }
-
-    private companion object {
-        /** How long still mode waits for the scene pass. Phone latency UNVERIFIED. */
-        const val STILL_SCENE_TIMEOUT_MS = 5000L
     }
 
     private fun uprightBitmap(proxy: ImageProxy): Bitmap {

@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.room.withTransaction
 import com.gharparakh.BuildConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 data class RoomTemplate(val code: String, val name: String)
@@ -87,8 +88,12 @@ class InspectionRepository(private val db: GharParakhDatabase) {
     }
 }
 
-/** The one way modules add findings, so a finding and its evidence are written together. */
-class FindingRepository(private val db: GharParakhDatabase) {
+/**
+ * The one way modules add findings, so a finding and its evidence are written together.
+ * Adding, editing and deleting all refuse once the inspection is signed: the signed bundle is
+ * fixed, and the copy on the phone must keep matching it.
+ */
+class FindingRepository(private val db: GharParakhDatabase, private val mediaStore: MediaFileStore) {
 
     fun observeForRoom(roomId: String): Flow<List<Finding>> = db.findings().observeForRoom(roomId)
     fun observeForInspection(inspectionId: String): Flow<List<Finding>> =
@@ -104,6 +109,60 @@ class FindingRepository(private val db: GharParakhDatabase) {
         }
     }
 
-    suspend fun update(finding: Finding) = db.findings().update(finding)
-    suspend fun delete(finding: Finding) = db.findings().delete(finding)
+    /** One finding with its evidence and measurements, or null once it is deleted. */
+    fun observeWithEvidence(findingId: String): Flow<FindingWithEvidence?> =
+        db.findings().observe(findingId).map { f ->
+            f?.let { FindingWithEvidence(it, db.media().listForFinding(it.id), db.measurements().listForFinding(it.id)) }
+        }
+
+    /**
+     * The user's review of a finding: they may correct the type, set the severity (the app never
+     * sets it) and edit the note. A corrected type keeps the original in [Finding.originalType].
+     * Throws IllegalStateException if the inspection is signed.
+     */
+    suspend fun edit(findingId: String, type: FindingType, severity: Severity?, note: String) {
+        db.withTransaction {
+            val finding = checkNotNull(db.findings().get(findingId)) { "Finding not found" }
+            requireDraft(finding.inspectionId)
+            // Remember what the app first said; forget it again if the user changes the type back.
+            val first = finding.originalType ?: finding.type
+            db.findings().update(
+                finding.copy(type = type, severity = severity, note = note.trim(), originalType = first.takeIf { it != type }),
+            )
+        }
+    }
+
+    /**
+     * Places the finding's pin on the floor plan (plan coordinates 0..1), or clears it with nulls.
+     * Throws IllegalStateException if the inspection is signed.
+     */
+    suspend fun setPlan(findingId: String, x: Float?, y: Float?) {
+        require((x == null) == (y == null)) { "both coordinates or neither" }
+        require(x == null || (x in 0f..1f && y!! in 0f..1f)) { "plan coordinates are 0..1" }
+        db.withTransaction {
+            val finding = checkNotNull(db.findings().get(findingId)) { "Finding not found" }
+            requireDraft(finding.inspectionId)
+            db.findings().update(finding.copy(planX = x, planY = y))
+        }
+    }
+
+    /**
+     * Deletes a finding with its media rows and measurements (foreign keys cascade), then any
+     * evidence file no other finding uses. Throws IllegalStateException if the inspection is signed.
+     */
+    suspend fun delete(findingId: String) {
+        val orphans = db.withTransaction {
+            val finding = db.findings().get(findingId) ?: return@withTransaction emptyList()
+            requireDraft(finding.inspectionId)
+            val media = db.media().listForFinding(findingId)
+            db.findings().delete(finding)
+            media.filter { db.media().countWithPath(it.path) == 0 }
+        }
+        orphans.forEach { mediaStore.resolve(it).delete() }
+    }
+
+    private suspend fun requireDraft(inspectionId: String) {
+        val inspection = db.inspections().get(inspectionId)
+        check(inspection?.status == InspectionStatus.DRAFT) { "Cannot change findings of a signed inspection" }
+    }
 }

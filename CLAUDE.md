@@ -136,6 +136,8 @@ Gradle needs a JDK: use the one bundled with Android Studio, not the system Java
 export JAVA_HOME=/opt/android-studio/jbr    # Android Studio's JDK on Arch
 ./gradlew assembleDebug                 # build the debug APK
 ./gradlew installDebug                  # install on the connected phone
+./gradlew assembleRelease               # shrunk arm64 APK for the phones and the submission (debug-key signed)
+./gradlew assembleRelease -Pgharparakh.abis=x86_64   # the same, for the emulator
 ./gradlew testDebugUnitTest             # JVM unit tests (DSP, report hashing, parsers)
 ./gradlew lint
 adb devices -l                          # list connected phones

@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -86,47 +87,11 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
         return
     }
 
-    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
-    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
-    val imageCapture = remember {
-        ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-            .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build())
-            .build()
-    }
-    var camera by remember { mutableStateOf<Camera?>(null) }
-
-    DisposableEffect(lifecycleOwner) {
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        var provider: ProcessCameraProvider? = null
-        providerFuture.addListener({
-            provider = providerFuture.get()
-            val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> surfaceRequest = req } }
-            val analysis = ImageAnalysis.Builder()
-                .setResolutionSelector(
-                    ResolutionSelector.Builder()
-                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                        .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
-                        .build()
-                )
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                .build()
-                .also { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
-            provider?.unbindAll()
-            camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, imageCapture)
-        }, ContextCompat.getMainExecutor(context))
-        onDispose { provider?.unbindAll() }
-    }
-    LaunchedEffect(camera, state.torchOn) { camera?.cameraControl?.enableTorch(state.torchOn) }
+    val cam = rememberVisionCamera(vm)
+    val imageCapture = cam.imageCapture
 
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            DetectionOverlay(state.frame, Modifier.fillMaxSize())
-            StatusLine(state, Modifier.align(Alignment.TopStart))
-        }
+        VisionViewfinder(cam, state, Modifier.weight(1f).fillMaxWidth())
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!state.modelAvailable) {
                 Text(stringResource(R.string.vision_no_model), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -164,6 +129,88 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Text(stringResource(R.string.vision_limits), style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+/** The bound camera: preview surface, capture use case and camera control (for the torch). */
+class VisionCamera internal constructor(val imageCapture: ImageCapture) {
+    internal var surfaceRequest by mutableStateOf<SurfaceRequest?>(null)
+    internal var camera by mutableStateOf<Camera?>(null)
+    internal var analysis: ImageAnalysis? = null
+    internal var attachAnalyzer: (ImageAnalysis) -> Unit = {}
+    private var analysing = true
+
+    /**
+     * Detaches the analyzer while vision is paused (thermal back-off), so CameraX stops
+     * converting every frame to RGBA, and attaches it again on resume. Main thread.
+     */
+    fun setAnalysing(on: Boolean) {
+        analysing = on
+        val a = analysis ?: return
+        if (on) attachAnalyzer(a) else a.clearAnalyzer()
+    }
+
+    internal fun bound(a: ImageAnalysis) {
+        analysis = a
+        if (analysing) attachAnalyzer(a)
+    }
+}
+
+/**
+ * Binds preview, analysis (feeding [vm]'s analyzer) and capture to the back camera for as long as
+ * the caller is composed, and keeps the torch in step with the view model. Shared by VisionInspect
+ * and Live Scan so both run exactly the same pipeline. Needs the CAMERA permission.
+ */
+@Composable
+fun rememberVisionCamera(vm: VisionViewModel): VisionCamera {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state by vm.state.collectAsStateWithLifecycle()
+    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
+    val cam = remember {
+        VisionCamera(
+            ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build())
+                .build()
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        providerFuture.addListener({
+            provider = providerFuture.get()
+            val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> cam.surfaceRequest = req } }
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                        .setResolutionStrategy(ResolutionStrategy(android.util.Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                        .build()
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+            cam.attachAnalyzer = { it.setAnalyzer(vm.analysisExecutor, vm.analyzer) }
+            cam.bound(analysis)
+            provider?.unbindAll()
+            cam.camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, cam.imageCapture)
+        }, ContextCompat.getMainExecutor(context))
+        onDispose { provider?.unbindAll() }
+    }
+    LaunchedEffect(cam.camera, state.torchOn) { cam.camera?.cameraControl?.enableTorch(state.torchOn) }
+    return cam
+}
+
+/** Camera preview with the defect overlay and the fps / model / backend line. */
+@Composable
+fun VisionViewfinder(cam: VisionCamera, state: VisionUiState, modifier: Modifier = Modifier) {
+    // Clip, or boxes near the frame edge are drawn over the controls below the preview.
+    Box(modifier.clipToBounds()) {
+        cam.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        DetectionOverlay(state.frame, Modifier.fillMaxSize())
+        StatusLine(state, Modifier.align(Alignment.TopStart))
     }
 }
 

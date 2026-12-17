@@ -13,7 +13,9 @@ Every library, model and dataset we use, with its licence and where it came from
 | Plus Jakarta Sans (font) | variable, from google/fonts | SIL OFL 1.1 (licence shipped at `assets/licenses/OFL-PlusJakartaSans.txt`) | App typeface, bundled for offline use |
 | LiteRT (`litert`) | 2.4.2 | Apache-2.0 | On-device runtime for the crack classifier (CPU) |
 | OpenCV (not used) | 5.1.0 | Apache-2.0 | Was planned for markers and crack width; GeoMeasure does this in its own Kotlin instead. Still in the version catalog, not on the classpath |
+| LiteRT-LM Android (`com.google.ai.edge.litertlm:litertlm-android`) | 0.20.1 | Apache-2.0 (POM and bundled `LICENSE`) | VoiceGuide on-device LLM runtime (CPU). Brings `litert-gpu` 2.4.1 (Apache-2.0), Gson 2.14.0 (Apache-2.0) and kotlin-reflect (Apache-2.0) as dependencies; its AAR manifest asks for no permissions |
 | JUnit 4 | 4.13.2 | EPL-1.0 | JVM unit tests (test scope only, not shipped) |
+| AndroidX Test runner, ext-junit | 1.7.0, 1.3.0 | Apache-2.0 | Instrumented tests on the emulator or a phone (test scope only, not shipped) |
 
 ### Training and tooling (off the phone, not shipped)
 
@@ -34,6 +36,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | EfficientDet-Lite0, COCO, TF Hub "detection" export (`assets/models/household_det_lite0.tflite`) | SHA-256 `33a3b622…6704` | Apache-2.0 | huggingface.co/litert-community/efficientdet (`efficientdet_lite0_detection.tflite`, same file as TF Hub `tensorflow/efficientdet/lite0/detection/1`) | COCO 2017 (by Google) | Finds sink, toilet, fridge, oven, microwave, TV and furniture in view. Labels: `assets/models/coco_labels.txt` from storage.googleapis.com/mediapipe-tasks/object_detector/labelmap.txt |
 | DeepLabV3+ MobileNetEdgeTPUV2-XS, ADE20K 32 classes (`assets/models/scene_seg_ade32.tflite`) | SHA-256 `b76bb2b5…e6e1` | Apache-2.0 (TensorFlow Model Garden) | storage.googleapis.com/tf_model_garden/models/edgetpu/checkpoint_and_tflite/vision/segmentation-edgetpu/tflite/fused_argmax/deeplabv3plus_mobilenet_edgetpuv2_xs_ade20k_32.tflite | ADE20K (by Google) | Wall / floor / ceiling / door / window per pixel. Index meaning checked on CC0 rooms for wall, floor, ceiling, door, sofa; the rest UNVERIFIED |
 | MobileNetV3-Small ImageNet weights | `keras.applications` | Apache-2.0 | Keras | ImageNet | Starting point for `surface-mnv3s`, not shipped on its own |
+| Qwen3-0.6B, LiteRT-LM int4 export (`Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`) | litert-community export of 2026-10-31, 343,490,560 bytes, SHA-256 `bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0` | Apache-2.0 (model card of `Qwen/Qwen3-0.6B` and of the litert-community repo, both ungated) | https://huggingface.co/litert-community/Qwen3-0.6B (base: https://huggingface.co/Qwen/Qwen3-0.6B) | Alibaba Qwen team (not us) | VoiceGuide intent parser and summary draft. **Not in the APK**: a model pack pushed to `files/models/`; the app checks the SHA-256 before loading |
 | TapSound rule classifier (`tap-rule`) | defaults, uncalibrated | Ours | `app/.../tap/TapClassifier.kt` | none yet | Decay-threshold fallback; thresholds will be fitted on our own taps |
 
 ## Datasets

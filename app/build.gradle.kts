@@ -24,9 +24,23 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Phones are arm64; x86_64 is only for the emulator. 32-bit ARM is left out: no team
+            // or Final phone needs it, and it halves the native libraries in the APK.
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // arm64 only by default. To try a release build on the emulator:
+            // ./gradlew assembleRelease -Pgharparakh.abis=x86_64
+            val abis = (findProperty("gharparakh.abis") as String?) ?: "arm64-v8a"
+            ndk { abiFilters += abis.split(",").map { it.trim() } }
+            // Signed with the debug key so the prototype installs on our phones without a release
+            // keystore (and updates a debug install in place). The report signing key is separate:
+            // it lives in Android Keystore and has nothing to do with the APK signature.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -84,10 +98,15 @@ dependencies {
     // LiteRT 2.x: the classic CPU Interpreter (org.tensorflow.lite) plus CompiledModel/Accelerator
     // for GPU and NPU. The old org.tensorflow.lite.gpu.GpuDelegate is not in 2.x.
     implementation(libs.litert)
+    // VoiceGuide: on-device LLM runtime (Apache-2.0). The model itself is a model pack, not in the APK.
+    implementation(libs.litertlm.android)
 
     // Add when the first geometry code needs it (large, so not bundled until used):
     // implementation(libs.opencv)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

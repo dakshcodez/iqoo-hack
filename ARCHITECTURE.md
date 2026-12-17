@@ -28,13 +28,16 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
 | Part | State |
 | --- | --- |
 | Scaffold: navigation, Room database, `ModelRunner`, telemetry base | On `main` |
-| TrustReport: sign, bundle, verify, tamper test | On `main`, checked on the Galaxy F34. PDF not built |
-| SpatialPin: QR room tags, printable sheet, room list | On `main`, checked on the Galaxy F34. Floor plan and pins not built |
+| TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
+| SpatialPin: QR room tags, printable sheet, room list, floor plan with pins | On `main`. QR tags checked on the Galaxy F34; floor plan and PDF plan checked on the emulator. Imported plan images not built |
 | TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
-| VisionInspect | On `main`; PR #5 adds the 3-class surface model, scene context (segmenter + household detector) and item checks. CPU; not yet run on the iQOO Z10 |
-| GeoMeasure | In review (PR #3) |
-| VoiceGuide, Live Scan, device audit | Placeholder screens |
-| Review screen, About/Models screen | Not built |
+| VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10; detection quality on real flats not yet measured |
+| GeoMeasure | On `main`: level, flatness, crack width from a card or the printed marker (corners in any order). Not yet measured on a phone |
+| VoiceGuide | On `main`: on-device speech only, keyword parser, Qwen3-0.6B parser and summary draft from a model pack. LLM checked in a release build on the emulator |
+| Device audit | On `main`; run on the iQOO Z10 (see `docs/device-audit.md`) |
+| Live Scan | On `main`: camera, tap and level together, thermal back-off with hysteresis, telemetry CSV. Checked on the emulator, including a simulated hot battery |
+| Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
+| About and limits screen | On `main`: honest limits, the models and rule that actually run (name, version, licence, fingerprint, CPU), privacy |
 
 ## 2. Stack
 
@@ -101,18 +104,20 @@ Sensor and audio sessions are tied to the screen lifecycle, started in `onResume
 Pure logic lives in `tap/` and `tap/dsp/` (JVM-tested); Android parts (capture, haptics, view model, screen) live in `tap/android/`.
 
 1. **Capture** (`AudioCapture`): `AudioRecord` at 48 kHz mono PCM16 (falling back to 44.1 kHz), from `UNPROCESSED` when the phone reports support, else `VOICE_RECOGNITION`, else `MIC`. It runs on its own thread at `THREAD_PRIORITY_URGENT_AUDIO` and hands 10 ms blocks to one coroutine on `Dispatchers.Default`. Blocks are dropped rather than queued if processing falls behind.
-2. **Onset** (`OnsetDetector`, `TapSegmenter`): RMS energy in 5 ms frames against a running-median noise floor over the last second. An onset needs 15 dB above the floor and -55 dBFS absolute, with a 250 ms debounce, refined to the first sample at 30% of the frame peak. A 2 s ring buffer gives a window from 10 ms before the onset to 200 ms after. Thresholds are UNVERIFIED until tuned on iQOO recordings.
-3. **Features** (`tapfeat-v1`, 42 values, `TapFeatures`):
+2. **Onset** (`OnsetDetector`, `TapSegmenter`): RMS energy in 5 ms frames against a running-median noise floor over the last second. An onset needs 15 dB above the floor and -55 dBFS absolute, with a 250 ms debounce and a 50 ms re-arm (the energy must stay below the threshold that long before another onset, so the beat of a ringing hollow tile cannot count one knock twice), refined to the first sample at 30% of the frame peak. A 2 s ring buffer gives a window from 10 ms before the onset to 200 ms after. Thresholds are UNVERIFIED until tuned on iQOO recordings.
+3. **Features** (`tapfeat-v2`, 42 values, `TapFeatures`):
    - level: peak and RMS in dBFS
    - ringing: `decay_ms` (envelope peak to 20 dB below, 2 ms hops) and `ring_ratio_db` (energy in 50–200 ms over 0–50 ms)
-   - spectrum: centroid, 85% rolloff, dominant frequency, zero-crossing rate, 8 log-spaced band shares (100 Hz to 16 kHz)
-   - 13 MFCCs of the first 50 ms, and 13 deltas (later part minus early part)
+   - spectrum: centroid, 85% rolloff, dominant frequency, zero crossings per second, 8 log-spaced band shares (100 Hz to 16 kHz)
+   - 13 MFCCs of the first 50 ms (mel bands 20 Hz to 16 kHz, energy normalised by sample rate), and 13 deltas (later part minus early part)
+
+   Every feature is defined in Hz, ms or dB, never per sample, so 44.1 kHz and 48 kHz audio give the same values (`TapFeaturesTest`).
 
    The same features are implemented in Python in `ml/tap/features.py`. A parity test on a shared WAV fixture keeps the two within 1e-6, so a model trained in Python reads the same numbers on the phone.
 4. **Classifier, in two tiers** (`TapModelStore` picks one at start):
    - `RuleClassifier` (fallback, built first): log-odds from decay time and dominant frequency. Its default thresholds are a physical guess, shown in the app as "uncalibrated"; `assets/models/tap-rule.txt` replaces them once fitted on our recordings.
    - `LogisticTapClassifier`: logistic regression on the standardised features, trained by `ml/tap/train.py` with splits grouped by spot, and shipped as a plain-text file (`assets/models/tap-logreg.txt`). It refuses a file trained on a different feature version. Used whenever the file exists.
-5. **Decision:** `p >= 0.70` gives Hollow, `p <= 0.30` gives Solid, anything else is Uncertain. The spot result is the median of the last 3 taps; "New spot" clears it.
+5. **Decision:** `p >= 0.70` gives Hollow, `p <= 0.30` gives Solid, anything else is Uncertain. The spot result is the median of the last 3 taps; "New spot" clears it. A tap with 3 or more samples at |x| >= 0.99 has clipped the microphone: it is shown as Uncertain with a "tap more gently" message, left out of the spot median, and not saved in collection mode (`dataset.py` skips it too).
 6. **Feedback:** a short tick on each detected tap and a double pulse for a hollow spot (composition primitives where supported).
 7. **Saving:** a hollow or uncertain spot becomes a `HOLLOW_TILE` finding with confidence p(hollow), the model name and version, and the last tap's 210 ms window as WAV evidence. Solid spots are not saved.
 
@@ -130,7 +135,6 @@ signature.json       signature, public key, attestation chain, metadata
 media/<sha256>.jpg   evidence photos (no overlay)
 media/<sha256>.png   overlay images
 media/<sha256>.wav   tap clips
-report.pdf           human-readable copy (not signed; it carries the report hash and a QR)
 ```
 
 **`report.json`** (schema version 1):
@@ -147,7 +151,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
   "language": "en",
   "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual"}],
   "findings": [{
-    "id": "uuid", "room": "BR2", "type": "hollow_tile", "source": "tap",
+    "id": "uuid", "room": "BR2", "type": "hollow_tile", "originalType": "other (only if the user changed the type)", "source": "tap",
     "confidence": 0.82, "severity": "medium", "surface": "north wall",
     "plan": {"x": 0.31, "y": 0.64}, "note": "near window",
     "createdAt": "...", "model": "tap-rule-v1",
@@ -180,7 +184,7 @@ report.pdf           human-readable copy (not signed; it carries the report hash
      "signedAt": "ISO-8601"
    }
    ```
-5. Zip the bundle, generate the PDF, and offer to share. (PDF: not built yet.)
+5. Zip the bundle, make the PDF copy from it, and offer to share either.
 6. Delete the key. The public key and chain are in `signature.json`, so no key ever signs a second report.
 
 Key generation tries StrongBox (when the phone has it), then the TEE, then the TEE without attestation as a last resort; the verifier warns in that last case. Measured on the Galaxy F34: Class 3 fingerprint, no StrongBox, TEE key in 317 ms, chain of 5 to Google's root (`docs/validation.md`). UNVERIFIED on the iQOO Z10.
@@ -195,7 +199,12 @@ Key generation tries StrongBox (when the phone has it), then the TEE, then the T
 
 **Tamper demo.** The Verifier has a "View raw report" screen with an explicit "Edit (for tamper test)" action that changes one character in its own copy and then re-runs verification.
 
-**PDF.** Built with Android `PdfDocument` from the same data, grouped room by room, including photos, measurements with ranges, confidences, the disclaimer, the payload hash and a QR of the hash. The PDF is a convenience copy. Only the bundle is verifiable.
+**PDF.** A readable copy for people without the app (the builder, a bank, a lawyer), built with Android `PdfDocument` in the report's language:
+- Contents: the flat and the phone; a box with the signing time, the claimed key level, the full report hash and a QR of it; the summary; counts by severity; then room by room every finding with severity, source, model and confidence (30 to 70% marked uncertain), a changed type, note, measurements with range and method, photos with their detection overlay, and evidence hashes; finally the honest limits and the models used.
+- **Made from the bundle, never from the database** (`PdfSourceReader`), so it shows exactly what was signed. report.json must hash to `payloadSha256`, and an image whose hash differs from its listing is left out with a note.
+- **Kept beside the bundle, not inside it** (`reports/<name>.pdf`). An unsigned file inside a valid bundle could be edited while the Verifier still says Valid.
+- The signing phone makes it right after signing (or later on request). The Verifier offers "Share as PDF" only for a file that passed every check, re-reads the file, and refuses if report.json no longer hashes to the value it just verified. The PDF says which phone made it.
+- It is not signed and says so, pointing to the `.gpr` file and the hash to compare. Photos are drawn at about 130 dpi because `PdfDocument` stores images losslessly.
 
 ### 5.3 VisionInspect (P0)
 
@@ -240,7 +249,7 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
   - **`flatId`** is derived from the flat label (`FlatIds.fromLabel`), so codes printed for a flat still work when it is inspected again. A scan selects the room in the open inspection and records `tagSource = QR`; another flat's code or an unknown room only shows a message.
   - **Manual:** pick the room from a list.
 - **Final (planned, not built):** NFC on phones with `PackageManager.FEATURE_NFC`. `NfcAdapter.enableReaderMode` reads an NDEF text record carrying the same payload from NTAG213/215 stickers, and a writer screen programs them. It plugs into the same `RoomTagSource` interface as QR, so nothing downstream changes.
-- **Floor plan:** an imported image or a quick room-rectangle editor. Pins are stored as normalised (x, y) on the plan and coloured by type and confidence.
+- **Floor plan:** a schematic drawn from the room list (`inspect/PlanLayout`): one box per room, in room order, in a grid of up to three columns, not to scale. Each finding is a pin numbered as in the report and the PDF (room by room, then by time), coloured by type. A pin is stored on the finding as plan coordinates `planX`, `planY` (0..1 across the whole plan) and goes into report.json as `plan`. Pins the user placed are filled; a finding with no pin is drawn hollow in its room. The user places a pin from the finding's screen with a tap inside its room. The PDF draws the same plan from report.json's rooms, so both match. Planned, not built: importing a photo of the builder's plan, which would need the image in the signed bundle.
 
 ### 5.5 VoiceGuide (P1)
 
@@ -308,7 +317,7 @@ fun interface ModelLoader { fun load(modelFile: File, info: ModelInfo, preferred
 ```
 Inspection(id, flatLabel, startedAt, endedAt?, language, appVersion, deviceModel, status[draft|signed])
 Room(id, inspectionId, code, name, tagSource[nfc|qr|manual]?, floorPlanPath?)
-Finding(id, roomId, type, severity, confidence?, source[vision|tap|voice|manual|measure],
+Finding(id, roomId, type, originalType?, severity, confidence?, source[vision|tap|voice|manual|measure],
         planX?, planY?, surfaceLabel?, note, createdAt, modelName?, modelVersion?)
 Media(id, findingId, kind[photo|overlay|audio|plan], path, sha256, createdAt)
 Measurement(id, findingId, kind[crack_width|tilt|flatness], value, unit, low, high, method)
@@ -318,11 +327,14 @@ TapSample(id, label?, spotId, surface, tool, wavPath, features, createdAt)   // 
 
 - Finding types: `crack`, `hollow_tile`, `damp_patch`, `uneven_surface`, `finish_defect`, `other`.
 - Severity (`low`, `medium`, `high`) is set by the user. The app may suggest one but never finalises it.
-- Once an inspection is signed it is read-only. Further changes need a new inspection, which produces a new report.
+- The user may correct a finding's type. The type the app first recorded is kept in `originalType` and written to `report.json`, so a model's name and confidence are never shown next to a type the model did not report as if it had.
+- Once an inspection is signed it is read-only: `FindingRepository` refuses adds, edits and deletes. Further changes need a new inspection, which produces a new report.
+- Deleting a finding removes its media and measurement rows (foreign keys cascade) and any evidence file no other finding uses (files are named by hash, so one photo can back two findings).
+- Schema changes ship with a Room migration (version 2 added `originalType`), so inspections already on a phone survive an update.
 
 ## 8. Screens
 
-Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Review (edit findings, confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
+Home (new inspection, continue, verify a report) → Setup (flat label, language, floor plan, rooms, tags) → Room hub (Live Scan, Tap, Voice, Photo, Measure, Notes, findings list) → Finding (evidence with overlay toggle and evidence hashes, playback of tap audio, measurements, model and confidence; set severity, correct type, edit note, delete) → Review (every finding room by room; counts findings without severity and with uncertain model results; never blocks signing; confirm the summary) → Sign and share → Verifier. Also About/Models (models, versions, licences, backends, honest limits), Device audit, and hidden Tap data collection and Tag writer screens.
 
 ## 9. Device audit
 
@@ -355,5 +367,6 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |
+| Repository rules and model loading | Instrumented tests (`app/src/androidTest`) on the emulator or a phone: review edits, original type, delete with shared evidence files, refusals after signing, stale model copy replaced |
 | Keystore, biometric, camera, mic, QR | Manual checks on both phones, logged in `docs/validation.md` |
 | Live Scan stability | 10-minute soak on the iQOO Z10: crashes, peak memory, temperature, fps |

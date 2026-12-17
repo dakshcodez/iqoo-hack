@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audit_intro">यह फ़ोन के कैमरा, सेंसर, माइक्रोफ़ोन, वाइब्रेशन, कीस्टोर और चिप की क्षमता पढ़ता और मापता है। लगभग आधा मिनट लगता है। फ़ोन को मेज़ पर स्थिर रखें और कमरा शांत रखें। कुछ भी फ़ोन से बाहर नहीं जाता।</string>
+    <string name="audit_run">ऑडिट चलाएँ</string>
+    <string name="audit_running">माप रहे हैं…</string>
+    <string name="audit_run_again">ऑडिट फिर से चलाएँ</string>
+    <string name="audit_progress_title">प्रगति</string>
+    <string name="audit_state_pending">इंतज़ार</string>
+    <string name="audit_state_running">माप रहे हैं</string>
+    <string name="audit_state_done">पूरा</string>
+    <string name="audit_state_failed">बीच में रुका</string>
+    <string name="audit_saved">adb pull के लिए सहेजा गया</string>
+    <string name="audit_save_failed">ऑडिट फ़ाइलें सहेजी नहीं जा सकीं: %1$s</string>
+    <string name="audit_mic_denied">माइक्रोफ़ोन की अनुमति नहीं मिली, इसलिए शोर का स्तर नहीं मापा गया।</string>
+    <string name="audit_section_error">बीच में रुका: %1$s</string>
+    <string name="audit_finished">%1$s सेकंड में पूरा</string>
+    <string name="audit_honest_note">हर मान इसी फ़ोन पर पढ़ा या मापा गया है। जो मान नहीं मापे गए, वहाँ n/a या UNVERIFIED लिखा है।</string>
+    <string name="audit_section_device">डिवाइस</string>
+    <string name="audit_section_camera">कैमरा</string>
+    <string name="audit_section_sensors">सेंसर</string>
+    <string name="audit_section_audio">ऑडियो</string>
+    <string name="audit_section_haptics">वाइब्रेशन</string>
+    <string name="audit_section_nfc">NFC</string>
+    <string name="audit_section_keystore">फ़िंगरप्रिंट और कीस्टोर</string>
+    <string name="audit_section_ml">फ़ोन पर AI</string>
+    <string name="audit_section_thermal">तापमान</string>
+    <string name="audit_interrupted">ऐप स्क्रीन से हटने पर ऑडिट रुक गया। पीछे चल रहे ऐप के लिए Android माइक्रोफ़ोन बंद कर देता है और सेंसर धीमे कर देता है, इसलिए कुछ सहेजा नहीं गया। ऐप खुला रखकर फिर से चलाएँ।</string>
+</resources>
