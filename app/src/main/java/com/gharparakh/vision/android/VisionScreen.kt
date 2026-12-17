@@ -13,7 +13,9 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
+import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.SurfaceRequest
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,7 +64,7 @@ import kotlin.math.roundToInt
  * Preview and analysis share a 4:3 aspect ratio so overlay boxes line up with the preview.
  */
 @Composable
-fun VisionScreen(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier) {
+fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by vm.state.collectAsStateWithLifecycle()
@@ -82,7 +83,8 @@ fun VisionScreen(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifie
         return
     }
 
-    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    // Crop matches the overlay mapping in DetectionOverlay (centre-cropped 4:3 frame).
+    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
@@ -97,7 +99,7 @@ fun VisionScreen(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifie
         providerFuture.addListener({
             provider = providerFuture.get()
             val ratio = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { it.surfaceProvider = previewView.surfaceProvider }
+            val preview = Preview.Builder().setResolutionSelector(ratio.build()).build().also { p -> p.setSurfaceProvider { req -> surfaceRequest = req } }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
@@ -118,7 +120,7 @@ fun VisionScreen(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifie
 
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView({ previewView }, Modifier.fillMaxSize())
+            surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             DetectionOverlay(state.frame, Modifier.fillMaxSize())
             StatusLine(state, Modifier.align(Alignment.TopStart))
         }

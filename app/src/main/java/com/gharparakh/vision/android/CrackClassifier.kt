@@ -1,100 +1,95 @@
 package com.gharparakh.vision.android
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.CompatibilityList
-import org.tensorflow.lite.gpu.GpuDelegate
-import java.io.FileInputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
-import java.security.MessageDigest
+import com.gharparakh.ml.Backend
+import com.gharparakh.ml.ModelInfo
+import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.telemetry.LOG_TAG
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.TensorBuffer
 
 /**
  * LiteRT wrapper for the crack patch classifier from ml/vision/train_crack_classifier.py:
  * input float32 [1, 224, 224, 3] RGB in 0..255, output float32 [1, 1] probability of a crack.
  *
- * Backends: GPU delegate when the phone reports it compatible, else CPU (XNNPACK). [backend]
- * reports what actually loaded, so telemetry and the About screen never claim more than ran.
- * NPU is not attempted here (CLAUDE.md rule 3); it plugs in behind the shared ModelRunner later.
+ * The file comes from [ModelRegistry], which refuses it if its SHA-256 differs from [INFO].
+ * Backends: the LiteRT GPU accelerator when asked for and it compiles, else CPU (XNNPACK).
+ * [backend] is what compiled, never what was requested. Whether a GPU compile can silently run
+ * parts of the graph on CPU is UNVERIFIED on our phones. NPU is not attempted (CLAUDE.md rule 3).
  */
 class CrackClassifier private constructor(
-    private val interpreter: Interpreter,
-    private val gpu: GpuDelegate?,
-    val backend: String,
-    val modelName: String,
-    val modelVersion: String,
-    val sha256: String,
+    private val model: CompiledModel,
+    val backend: Backend,
+    val info: ModelInfo,
 ) : AutoCloseable {
-    private val input: ByteBuffer = ByteBuffer.allocateDirect(SIZE * SIZE * 3 * 4).order(ByteOrder.nativeOrder())
-    private val output = Array(1) { FloatArray(1) }
+    private val inputs: List<TensorBuffer> = model.createInputBuffers()
+    private val outputs: List<TensorBuffer> = model.createOutputBuffers()
     private val pixels = IntArray(SIZE * SIZE)
+    private val floats = FloatArray(SIZE * SIZE * 3)
 
-    /** Probability of a crack in [patch], which is scaled to 224x224 if needed. */
+    val modelName: String get() = info.name
+    val modelVersion: String get() = info.version
+
+    /** Native time of the last inference, as LiteRT reports it. */
+    val lastInferenceMs: Double get() = model.lastNativeInferenceDurationNanoseconds / 1e6
+
+    /** Probability of a crack in [patch], which is scaled to 224x224 if needed. Not thread-safe. */
     fun classify(patch: Bitmap): Float {
         val p = if (patch.width == SIZE && patch.height == SIZE) patch else Bitmap.createScaledBitmap(patch, SIZE, SIZE, true)
         p.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
         if (p !== patch) p.recycle()
-        input.rewind()
+        var j = 0
         for (px in pixels) {
-            input.putFloat(((px shr 16) and 0xff).toFloat())
-            input.putFloat(((px shr 8) and 0xff).toFloat())
-            input.putFloat((px and 0xff).toFloat())
+            floats[j++] = ((px shr 16) and 0xff).toFloat()
+            floats[j++] = ((px shr 8) and 0xff).toFloat()
+            floats[j++] = (px and 0xff).toFloat()
         }
-        input.rewind()
-        interpreter.run(input, output)
-        return output[0][0]
+        inputs[0].writeFloat(floats)
+        model.run(inputs, outputs)
+        return outputs[0].readFloat()[0]
     }
 
     override fun close() {
-        interpreter.close()
-        gpu?.close()
+        inputs.forEach { it.close() }
+        outputs.forEach { it.close() }
+        model.close()
     }
 
     companion object {
         const val SIZE = 224
-        const val ASSET = "models/crack_mnv3s_fp16.tflite"
-        private const val TAG = "GharParakh"
+        const val FILE = "crack_mnv3s_fp16.tflite"
 
-        /** Loads the model from assets, or returns null if it is not shipped yet. */
-        fun load(context: Context, useGpu: Boolean = true, threads: Int = 4, asset: String = ASSET, version: String = "unknown"): CrackClassifier? {
-            val buffer = try {
-                mapAsset(context, asset)
-            } catch (e: Exception) {
-                Log.w(TAG, "crack model $asset not available: ${e.message}")
+        /** Must match ml/vision/model_card.json; ModelRegistry checks the hash before loading. */
+        val INFO = ModelInfo(
+            name = "crack-mnv3s",
+            version = "20261217",
+            sha256 = "faa6dfcc88e16ef4e0aab832fa7daf582ad8e7e9a1b812957bd6433f8b610552",
+            license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0",
+            source = "ml/vision/train_crack_classifier.py on METU Concrete Crack Images (Mendeley 10.17632/5y9wdsg2zt.2)",
+        )
+
+        /** Loads the model, or returns null if the file is missing or its hash does not match. */
+        fun load(registry: ModelRegistry, preferred: Backend = Backend.GPU): CrackClassifier? {
+            val file = registry.resolve(FILE, INFO) ?: run {
+                Log.w(LOG_TAG, "crack model $FILE missing or hash mismatch")
                 return null
             }
-            val sha = sha256(buffer)
-            if (useGpu) {
+            if (preferred != Backend.CPU) {
                 try {
-                    if (CompatibilityList().isDelegateSupportedOnThisDevice) {
-                        val delegate = GpuDelegate()
-                        val interp = Interpreter(buffer, Interpreter.Options().addDelegate(delegate))
-                        return CrackClassifier(interp, delegate, "GPU", "crack-mnv3s", version, sha)
-                    }
+                    val m = CompiledModel.create(file.absolutePath, CompiledModel.Options(Accelerator.GPU))
+                    return CrackClassifier(m, Backend.GPU, INFO)
                 } catch (e: Throwable) {
-                    Log.w(TAG, "GPU delegate failed, using CPU: ${e.message}")
+                    Log.w(LOG_TAG, "GPU compile failed, using CPU: ${e.message}")
                 }
             }
-            val interp = Interpreter(buffer, Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true))
-            return CrackClassifier(interp, null, "CPU", "crack-mnv3s", version, sha)
-        }
-
-        private fun mapAsset(context: Context, asset: String): MappedByteBuffer {
-            context.assets.openFd(asset).use { fd ->
-                FileInputStream(fd.fileDescriptor).use { s ->
-                    return s.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength)
-                }
+            return try {
+                CrackClassifier(CompiledModel.create(file.absolutePath, CompiledModel.Options(Accelerator.CPU)), Backend.CPU, INFO)
+            } catch (e: Throwable) {
+                Log.w(LOG_TAG, "crack model failed to load: ${e.message}")
+                null
             }
-        }
-
-        private fun sha256(b: ByteBuffer): String {
-            val md = MessageDigest.getInstance("SHA-256")
-            md.update(b.duplicate().apply { rewind() })
-            return md.digest().joinToString("") { "%02x".format(it) }
         }
     }
 }

@@ -80,8 +80,10 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.zxing.core)
 
-    // Add when the first model or geometry code lands (large, so not bundled until used):
-    // implementation(libs.litert)
+    // LiteRT runs the crack classifier; litert-gpu carries the GPU accelerator library.
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
+    // Add when the first geometry code needs it (large, so not bundled until used):
     // implementation(libs.opencv)
 
     testImplementation(libs.junit)

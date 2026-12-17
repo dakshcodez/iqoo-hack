@@ -1,6 +1,7 @@
 package com.gharparakh.vision.android
 
 import android.app.Application
+import com.gharparakh.App
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -57,7 +58,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings = VisionSettings()
     val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "vision-analysis") }
-    private val classifier: CrackClassifier? = CrackClassifier.load(app)
+    private val classifier: CrackClassifier? = CrackClassifier.load((app as App).container.models)
 
     private val _state = MutableStateFlow(VisionUiState(modelAvailable = classifier != null))
     val state: StateFlow<VisionUiState> = _state.asStateFlow()
@@ -140,8 +141,9 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        // Close on the analysis thread so an in-flight frame never sees a closed model.
+        analysisExecutor.execute { classifier?.close() }
         analysisExecutor.shutdown()
-        classifier?.close()
     }
 
     companion object {

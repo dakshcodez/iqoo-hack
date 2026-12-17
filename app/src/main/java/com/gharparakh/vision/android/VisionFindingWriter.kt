@@ -1,0 +1,90 @@
+package com.gharparakh.vision.android
+
+import android.util.Log
+import com.gharparakh.data.Finding
+import com.gharparakh.data.FindingRepository
+import com.gharparakh.data.FindingSource
+import com.gharparakh.data.FindingType
+import com.gharparakh.data.MediaFileStore
+import com.gharparakh.data.MediaKind
+import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.vision.DefectClass
+import com.gharparakh.vision.Detection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Turns one capture into findings: one CRACK finding if any tile was a crack, one DAMP_PATCH
+ * finding if the damp heuristic fired, or one OTHER finding if nothing was detected (the user
+ * captured it for a reason). Each finding gets the photo and the overlay as evidence; the
+ * temporary files are removed once the hash-named copies exist.
+ */
+class VisionFindingWriter(
+    private val findings: FindingRepository,
+    private val media: MediaFileStore,
+    private val inspectionId: String,
+    private val roomId: String,
+    private val scope: CoroutineScope,
+) : VisionViewModel.VisionFindingSink {
+
+    override fun save(capture: CaptureResult) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val photo = capture.photo.readBytes()
+                val overlay = capture.overlay.takeIf { it.exists() }?.readBytes()
+                for (f in findingsFor(capture)) {
+                    val evidence = buildList {
+                        add(media.save(inspectionId, f.id, MediaKind.PHOTO, "jpg", photo))
+                        overlay?.let { add(media.save(inspectionId, f.id, MediaKind.OVERLAY, "png", it)) }
+                    }
+                    findings.add(f, evidence)
+                }
+                capture.photo.delete()
+                capture.overlay.delete()
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "vision finding not saved", e)
+            }
+        }
+    }
+
+    private fun findingsFor(c: CaptureResult): List<Finding> {
+        val byClass = c.detections.groupBy { it.cls }
+        if (byClass.isEmpty()) {
+            return listOf(finding(FindingType.OTHER, null, "Photo captured; no automatic detection", null))
+        }
+        return byClass.map { (cls, dets) ->
+            val best = dets.maxBy { it.score }
+            when (cls) {
+                DefectClass.CRACK -> finding(
+                    FindingType.CRACK, best.score,
+                    "Camera: possible crack in ${dets.size} area(s), best score ${pct(best)}", best,
+                )
+                DefectClass.POSSIBLE_DAMP -> finding(
+                    FindingType.DAMP_PATCH, best.score,
+                    "Camera: possible damp (colour heuristic, not a diagnosis), score ${pct(best)}", best,
+                )
+            }
+        }
+    }
+
+    private fun finding(type: FindingType, confidence: Float?, note: String, d: Detection?): Finding {
+        val (name, version) = d?.source?.split('/', limit = 2)?.let { it[0] to it.getOrNull(1) } ?: (null to null)
+        return Finding(
+            id = UUID.randomUUID().toString(),
+            inspectionId = inspectionId,
+            roomId = roomId,
+            type = type,
+            source = FindingSource.VISION,
+            confidence = confidence,
+            note = note,
+            createdAt = System.currentTimeMillis(),
+            modelName = name,
+            modelVersion = version,
+        )
+    }
+
+    private fun pct(d: Detection) = String.format(Locale.ROOT, "%.2f", d.score)
+}

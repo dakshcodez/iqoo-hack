@@ -115,7 +115,7 @@ class VisionAnalyzer(
                 blurScore = blur, meanLuma = luma, skippedBlur = skipped,
                 modelMs = modelMs, totalMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
                 fps = frameTimes.size.toDouble(),
-                backend = classifier?.backend ?: "none", modelLabel = modelLabel,
+                backend = classifier?.backend?.name ?: "none", modelLabel = modelLabel,
             )
             if (wantBitmap) {
                 wantBitmap = false
