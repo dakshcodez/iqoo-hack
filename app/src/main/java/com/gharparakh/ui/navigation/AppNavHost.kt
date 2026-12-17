@@ -56,7 +56,9 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 @Composable
 fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
     val nav = rememberNavController()
-    val back: () -> Unit = { nav.popBackStack() }
+    // Never pop the start screen: a fast double tap on Back (or a key repeat) fires twice during the
+    // exit animation, and the second pop emptied the stack and left a blank screen on the Galaxy F34.
+    val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
 
     // A .gpr file opened from another app goes straight to the Verifier.
     val incoming by incomingReport.collectAsStateWithLifecycle()
@@ -110,7 +112,7 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onBack = back,
                 onRoomChosen = { roomId ->
                     nav.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_ROOM_KEY, roomId)
-                    nav.popBackStack()
+                    back()
                 },
                 onOpenSheet = { nav.navigate(RoomTagSheetRoute(inspectionId)) },
             )

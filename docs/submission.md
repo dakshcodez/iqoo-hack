@@ -6,7 +6,7 @@ Owner: Daksh. Confirm every item on the portal and record the exact wording and 
 
 | Deliverable | Format required | Owner | Status |
 | --- | --- | --- | --- |
-| Working prototype | _confirm: APK upload or link?_ | Both | Feature-complete on `main`; release arm64 APK builds (37.9 MB). Phone runs on the Galaxy F34 and the iQOO Z10 still to do |
+| Working prototype | _confirm: APK upload or link?_ | Both | Feature-complete on `main`; release arm64 APK (38.0 MB) installs and runs on the Galaxy F34: device audit, VoiceGuide with the LLM, camera capture. Still to do: signing a report with photos on the F34, tap tests on real tiles, a camera run on real walls, the iQOO Z10 |
 | Demo video | _confirm length and format_ | Daksh | Not started |
 | Team video | _confirm length; plan 60 to 90 s_ | Both | Not started |
 | Repository | GitHub link: https://github.com/dakshcodez/iqoo-hack | Daksh | README with install, model pack, demo steps and limits done |
