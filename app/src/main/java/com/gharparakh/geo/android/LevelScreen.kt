@@ -128,7 +128,7 @@ private fun maxAbs(a: Double, b: Double) = if (abs(a) >= abs(b)) a else b
 
 /** Bubble moves opposite to the tilt like a real level; the ring marks ±2°, the edge ±10°. */
 @Composable
-private fun Bubble(tilt: Tilt?, modifier: Modifier) {
+internal fun Bubble(tilt: Tilt?, modifier: Modifier) {
     val ok = Color(0xFF1B6B3A)
     val off = Color(0xFFB3261E)
     val ring = MaterialTheme.colorScheme.outline

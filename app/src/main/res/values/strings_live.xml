@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_permissions">Live Scan uses the camera and the microphone together. Nothing leaves the phone.</string>
+    <string name="live_grant">Allow camera and microphone</string>
+    <string name="live_tap_label">Tap:</string>
+    <string name="live_tap_waiting">knock near the phone</string>
+    <string name="live_tap_off">microphone off</string>
+    <string name="live_tilt">Phone tilt %1$.1f° / %2$.1f°</string>
+    <string name="live_vitals">App %1$d MB · free %2$d MB · battery %3$s · thermal %4$s · headroom %5$s</string>
+    <string name="live_backoff_half">Phone is warm (%1$s): camera analysis slowed to half speed. Tap and level keep running.</string>
+    <string name="live_backoff_paused">Phone is hot (%1$s): camera analysis paused to cool down. Tap and level keep running.</string>
+    <string name="live_save_tap">Save tap</string>
+    <string name="live_limits">All numbers here are measured on this phone. Boxes and tap results are screening suggestions, not a diagnosis.</string>
+</resources>
