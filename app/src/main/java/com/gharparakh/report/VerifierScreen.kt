@@ -1,6 +1,8 @@
 package com.gharparakh.report
 
 import android.content.ContentResolver
+import android.content.Context
+import android.os.Build
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GppBad
 import androidx.compose.material.icons.outlined.GppGood
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -37,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +69,7 @@ import com.gharparakh.ui.icon
 import com.gharparakh.ui.labelRes
 import com.gharparakh.ui.theme.GharParakhTheme
 import com.gharparakh.ui.theme.ResultColors
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,11 +90,15 @@ data class VerifierUiState(
     val tamper: Tamper.Edit? = null,
     val showRaw: Boolean = false,
     val error: String? = null,
+    /** Where the file came from, so the PDF copy can be made from it again. */
+    val uri: Uri? = null,
+    val pdf: PdfState = PdfState.Idle,
 ) {
     val currentReportBytes: ByteArray? get() = tamper?.reportBytes ?: original?.reportBytes
 }
 
-class VerifierViewModel(private val resolver: ContentResolver, initialUri: String?) : ViewModel() {
+class VerifierViewModel(private val context: Context, initialUri: String?) : ViewModel() {
+    private val resolver: ContentResolver = context.contentResolver
     private val _state = MutableStateFlow(VerifierUiState())
     val state: StateFlow<VerifierUiState> = _state.asStateFlow()
 
@@ -107,7 +116,7 @@ class VerifierViewModel(private val resolver: ContentResolver, initialUri: Strin
                 }
             }
             _state.value = loaded.fold(
-                onSuccess = { (name, contents, result) -> VerifierUiState(fileName = name, original = contents, result = result) },
+                onSuccess = { (name, contents, result) -> VerifierUiState(fileName = name, original = contents, result = result, uri = uri) },
                 onFailure = { VerifierUiState(error = it.message ?: it.javaClass.simpleName) },
             )
         }
@@ -128,6 +137,33 @@ class VerifierViewModel(private val resolver: ContentResolver, initialUri: Strin
 
     fun toggleRaw() = _state.update { it.copy(showRaw = !it.showRaw) }
 
+    /**
+     * Makes a PDF copy of a report that passed every check. It is drawn from the file again, and
+     * only if report.json still hashes to the value that was just verified.
+     */
+    fun makePdf() {
+        val current = _state.value
+        val result = current.result ?: return
+        val uri = current.uri ?: return
+        val verifiedHash = result.signature?.payloadSha256 ?: return
+        if (!result.valid || current.tamper != null || current.pdf == PdfState.Making) return
+        _state.update { it.copy(pdf = PdfState.Making) }
+        viewModelScope.launch {
+            val made = withContext(Dispatchers.IO) {
+                runCatching {
+                    val base = (current.fileName ?: "GharParakh-report").substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val target = File(File(context.cacheDir, "shared"), "$base.pdf")
+                    val origin = PdfOrigin.Verifier("${Build.MANUFACTURER} ${Build.MODEL}", System.currentTimeMillis())
+                    ReportPdf.make(context, { checkNotNull(resolver.openInputStream(uri)) { "No data" } }, target, origin, verifiedHash)
+                    target
+                }
+            }
+            _state.update { it.copy(pdf = made.fold({ f -> PdfState.Ready(f) }, { e -> PdfState.Failed(e.message ?: e.javaClass.simpleName) })) }
+        }
+    }
+
+    fun pdfShared() = _state.update { it.copy(pdf = PdfState.Idle) }
+
     private fun displayName(uri: Uri): String? = when (uri.scheme) {
         ContentResolver.SCHEME_CONTENT -> resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
@@ -138,9 +174,16 @@ class VerifierViewModel(private val resolver: ContentResolver, initialUri: Strin
 
 @Composable
 fun VerifierScreen(initialUri: String?, onBack: () -> Unit) {
-    val resolver = LocalContext.current.contentResolver
-    val vm = appViewModel(key = "verifier:$initialUri") { VerifierViewModel(resolver, initialUri) }
+    val context = LocalContext.current
+    val vm = appViewModel(key = "verifier:$initialUri") { VerifierViewModel(context.applicationContext, initialUri) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val pdf = state.pdf
+    LaunchedEffect(pdf) {
+        if (pdf is PdfState.Ready) {
+            sharePdf(context, pdf.file)
+            vm.pdfShared()
+        }
+    }
     // .gpr has no registered MIME type, so the picker shows all files.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
     val result = state.result
@@ -267,6 +310,20 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
     }
 
     Text(stringResource(R.string.limit_signature), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    if (result.valid && state.tamper == null && state.uri != null) {
+        BigButton(
+            stringResource(if (state.pdf == PdfState.Making) R.string.pdf_making else R.string.verify_share_pdf),
+            vm::makePdf,
+            icon = Icons.Outlined.PictureAsPdf,
+            primary = false,
+            enabled = state.pdf != PdfState.Making,
+        )
+        Text(stringResource(R.string.verify_pdf_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        (state.pdf as? PdfState.Failed)?.let {
+            NoticeCard(Icons.Outlined.ErrorOutline, stringResource(R.string.pdf_failed, it.message), ResultColors.Defect)
+        }
+    }
 
     if (state.original?.reportBytes != null) {
         BigButton(

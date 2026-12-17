@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
@@ -31,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
@@ -79,7 +82,16 @@ data class SignUiState(
     val step: SignStep? = null,
     val done: SignDone? = null,
     val error: String? = null,
+    val pdf: PdfState = PdfState.Idle,
 )
+
+/** Making the PDF copy for sharing. [Ready] is consumed once by the screen, which opens the share sheet. */
+sealed interface PdfState {
+    data object Idle : PdfState
+    data object Making : PdfState
+    data class Ready(val file: File) : PdfState
+    data class Failed(val message: String) : PdfState
+}
 
 class SignShareViewModel(
     private val inspectionId: String,
@@ -111,6 +123,25 @@ class SignShareViewModel(
         _state.update { it.copy(summary = summary, done = done) }
     }
 
+    fun makePdf() {
+        val done = _state.value.done ?: return
+        if (_state.value.pdf == PdfState.Making) return
+        _state.update { it.copy(pdf = PdfState.Making) }
+        viewModelScope.launch {
+            val result = runCatching { reports.ensurePdf(done.report) }
+            _state.update {
+                it.copy(pdf = result.fold({ f -> PdfState.Ready(f) }, { e -> PdfState.Failed(e.message ?: e.javaClass.simpleName) }))
+            }
+        }
+    }
+
+    fun pdfShared() = _state.update { it.copy(pdf = PdfState.Idle) }
+
+    /** The user may add a fingerprint in Settings and come back, so this is re-read on resume. */
+    fun refreshAvailability(availability: SigningAvailability) {
+        _state.update { it.copy(availability = availability) }
+    }
+
     fun sign(unlock: suspend (Signature) -> AuthOutcome) {
         if (_state.value.step != null) return
         _state.update { it.copy(error = null) }
@@ -136,6 +167,17 @@ fun SignShareScreen(inspectionId: String, onBack: () -> Unit, onVerify: (uri: St
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val done = state.done
+    val pdf = state.pdf
+    LaunchedEffect(pdf) {
+        if (pdf is PdfState.Ready) {
+            sharePdf(context, pdf.file)
+            vm.pdfShared()
+        }
+    }
+    LifecycleResumeEffect(vm) {
+        vm.refreshAvailability(signingAvailability(context))
+        onPauseOrDispose { }
+    }
 
     val promptTitle = stringResource(R.string.sign_prompt_title)
     val promptSubtitle = stringResource(R.string.sign_prompt_subtitle)
@@ -150,6 +192,13 @@ fun SignShareScreen(inspectionId: String, onBack: () -> Unit, onVerify: (uri: St
                 when {
                     done != null -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         BigButton(stringResource(R.string.sign_share), { shareBundle(context, done.file) }, icon = Icons.Outlined.Share)
+                        BigButton(
+                            stringResource(if (state.pdf == PdfState.Making) R.string.pdf_making else R.string.sign_share_pdf),
+                            vm::makePdf,
+                            icon = Icons.Outlined.PictureAsPdf,
+                            primary = false,
+                            enabled = state.pdf != PdfState.Making,
+                        )
                         BigButton(
                             stringResource(R.string.sign_verify_here),
                             { onVerify(Uri.fromFile(done.file).toString()) },
@@ -177,6 +226,9 @@ fun SignShareScreen(inspectionId: String, onBack: () -> Unit, onVerify: (uri: St
         ) {
             if (done != null) {
                 DoneCard(state.summary?.flatLabel.orEmpty(), done)
+                (state.pdf as? PdfState.Failed)?.let {
+                    NoticeCard(Icons.Outlined.ErrorOutline, stringResource(R.string.pdf_failed, it.message), ResultColors.Defect)
+                }
             } else {
                 state.summary?.let { ReadyCard(it) }
                 state.step?.let { StepCard(it) }
@@ -316,6 +368,16 @@ fun securityLevelLabel(level: String): Int = when (level) {
 
 /** First 16 hex digits in groups of four, enough to read out and compare by eye. */
 fun shortHash(hex: String): String = hex.take(16).chunked(4).joinToString(" ") + " …"
+
+/** Shares a PDF from files/reports or cache/shared, the two folders the FileProvider exposes. */
+fun sharePdf(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("application/pdf")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.pdf_share_chooser)))
+}
 
 private fun shareBundle(context: Context, file: File) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

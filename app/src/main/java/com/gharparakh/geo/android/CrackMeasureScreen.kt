@@ -59,7 +59,9 @@ data class CrackMeasurement(
  * no marker detector: the user taps the four corners of a bank card (or the printed marker)
  * lying flat on the wall next to the crack, then taps the two edges of the crack. The app also
  * measures automatically around the tapped spot on the rectified patch and shows both, each
- * with its range. Automatic ArUco detection replaces the corner taps once OpenCV is added.
+ * with its range. When the printed 50 mm marker is in the photo, [MarkerDetector] finds its
+ * corners first and no corner taps are needed. Corners may be tapped in any order; [PlaneScale]
+ * orders them and lays the card's long side along the longer edge.
  */
 @Composable
 fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, modifier: Modifier = Modifier) {
@@ -67,14 +69,24 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
     val corners = remember { mutableStateListOf<Pt>() }
     val crack = remember { mutableStateListOf<Pt>() }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    val luma = remember(photo) { lumaOf(photo) }
+    // Luma of the whole photo, computed off the main thread (tens of MB for a full-size photo).
+    var luma by remember(photo) { mutableStateOf<FloatArray?>(null) }
     // null: still looking; true/false: whether the printed marker was found automatically.
     var autoFound by remember(photo) { mutableStateOf<Boolean?>(null) }
+    // True while the corners on screen are the ones the marker detector found.
+    var cornersFromMarker by remember(photo) { mutableStateOf(false) }
+    // True once the current measurement has been saved, so a second tap does not save it twice.
+    var saved by remember(photo) { mutableStateOf(false) }
     LaunchedEffect(photo) {
-        val found = withContext(Dispatchers.Default) { MarkerDetector.find(luma, photo.width, photo.height) }
+        val (l, found) = withContext(Dispatchers.Default) {
+            val l = lumaOf(photo)
+            l to MarkerDetector.find(l, photo.width, photo.height)
+        }
+        luma = l
         if (found != null && corners.isEmpty()) {
             reference = ScaleReference.MARKER_50
             corners.addAll(found.corners)
+            cornersFromMarker = true
         }
         autoFound = found != null
     }
@@ -85,12 +97,15 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
     val manual = remember(scale, crack.toList()) {
         if (scale != null && crack.size == 2) CrackWidth.twoPoint(scale, crack[0], crack[1]) else null
     }
-    val auto = remember(scale, crack.toList()) {
-        if (scale != null && crack.size == 2) {
+    val auto = remember(scale, crack.toList(), luma) {
+        val l = luma
+        if (scale != null && crack.size == 2 && l != null) {
             val mid = Pt((crack[0].x + crack[1].x) / 2, (crack[0].y + crack[1].y) / 2)
-            runCatching { AutoCrackWidth.measure(scale, mid, { x, y -> luma[y * photo.width + x] }, photo.width, photo.height) }.getOrNull()
+            runCatching { AutoCrackWidth.measure(scale, mid, { x, y -> l[y * photo.width + x] }, photo.width, photo.height) }.getOrNull()
         } else null
     }
+    // A new measurement can be saved again.
+    LaunchedEffect(corners.toList(), crack.toList(), reference) { saved = false }
 
     // ContentScale.Fit mapping between view and photo pixels.
     fun fit(): Triple<Float, Float, Float> {
@@ -101,7 +116,13 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ScaleReference.entries.forEach { r ->
-                FilterChip(selected = reference == r, onClick = { reference = r }, label = { Text(stringResource(labelFor(r))) })
+                FilterChip(selected = reference == r, onClick = {
+                    // The marker's corners mean nothing at the card's size: start the taps again.
+                    if (r != reference && cornersFromMarker) {
+                        corners.clear(); crack.clear(); cornersFromMarker = false
+                    }
+                    reference = r
+                }, label = { Text(stringResource(labelFor(r))) })
             }
         }
         Text(
@@ -125,7 +146,7 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
                     val (s, dx, dy) = fit()
                     val p = Pt(((o.x - dx) / s).toDouble(), ((o.y - dy) / s).toDouble())
                     if (p.x < 0 || p.y < 0 || p.x >= photo.width || p.y >= photo.height) return@detectTapGestures
-                    if (corners.size < 4) corners += p else if (crack.size < 2) crack += p
+                    if (corners.size < 4) { corners += p; cornersFromMarker = false } else if (crack.size < 2) crack += p
                 }
             }
         ) {
@@ -134,11 +155,9 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
                 if (viewSize == IntSize.Zero) return@Canvas
                 val (s, dx, dy) = fit()
                 fun v(p: Pt) = Offset(dx + p.x.toFloat() * s, dy + p.y.toFloat() * s)
-                corners.forEachIndexed { i, p ->
-                    drawCircle(Color.Yellow, 14f, v(p))
-                    if (i > 0) drawLine(Color.Yellow, v(corners[i - 1]), v(p), 4f)
-                }
-                if (corners.size == 4) drawLine(Color.Yellow, v(corners[3]), v(corners[0]), 4f)
+                corners.forEach { drawCircle(Color.Yellow, 14f, v(it)) }
+                // Outline the card in the order the scale uses, not the order of the taps.
+                scale?.corners?.let { c -> for (i in 0 until 4) drawLine(Color.Yellow, v(c[i]), v(c[(i + 1) % 4]), 4f) }
                 crack.forEach { drawCircle(Color.Red, 12f, v(it)) }
                 if (crack.size == 2) drawLine(Color.Red, v(crack[0]), v(crack[1]), 4f)
             }
@@ -146,16 +165,23 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
         manual?.let { Text(stringResource(R.string.geo_width_manual, it.valueMm, it.lowMm, it.highMm)) }
         auto?.let { Text(stringResource(R.string.geo_width_auto, it.max.valueMm, it.max.lowMm, it.max.highMm, it.median.valueMm)) }
         if (manual != null && auto == null) Text(stringResource(R.string.geo_auto_failed), style = MaterialTheme.typography.bodySmall)
+        if (manual != null) {
+            Text(
+                stringResource(if (saved) R.string.geo_saved_note else if (auto != null) R.string.geo_saves_auto else R.string.geo_saves_tapped),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { if (crack.isNotEmpty()) crack.clear() else corners.clear() }, Modifier.weight(1f).heightIn(min = 56.dp)) {
+            OutlinedButton(onClick = { if (crack.isNotEmpty()) crack.clear() else { corners.clear(); cornersFromMarker = false } }, Modifier.weight(1f).heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.geo_redo))
             }
             Button(
                 onClick = {
                     val est = auto?.max ?: manual ?: return@Button
-                    onSave(CrackMeasurement(est, reference, corners.toList(), crack.toList()))
+                    saved = true
+                    onSave(CrackMeasurement(est, reference, scale?.corners ?: corners.toList(), crack.toList()))
                 },
-                enabled = manual != null,
+                enabled = manual != null && !saved,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.geo_save)) }
         }

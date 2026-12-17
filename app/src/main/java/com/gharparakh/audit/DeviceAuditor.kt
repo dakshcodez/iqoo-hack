@@ -297,9 +297,6 @@ class DeviceAuditor(
                     filled += n
                 }
                 rec.stop()
-                // The first second can be muted or hold a start-up transient: on the iQOO Z10 the
-                // UNPROCESSED stream returned digital zeros for at least its first 2 s.
-                val skip = minOf(filled, SAMPLE_RATE * NOISE_SKIP_SECONDS)
                 var firstNonZero = -1
                 for (i in 0 until filled) if (samples[i].toInt() != 0) { firstNonZero = i; break }
                 items += AuditItem(
@@ -307,15 +304,20 @@ class DeviceAuditor(
                     if (firstNonZero < 0) "whole recording" else "${firstNonZero * 1000L / SAMPLE_RATE} ms",
                     "digital zeros before the first non-zero sample",
                 )
-                if (firstNonZero < 0 || firstNonZero >= filled - SAMPLE_RATE / 2) {
+                if (firstNonZero < 0 || firstNonZero >= filled - SAMPLE_RATE) {
                     items += AuditItem("recorder ($sourceName)", "muted", "no usable audio in ${NOISE_SECONDS} s; trying the next source")
                     continue
                 }
+                // The first second can be muted or hold a start-up transient: on the iQOO Z10 the
+                // UNPROCESSED stream returned digital zeros for at least its first 2 s. Skip the
+                // first second, or the zeros plus 250 ms if they last longer, so they never reach
+                // the RMS. At least 750 ms of audio is left (checked above).
+                val skip = minOf(filled, maxOf(SAMPLE_RATE * NOISE_SKIP_SECONDS, firstNonZero + SAMPLE_RATE / 4))
                 items += AuditItem("noise floor source", sourceName, "actual rate ${rec.sampleRate} Hz")
                 items += AuditItem(
                     "noise floor (RMS)",
                     "${AuditFormat.num(AuditFormat.rmsDbfs(samples, skip, filled))} dBFS",
-                    "${filled - skip} samples after skipping ${NOISE_SKIP_SECONDS} s; depends on the room",
+                    "${filled - skip} samples after skipping ${skip * 1000L / SAMPLE_RATE} ms; depends on the room",
                 )
                 items += AuditItem("peak", "${AuditFormat.num(AuditFormat.peakDbfs(samples, skip, filled))} dBFS")
                 return
@@ -533,7 +535,7 @@ class DeviceAuditor(
         const val PROBE_ALIAS = "audit-probe"
         const val SIGN_RUNS = 6
         const val SAMPLE_RATE = 48_000
-        const val NOISE_SECONDS = 4
+        const val NOISE_SECONDS = 5
         const val NOISE_SKIP_SECONDS = 1
         const val RATE_WINDOW_MS = 5_000L
         const val ML_WARMUP = 3

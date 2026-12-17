@@ -37,7 +37,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
 import com.gharparakh.telemetry.LOG_TAG
@@ -48,6 +50,7 @@ import com.gharparakh.ui.components.BottomActionBar
 import com.gharparakh.ui.components.PagePadding
 import com.gharparakh.ui.theme.ResultColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -62,7 +65,11 @@ class AuditViewModel(private val auditor: DeviceAuditor) : ViewModel() {
         private set
     var micAllowed by mutableStateOf(true)
         private set
+    /** True when the last run was stopped because the app left the foreground. */
+    var interrupted by mutableStateOf(false)
+        private set
     val states = mutableStateMapOf<AuditSectionId, SectionState>()
+    private var job: Job? = null
 
     fun run(micAllowed: Boolean) {
         if (running) return
@@ -71,8 +78,9 @@ class AuditViewModel(private val auditor: DeviceAuditor) : ViewModel() {
         report = null
         savedPath = null
         saveError = null
+        interrupted = false
         AuditSectionId.entries.forEach { states[it] = SectionState.PENDING }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             try {
                 val r = withContext(Dispatchers.Default) {
                     auditor.run(micAllowed) { id, state -> launch(Dispatchers.Main) { states[id] = state } }
@@ -89,6 +97,17 @@ class AuditViewModel(private val auditor: DeviceAuditor) : ViewModel() {
                 running = false
             }
         }
+    }
+
+    /**
+     * Android silences the microphone and slows sensor events for apps in the background, so a
+     * run that continues there would save wrong numbers. Stop it and say so instead.
+     */
+    fun stopInBackground() {
+        if (!running) return
+        job?.cancel()
+        interrupted = true
+        states.clear()
     }
 }
 
@@ -115,6 +134,8 @@ fun AuditScreen(onBack: () -> Unit) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (granted) vm.run(true) else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.stopInBackground() }
 
     AppScaffold(
         stringResource(R.string.title_audit),
@@ -146,6 +167,9 @@ fun AuditScreen(onBack: () -> Unit) {
             }
             if (vm.states.isNotEmpty()) {
                 item { ProgressCard(vm.states) }
+            }
+            if (vm.interrupted) {
+                item { Text(stringResource(R.string.audit_interrupted), style = MaterialTheme.typography.bodyLarge, color = ResultColors.Uncertain) }
             }
             if (!vm.micAllowed) {
                 item { Text(stringResource(R.string.audit_mic_denied), style = MaterialTheme.typography.bodyLarge, color = ResultColors.Uncertain) }

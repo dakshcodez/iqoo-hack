@@ -24,4 +24,5 @@
     <string name="audit_section_keystore">फ़िंगरप्रिंट और कीस्टोर</string>
     <string name="audit_section_ml">फ़ोन पर AI</string>
     <string name="audit_section_thermal">तापमान</string>
+    <string name="audit_interrupted">ऐप स्क्रीन से हटने पर ऑडिट रुक गया। पीछे चल रहे ऐप के लिए Android माइक्रोफ़ोन बंद कर देता है और सेंसर धीमे कर देता है, इसलिए कुछ सहेजा नहीं गया। ऐप खुला रखकर फिर से चलाएँ।</string>
 </resources>

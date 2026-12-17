@@ -157,6 +157,34 @@ class GeoTest {
         assertTrue(w.lowMm < 2.0 && w.highMm > 2.0)
     }
 
+    private fun <T> permutations(xs: List<T>): List<List<T>> =
+        if (xs.size <= 1) listOf(xs) else xs.flatMap { x -> permutations(xs - x).map { listOf(x) + it } }
+
+    @Test
+    fun cardScaleIgnoresTapOrderAndCardOrientation() {
+        val k = 4.0
+        val landscape = listOf(Pt(100.0, 100.0), Pt(100 + 85.6 * k, 100.0), Pt(100 + 85.6 * k, 100 + 53.98 * k), Pt(100.0, 100 + 53.98 * k))
+        // The same card held upright on the wall: 53.98 mm across, 85.6 mm down.
+        val portrait = listOf(Pt(100.0, 100.0), Pt(100 + 53.98 * k, 100.0), Pt(100 + 53.98 * k, 100 + 85.6 * k), Pt(100.0, 100 + 85.6 * k))
+        for (card in listOf(landscape, portrait)) for (taps in permutations(card)) {
+            val s = PlaneScale(taps, ScaleReference.CARD_ID1)
+            // 10 mm horizontally and 10 mm vertically, whatever the order of the taps.
+            assertEquals(10.0, s.distanceMm(Pt(150.0, 150.0), Pt(190.0, 150.0)), 1e-6)
+            assertEquals(10.0, s.distanceMm(Pt(150.0, 150.0), Pt(150.0, 190.0)), 1e-6)
+        }
+    }
+
+    @Test
+    fun cardScaleAlongATiltedPortraitCard() {
+        // A portrait card rotated by 20 degrees, tapped starting from the bottom corner.
+        val k = 5.0; val a = Math.toRadians(20.0)
+        fun p(x: Double, y: Double) = Pt(400 + x * cos(a) - y * sin(a), 300 + x * sin(a) + y * cos(a))
+        val card = listOf(p(0.0, 0.0), p(53.98 * k, 0.0), p(53.98 * k, 85.6 * k), p(0.0, 85.6 * k))
+        val s = PlaneScale(listOf(card[2], card[0], card[3], card[1]), ScaleReference.CARD_ID1)
+        assertEquals(85.6, s.distanceMm(card[0], card[3]), 1e-6)
+        assertEquals(53.98, s.distanceMm(card[0], card[1]), 1e-6)
+    }
+
     @Test
     fun maskWidthOfAStripe() {
         // A 7 px wide vertical stripe at 10 px/mm is 0.7 mm wide.
