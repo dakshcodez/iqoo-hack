@@ -175,7 +175,11 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
                 val tilt: Tilt? = gravity?.let { Level.onWall(it.x, it.y, it.z) }
                 Bubble(tilt, Modifier.size(72.dp))
                 Column(Modifier.weight(1f)) {
-                    TapChip(tState.spot?.verdict, tState.spot?.confidence, tState.running)
+                    if (tState.micSilenced) {
+                        Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TapChip(tState.spot?.verdict, tState.spot?.confidence, tState.running)
+                    }
                     tilt?.let { t ->
                         Text(
                             stringResource(R.string.live_tilt, t.pitchDeg, t.rollDeg),
