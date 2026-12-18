@@ -465,3 +465,12 @@ Notes / failures: the noise floor read -inf: every source returned exact zeros b
 Setup: release arm64 build; Home → Device audit → Run audit, phone on a desk; files pulled from `files/audit/` (raw output in `docs/device-audit.md`).
 Result: SoC Samsung s5e8825 (Exynos 1280), 5388 MiB RAM, 8 cores. Back camera LIMITED, max 4080x3060, flash. Accelerometer and gyroscope 498.9 / 499.0 Hz, rotation vector 124.9 Hz. UNPROCESSED audio not supported; VOICE_RECOGNITION gave 83 ms of start-up zeros, then a noise floor of -36.1 dBFS (the room was not quiet). No amplitude control, no haptic primitives or effects. NFC present and on. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 44.9 ms, sign median 7.2 ms. Surface model 6.84 ms median per tile on the CPU. Thermal none, headroom 0.603, battery 30.2 °C. Whole audit 21.0 s.
 Notes / failures: the release build named the tap classifier "f34", an R8-renamed class name; the audit now writes the model's own name and version. A noise floor taken in a quiet room is still to do. GPU and NPU not attempted.
+
+### TapSound live gate on real knocks, iQOO Z10 (2026-12-19, Prakartii)
+
+Setup: release build with the beige theme, Tap screen in a bedroom at night, knuckle and coin knocks on a painted wall, phone held. Read from the `tap event` log lines.
+
+- Quiet before knocking: no verdict was shown (start-up hold and gate held).
+- 14 real knocks peaked at -40.4 to -45.3 dBFS over a -69.3 to -74.9 dBFS floor, rising in 0 to 4 ms. The -40 dBFS loudness gate rejected **all 14** as "not a knock", and the screen wrongly blamed a slow rise.
+- One sound at -24.2 dBFS rose in 16 ms and was rejected by the knock-shape gate (likely the phone being handled).
+- Change: loudness gate lowered to -50 dBFS (the 20 dB over-floor rule and the shape gate stay), and a too-soft sound now gets its own "knock a little harder" message. Re-test on the phone is pending.
