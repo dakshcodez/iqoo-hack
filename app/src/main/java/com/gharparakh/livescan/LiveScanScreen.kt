@@ -198,6 +198,12 @@ private fun LiveScanContent(vision: VisionViewModel, tap: TapViewModel, modifier
                         Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                     } else {
                         TapChip(tState.spot?.verdict, tState.spot?.confidence, tState.running)
+                        if (tState.spot?.inconsistent == true) {
+                            Text(stringResource(R.string.tap_inconsistent), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (tState.noisyRoom) {
+                            Text(stringResource(R.string.tap_noisy_room), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                         if (tState.lastNotKnock) {
                             Text(stringResource(R.string.tap_not_knock), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
@@ -269,7 +275,8 @@ private fun TapChip(verdict: TapVerdict?, confidence: Double?, running: Boolean)
         null -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant,
             stringResource(if (running) R.string.live_tap_waiting else R.string.live_tap_off))
     }
-    val pct = confidence?.let { " ${(it * 100).roundToInt()}%" }.orEmpty()
+    // An Uncertain spot's number is the model's score, not a confidence in "uncertain": leave it off.
+    val pct = confidence?.takeIf { verdict != TapVerdict.UNCERTAIN }?.let { " ${(it * 100).roundToInt()}%" }.orEmpty()
     Text(
         stringResource(R.string.live_tap_label) + " " + text + pct,
         color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold,
