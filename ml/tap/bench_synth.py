@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
+
+# scikit-learn 1.10 renamed C to alpha = 1 / C; C still works and keeps older versions working.
+warnings.filterwarnings("ignore", message=".*C. was deprecated.*", category=FutureWarning)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dataset  # noqa: E402
@@ -205,6 +209,9 @@ def features_part(rng, spots_per_class: int, taps: int) -> list[str]:
     lines.append(f"| rule, default thresholds | {((p >= 0.5) == y).mean():.3f} | {spot_acc(p, y, groups):.3f} |")
     sets = {"logreg, decay + dominant": ["decay_ms", "dominant_hz"],
             "logreg, all features": list(features.NAMES)}
+    v3 = getattr(features, "V3_ADDED", [])
+    if v3:
+        sets["logreg, all features without the tapfeat-v3 additions"] = [n for n in features.NAMES if n not in v3]
     extra = [n for n in features.NAMES if n in getattr(features, "PHYSICS_FEATURES", [])]
     if extra:
         sets["logreg, physics features only"] = extra

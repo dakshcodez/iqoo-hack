@@ -32,6 +32,7 @@ NAMES = (
     + [f"dmfcc{i}" for i in range(MFCC_COUNT)]
     + ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
 )
+V3_ADDED = ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
 # The few cues the tap-test literature ties to debonding (DECISIONS.md, 2026-12-18). train.py fits
 # a small model on these alone, which needs far fewer spots than one on all features.
 PHYSICS_FEATURES = ["decay_ms", "dominant_hz", "peak_q", "attack_low_db", "attack_centroid_hz",
