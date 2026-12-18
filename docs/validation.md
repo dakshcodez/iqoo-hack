@@ -339,6 +339,17 @@ Setup: release arm64 APK from `main` after PRs #16 to #18, installed with `adb i
 Result: the screen showed the on-device recogniser as available. The pack check passed and the model loaded in 3,767 ms on the CPU. "big crack on the kitchen wall near the window": generation 25,800 ms, 29,597 ms from Understand to the result, parsed as Crack in the Kitchen on the wall with the full sentence as the note; saved. "bathroom ka nal tapak raha hai" with the model already loaded: generation 22,527 ms, 22,543 ms in all, parsed as Other in Bathroom 1, note "nal tapak raha hai"; saved.
 Notes / failures: two runs, not an average. The second sentence is one of the prompt's own examples, so it shows the path works, not that the model understands Hinglish. 22 to 30 s per command is too slow to use while walking a flat; the keyword parser (14 ms on the emulator) stays the default answer and the LLM is the slower second opinion. The iQOO Z10 (Snapdragon 7s Gen 3) is still to measure.
 
+### VoiceGuide: keyword parser on 46 held-out sentences (2026-12-18, laptop, Daksh)
+Setup: `app/src/androidTest/assets/voice/heldout.tsv`, 46 sentences (22 English, 13 Hinglish, 11 Devanagari Hindi) **that we wrote ourselves** as a buyer might say them to an on-device recogniser: lower case, no punctuation, mixed spellings. They were labelled and committed (c890bc6) before any parser ran on them, and none of them is in the tuned tests or the LLM prompt (`VoiceHeldOutTest.theSetIsHeldOut` checks this). Rooms: Living room, Kitchen, Bedroom 1 and 2, Bathroom 1, Balcony; current room Living room. Scored on the intent, the finding type and the room the finding lands in; the surface only where labelled. `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.VoiceHeldOutTest'`. JVM only; no phone, microphone or model.
+Result: 35 / 46 (76%): English 15 / 22, Hinglish 10 / 13, Hindi 10 / 11. The 11 misses:
+- **A defect the glossary does not know, said with a room, became a room change** (4): "water is collecting near the bathroom drain", "the fan in bedroom one makes a grinding noise", "bedroom 1 ki khidki band nahi ho rahi", "kitchen ke sink ke neeche se paani aa raha hai". The app would move to that room and record nothing.
+- **Commands phrased differently** (3): "that's it we're done with the inspection", "read me everything we found", "निरीक्षण यहीं खत्म करते हैं" were not understood.
+- **A command word inside a defect** (1): "is tile ko thokne par khokhli awaaz aa rahi hai" started tap mode ("thok*") instead of recording a hollow tile.
+- **Wrong type** (1): "skirting tile has come loose in bedroom two" became other, not hollow_tile ("loose" alone is other; only "loose tile" or "tile loose" is hollow).
+- **Wrong room** (1): "the floor in the hall is not level near the balcony door" went to the Balcony: a room's own name ("Balcony") is matched before glossary words ("hall"), so the room said second won.
+- **Not understood** (1): "the geyser isn't heating".
+Notes / failures: written by us, so this measures coverage of our own wording, not accuracy on recorded speech or other people's words. The pass count is a regression floor (`KEYWORD_BASELINE = 35`); the glossary must not be tuned on these sentences, or they stop being held out. The LLM parser on the same file runs on a phone with `VoiceHeldOutLlmTest` (see its comment for the command); not yet run.
+
 ## Live Scan
 
 ### Live Scan: first run (2026-12-17, Android emulator sdk_gphone64_x86_64, Prakartii)

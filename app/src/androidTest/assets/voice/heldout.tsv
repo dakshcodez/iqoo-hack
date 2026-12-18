@@ -1,0 +1,55 @@
+# VoiceGuide held-out sentences. Written on 2026-12-18 before any parser was run on them, and not
+# used to tune the glossary or the LLM prompt. Rooms: LIV Living room, KIT Kitchen, BR1 Bedroom 1,
+# BR2 Bedroom 2, BA1 Bathroom 1, BAL Balcony; current room LIV. Written by us as a buyer might say
+# them to an on-device recogniser (lower case, no punctuation, mixed spellings), not recorded speech.
+# Columns: lang, utterance, expect (intent wire name, or none:REASON), type, room, surface. "-" is
+# empty: no room means the current room, and an empty surface is not scored.
+# Labelling rules are DefectCoverageTest's: plumbing, electrical and fittings that do not work are
+# other; water standing on a floor is uneven_surface; a stain or leak from a ceiling is damp_patch.
+lang	utterance	expect	type	room	surface
+en	there's a long crack running down from the corner of the bedroom 1 window	add_finding	crack	BR1	-
+en	this tile sounds hollow when i tap it	add_finding	hollow_tile	-	tile
+en	paint is coming off near the switchboard in the living room	add_finding	finish_defect	LIV	-
+en	the balcony door doesn't lock properly	add_finding	other	BAL	door
+en	water is collecting near the bathroom drain	add_finding	uneven_surface	BA1	-
+en	there is a damp patch on the ceiling above the kitchen sink	add_finding	damp_patch	KIT	ceiling
+en	skirting tile has come loose in bedroom two	add_finding	hollow_tile	BR2	skirting
+en	one of the kitchen cabinet hinges is broken	add_finding	other	KIT	-
+en	the floor in the hall is not level near the balcony door	add_finding	uneven_surface	LIV	floor
+en	gaps between the tiles in the bathroom floor need regrouting	add_finding	finish_defect	BA1	-
+en	main door lock is jammed	add_finding	other	-	door
+en	the fan in bedroom one makes a grinding noise	add_finding	other	BR1	-
+en	i can see white powder on the wall behind the washing machine	add_finding	damp_patch	-	wall
+en	window glass in the second bedroom has a crack	add_finding	crack	BR2	window
+en	the geyser isn't heating	add_finding	other	-	-
+en	the tile in the corner of the kitchen floor is cracked	add_finding	crack	KIT	tile
+en	umm okay so there's some seepage here	add_finding	damp_patch	-	-
+en	take a photo of this	capture_photo	-	-	-
+en	go to the kitchen	set_room	-	KIT	-
+en	no cracks on this wall	none:NEGATED	-	-	-
+en	that's it we're done with the inspection	finish_inspection	-	-	-
+en	read me everything we found	read_summary	-	-	-
+hinglish	yahan deewar mein daraar aa gayi hai	add_finding	crack	-	wall
+hinglish	bedroom 1 ki khidki band nahi ho rahi	add_finding	other	BR1	window
+hinglish	kitchen ke sink ke neeche se paani aa raha hai	add_finding	other	KIT	-
+hinglish	is tile ko thokne par khokhli awaaz aa rahi hai	add_finding	hollow_tile	-	tile
+hinglish	balcony mein slope galat hai paani bahar nahi jaata	add_finding	uneven_surface	BAL	-
+hinglish	chhat pe pani ke daag hain	add_finding	damp_patch	-	ceiling
+hinglish	hall ka switch board kaam nahi kar raha	add_finding	other	LIV	-
+hinglish	dusre bedroom mein paint ukhad raha hai	add_finding	finish_defect	BR2	-
+hinglish	bathroom ka flush theek se kaam nahi karta	add_finding	other	BA1	-
+hinglish	floor tiles upar neeche hain	add_finding	uneven_surface	-	floor
+hinglish	photo kheecho	capture_photo	-	-	-
+hinglish	chalo ab balcony check karte hain	set_room	-	BAL	-
+hinglish	koi crack nahi hai yahan	none:NEGATED	-	-	-
+hi	किचन की दीवार पर बाल जैसी दरार दिख रही है	add_finding	crack	KIT	wall
+hi	बाथरूम की छत से पानी टपक रहा है	add_finding	damp_patch	BA1	ceiling
+hi	दूसरे बेडरूम का दरवाज़ा ठीक से बंद नहीं होता	add_finding	other	BR2	door
+hi	यह टाइल खोखली लग रही है	add_finding	hollow_tile	-	tile
+hi	बालकनी की ग्रिल ढीली है	add_finding	other	BAL	railing
+hi	हॉल में फर्श पर खरोंच है	add_finding	finish_defect	LIV	floor
+hi	निरीक्षण यहीं खत्म करते हैं	finish_inspection	-	-	-
+hi	किचन में चलो	set_room	-	KIT	-
+hi	बेडरूम की दीवार पर सीलन है	none:AMBIGUOUS_ROOM	-	-	-
+hi	सॉकेट में करंट आ रहा है	add_finding	other	-	-
+hi	मेन गेट का ताला टूटा है	add_finding	other	-	-
