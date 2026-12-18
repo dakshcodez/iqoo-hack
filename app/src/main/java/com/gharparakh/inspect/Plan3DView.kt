@@ -10,13 +10,17 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -29,7 +33,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -78,10 +84,11 @@ fun Plan3DView(
     highlightRoom: Int? = null,
     onPinTap: (pinNumber: Int) -> Unit = {},
 ) {
-    var yaw by remember { mutableFloatStateOf(PlanProjection.DEFAULT_YAW) }
-    var pitch by remember { mutableFloatStateOf(PlanProjection.DEFAULT_PITCH) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var touched by remember { mutableStateOf(false) }
+    // Saveable, so turning the phone or switching 2D and back keeps the view.
+    var yaw by rememberSaveable { mutableFloatStateOf(PlanProjection.DEFAULT_YAW) }
+    var pitch by rememberSaveable { mutableFloatStateOf(PlanProjection.DEFAULT_PITCH) }
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var touched by rememberSaveable { mutableStateOf(false) }
     // Slow idle turn, about 40 s a revolution, until the first touch.
     LaunchedEffect(touched) {
         if (touched) return@LaunchedEffect
@@ -107,11 +114,39 @@ fun Plan3DView(
 
     val gestures = if (!interactive) Modifier else Modifier
         .pointerInput(Unit) {
-            detectTransformGestures { _, pan, gestureZoom, _ ->
-                touched = true
-                yaw -= pan.x / size.width * 3.2f
-                pitch = (pitch + pan.y / size.height * 2.2f).coerceIn(PlanProjection.MIN_PITCH, PlanProjection.MAX_PITCH)
-                zoom = (zoom * gestureZoom).coerceIn(PlanProjection.MIN_ZOOM, PlanProjection.MAX_ZOOM)
+            // One finger turns the view only on a mostly sideways drag; an up-down drag is left to
+            // the page scroll, so the legend under the plan stays reachable one-handed. Two fingers
+            // tilt (drag up or down), turn and pinch-zoom.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var acc = Offset.Zero
+                var mine: Boolean? = null
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty()) break
+                    if (pressed.size >= 2) {
+                        mine = true
+                        touched = true
+                        val pan = event.calculatePan()
+                        yaw -= pan.x / size.width * 3.2f
+                        pitch = (pitch + pan.y / size.height * 2.2f).coerceIn(PlanProjection.MIN_PITCH, PlanProjection.MAX_PITCH)
+                        zoom = (zoom * event.calculateZoom()).coerceIn(PlanProjection.MIN_ZOOM, PlanProjection.MAX_ZOOM)
+                        event.changes.forEach { it.consume() }
+                        continue
+                    }
+                    val c = pressed.first()
+                    val d = c.positionChange()
+                    if (mine == null) {
+                        acc += d
+                        if (acc.getDistance() > viewConfiguration.touchSlop) mine = abs(acc.x) > abs(acc.y)
+                    }
+                    when (mine) {
+                        true -> { touched = true; yaw -= d.x / size.width * 3.2f; c.consume() }
+                        false -> break
+                        null -> Unit
+                    }
+                }
             }
         }
         .pointerInput(model) {
@@ -125,9 +160,7 @@ fun Plan3DView(
                     val radius = 26.dp.toPx()
                     val rects = PlanLayout.rooms(model.roomNames.size)
                     model.pins.mapIndexed { i, p ->
-                        val room = rects.getOrNull(model.pinRooms.getOrElse(i) { -1 })
-                        val a = if (room == null) PinPlacement.Anchor(p.x, p.y, 0f)
-                        else PinPlacement.anchor(room, p.x, p.y, model.pinSurfaces.getOrElse(i) { PinSurface.FLOOR })
+                        val a = model.anchorOf(i, rects)
                         p to proj.plan(a.x, a.y, a.height + BEAM_RISE)
                     }
                         .map { (p, s) -> p to hypot(s.x - o.x, s.y - o.y) }
@@ -159,8 +192,10 @@ fun Plan3DView(
             ), color)
         }
 
-        // Walls and beams together, far to near, so nearer glass is drawn over farther beams.
+        // Walls far to near, then every beam on top, far to near. A wall pin sits on its wall's
+        // plane, so sorting pins among the walls made it flip in front of and behind its own glass.
         val items = mutableListOf<Pair<Float, DrawScope.() -> Unit>>()
+        val beams = mutableListOf<Pair<Float, DrawScope.() -> Unit>>()
         rects.forEach { r ->
             val inset = 0.012f
             val corners = listOf(
@@ -180,14 +215,12 @@ fun Plan3DView(
             }
         }
         model.pins.forEachIndexed { i, p ->
-            val room = rects.getOrNull(model.pinRooms.getOrElse(i) { -1 })
-            val a = if (room == null) PinPlacement.Anchor(p.x, p.y, 0f)
-            else PinPlacement.anchor(room, p.x, p.y, model.pinSurfaces.getOrElse(i) { PinSurface.FLOOR })
+            val a = model.anchorOf(i, rects)
             val base = proj.plan(a.x, a.y, a.height)
             val top = proj.plan(a.x, a.y, a.height + BEAM_RISE)
             val ring = model.pinSeverityColors.getOrNull(i)?.let { Color(it) }
             val c = Color(model.pinColors.getOrElse(i) { 0xFF5CE1E6.toInt() })
-            items += base.depth to {
+            beams += base.depth to {
                 val u = 1.dp.toPx()
                 drawCircle(c.copy(alpha = 0.35f * pulse), 7f * u * pulse, base.o(), style = Stroke(1.2f * u))
                 drawLine(
@@ -205,6 +238,7 @@ fun Plan3DView(
             }
         }
         items.sortedByDescending { it.first }.forEach { it.second(this) }
+        beams.sortedByDescending { it.first }.forEach { it.second(this) }
 
         // Room names float above each room, always on top.
         labelPaint.textSize = 13.dp.toPx()
@@ -216,6 +250,18 @@ fun Plan3DView(
 }
 
 private const val WALL_HEIGHT = PinPlacement.WALL_HEIGHT
+
+/**
+ * Where pin [i] stands. Only a pin the user placed goes on its wall or ceiling: an unplaced pin's
+ * spot is made up (the room's default), so it stays on the floor there rather than claim a wall
+ * nobody chose.
+ */
+private fun Plan3DModel.anchorOf(i: Int, rects: List<PlanRect>): PinPlacement.Anchor {
+    val p = pins[i]
+    val room = rects.getOrNull(pinRooms.getOrElse(i) { -1 })
+    return if (room == null || !p.placed) PinPlacement.Anchor(p.x, p.y, 0f)
+    else PinPlacement.anchor(room, p.x, p.y, pinSurfaces.getOrElse(i) { PinSurface.FLOOR })
+}
 /** How far a pin's light rises above the point it marks. */
 private const val BEAM_RISE = 0.14f
 
