@@ -107,6 +107,8 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             }
             state.frame?.let { f -> TopDetection(f) }
             state.frame?.let { f -> SceneRow(f) }
+            val room by vm.roomKind.collectAsStateWithLifecycle()
+            room?.let { Text(stringResource(it.checklistRes()), style = MaterialTheme.typography.bodySmall) }
             state.frame?.let { f ->
                 if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
                 if (f.skippedBlur) Text(stringResource(R.string.vision_blurred), style = MaterialTheme.typography.bodySmall)

@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.tap.OnsetConfig
 import com.gharparakh.tap.TapEvent
+import com.gharparakh.tap.TapKnockGate
 import com.gharparakh.tap.TapPipeline
 import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.dsp.PcmAudio
@@ -94,6 +95,15 @@ data class TapUiState(
  */
 const val NOISY_SPREAD_DB = 6.0
 
+/** See [OnsetConfig.startupHoldMs]: no tap is reported in the first second of live audio. */
+const val STARTUP_HOLD_MS = 1_000.0
+
+/**
+ * Onsets this long after a vibration are dropped: the hollow pattern lasts 160 ms, and blocks
+ * still queued from before the buzz add up to about 80 ms. UNVERIFIED beyond the 60 s silence check.
+ */
+const val HAPTIC_MUTE_MS = 400.0
+
 /** What happened to a save. SIGNED: the inspection is already signed and cannot take findings. */
 enum class SaveOutcome { SAVED, SIGNED, FAILED }
 
@@ -155,7 +165,12 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         samplesSeen = 0
         // Each session gets its own pipeline, captured by its own consumer, so blocks still queued
         // from a stopped session can never reach the next session's detector and spot.
-        val p = TapPipeline(classifier, OnsetConfig(sampleRate = info.sampleRate))
+        val p = TapPipeline(
+            classifier,
+            OnsetConfig(sampleRate = info.sampleRate, startupHoldMs = STARTUP_HOLD_MS),
+            minPeakDbfs = TapPipeline.LIVE_MIN_PEAK_DBFS,
+            minPeakOverFloorDb = TapPipeline.LIVE_MIN_PEAK_OVER_FLOOR_DB,
+        )
         val s = Spectrogram(info.sampleRate, bins = spectrogram.bins)
         pipeline = p
         // A restart (for example after the app was in the background) starts a new spot: the old
@@ -214,9 +229,23 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         val det = p.segmenter.detector
         var latest: TapEvent? = null
         for (e in events) {
+            val rejected = e.clipped || e.notKnock
+            Log.i(
+                LOG_TAG,
+                "tap event: at %.0f ms, peak %.1f dBFS, rise %.1f ms, floor %.1f dBFS, clipped=%b notKnock=%b, tap %s %.2f, spot %s".format(
+                    e.window.onsetIndex * 1000.0 / sampleRate, TapKnockGate.peakDbfs(e.window.afterOnset()),
+                    TapKnockGate.riseMs(e.window.afterOnset(), sampleRate), det.noiseFloorDbfs,
+                    e.clipped, e.notKnock, e.tap.verdict, e.tap.confidence, e.spot.verdict,
+                ),
+            )
             spectrogram.markTap()
-            haptics.onTapDetected()
-            haptics.onResult(e.spot.verdict)
+            if (!rejected) {
+                // Mute the detector while the motor buzzes, plus the capture queue's lag, so the
+                // phone's own vibration can never be counted as the next knock.
+                p.muteUntil(samplesSeen + (sampleRate * HAPTIC_MUTE_MS / 1000.0).toLong())
+                haptics.onTapDetected()
+                haptics.onResult(e.spot.verdict)
+            }
             latest = e
             // Clipped taps are distorted, so they are kept out of the training data too. Taps the
             // knock gate rejects are still saved: the gate is UNVERIFIED, and ml/tap/dataset.py
