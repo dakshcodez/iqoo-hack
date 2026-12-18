@@ -308,7 +308,7 @@
     <string name="about_model_hash">File fingerprint %1$s …</string>
     <string name="about_model_missing">The model file is missing from this build, so this check falls back to its simple rule.</string>
     <string name="about_model_rule">A small rule written in the app’s own code, with no model file.</string>
-    <string name="about_model_vision">Crack and possible-damp check (camera). Where this model is missing, possible damp falls back to a colour rule.</string>
+    <string name="about_model_vision">Crack, possible damp and possible peeling or broken plaster check (camera). Where this model is missing, possible damp falls back to a colour rule.</string>
     <string name="about_model_vision_note">Trained by us on public photos: concrete cracks, mould in homes, phone photos of Bangalore buildings (cracks, algae, peeling paint, broken plaster) and walls and floors of Indian homes. Not yet tested on our own photos of a new flat, so treat boxes as suggestions.</string>
     <string name="about_model_scene_seg">Wall, floor and ceiling finder (camera)</string>
     <string name="about_model_scene_det">Fixture and furniture finder (camera)</string>
