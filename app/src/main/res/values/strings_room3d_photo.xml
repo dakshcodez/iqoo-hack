@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_room_title">Room from a 360° photo</string>
+    <string name="photo_room_concept">Built for the Final. Concept feature.</string>
+    <string name="photo_room_pick">Pick a 360° photo</string>
+    <string name="photo_room_sample">Use sample room</string>
+    <string name="photo_room_intro">Take a 360° photo from the middle of the room with the phone\'s panorama or a 360 camera. You tap a few points so the app learns the room\'s shape. It then checks the walls, floor and ceiling for cracks, damp and flaking paint and puts them on a 3D model.</string>
+    <string name="photo_room_not_360">This photo is not 2:1, so it may not be a full 360° photo. The room shape will be wrong.</string>
+    <string name="photo_room_ref_height">Height of the marked object (m)</string>
+    <string name="photo_room_undo">Undo</string>
+    <string name="photo_room_build">Build 3D room</string>
+    <string name="photo_room_scanning">Checking every wall, the floor and the ceiling…</string>
+    <string name="photo_room_no_model">The surface model is not loaded, so no defects can be checked.</string>
+    <string name="photo_room_stats">Checked %1$d patches in %2$d views in %3$.1f s</string>
+    <string name="photo_room_save">Add %1$d findings to this room</string>
+    <string name="photo_room_saved">Added %1$d findings</string>
+    <string name="photo_room_edit_taps">Change the taps</string>
+    <string name="photo_room_limits">Room size is an estimate from your taps and the object height you entered. Marks are what the surface model saw in the photo. They are not a diagnosis, and small cracks may be missed at photo resolution.</string>
+    <string name="photo_room_step_ref_top">1. Tap the top of an object whose height you know, such as a door</string>
+    <string name="photo_room_step_ref_bottom">2. Tap the bottom of the same object, where it meets the floor</string>
+    <string name="photo_room_step_wall_floor">3. Tap where a wall meets the floor</string>
+    <string name="photo_room_step_wall_ceiling">4. Tap where that same wall meets the ceiling, straight above</string>
+    <string name="photo_room_step_corners">5. Tap each floor corner in order around the room (%1$d tapped). Build when all are in.</string>
+    <string name="photo_room_orbit">Orbit</string>
+    <string name="photo_room_walk">Walk</string>
+    <string name="photo_room_fact_ceiling">Ceiling</string>
+    <string name="photo_room_fact_area">Floor area</string>
+    <string name="photo_room_fact_walls">Wall length</string>
+    <string name="photo_room_none">No cracks, damp or flaking found on the checked surfaces.</string>
+    <string name="photo_room_cls_crack">Crack</string>
+    <string name="photo_room_cls_damp">Damp</string>
+    <string name="photo_room_cls_flaking">Flaking paint</string>
+    <string name="photo_room_on_wall">on a wall</string>
+    <string name="photo_room_on_floor">on the floor</string>
+    <string name="photo_room_on_ceiling">on the ceiling</string>
+    <string name="photo_room_defect_row">%1$s %2$s · model score %3$d%%</string>
+    <string name="photo_room_open">Room from a 360° photo (Final)</string>
+    <string name="photo_room_open_desc">Make a 3D room from one 360° photo and mark defects on it</string>
+</resources>
