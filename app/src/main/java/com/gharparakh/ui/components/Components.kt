@@ -121,7 +121,7 @@ fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Mo
 @Composable
 fun ConfidenceChip(confidence: Float, isDefect: Boolean, modifier: Modifier = Modifier) {
     val tone = when {
-        confidence in 0.3f..0.7f -> VerdictTone.UNCERTAIN
+        confidence < CONFIDENT_AT -> VerdictTone.UNCERTAIN
         isDefect -> VerdictTone.DEFECT
         else -> VerdictTone.OK
     }

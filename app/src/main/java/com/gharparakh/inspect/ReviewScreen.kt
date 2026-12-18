@@ -1,5 +1,6 @@
 package com.gharparakh.inspect
 
+import com.gharparakh.ui.components.CONFIDENT_AT
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,7 +71,7 @@ data class ReviewState(
     val findings: List<Finding> get() = rooms.flatMap { it.second }
     val withoutSeverity: Int get() = findings.count { it.severity == null }
     /** Model confidence between 30% and 70%: the band the app calls uncertain. */
-    val uncertain: Int get() = findings.count { c -> c.confidence?.let { it in 0.3f..0.7f } == true }
+    val uncertain: Int get() = findings.count { c -> c.confidence?.let { it < CONFIDENT_AT } == true }
     val signed: Boolean get() = inspection?.status == InspectionStatus.SIGNED
 }
 
@@ -207,7 +208,8 @@ private fun SeverityBreakdown(findings: List<Finding>) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.review_by_severity), style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted)
+        // Full onHero, not the muted one: muted text over the white wash measured about 4.1:1.
+        Text(stringResource(R.string.review_by_severity), style = MaterialTheme.typography.labelMedium, color = brand.onHero)
         Row(Modifier.fillMaxWidth()) {
             SeverityCount(Icons.Outlined.ErrorOutline, counts[Severity.HIGH] ?: 0, stringResource(R.string.severity_high), Modifier.weight(1f))
             SeverityCount(Icons.Outlined.WarningAmber, counts[Severity.MEDIUM] ?: 0, stringResource(R.string.severity_medium), Modifier.weight(1f))
@@ -225,7 +227,7 @@ private fun SeverityCount(icon: ImageVector, count: Int, label: String, modifier
             Icon(icon, contentDescription = null, tint = brand.onHero, modifier = Modifier.size(18.dp))
             Text(count.toString(), style = MaterialTheme.typography.titleLarge, color = brand.onHero)
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHero, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

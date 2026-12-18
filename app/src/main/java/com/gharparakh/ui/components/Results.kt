@@ -49,12 +49,16 @@ fun VerdictTone.defaultIcon(): ImageVector = when (this) {
     VerdictTone.UNCERTAIN -> Icons.AutoMirrored.Outlined.HelpOutline
 }
 
+/** Below this a model's score on a defect is shown as Uncertain, never as a confident defect. */
+const val CONFIDENT_AT = 0.7f
+
 /**
- * The tone for a model confidence on a defect, with the same 30-70% uncertain band that
- * [ConfidenceChip] and the review screen use.
+ * The tone for a model confidence on a defect. A low score is the least certain case, so anything
+ * under [CONFIDENT_AT] is Uncertain (an Uncertain tap spot stores a low pHollow, a weak damp patch
+ * scores under 0.3). No confidence means a person recorded it: a defect.
  */
 fun defectTone(confidence: Float?): VerdictTone =
-    if (confidence != null && confidence in 0.3f..0.7f) VerdictTone.UNCERTAIN else VerdictTone.DEFECT
+    if (confidence != null && confidence < CONFIDENT_AT) VerdictTone.UNCERTAIN else VerdictTone.DEFECT
 
 /**
  * A result as colour, icon and word together, never colour alone. [large] is the headline size
