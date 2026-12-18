@@ -260,8 +260,9 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
   - whisper.cpp tiny or base multilingual via JNI
   - Android's on-device `SpeechRecognizer` where offline packs exist
 - **Intent parsing:**
-  - `KeywordParser`, built first: a glossary of rooms, surfaces, defect types and commands in English, Hindi and Hinglish.
-  - `LlmParser`: a small instruction model (~0.5–1.5B, 4-bit) via LiteRT-LM/MediaPipe or llama.cpp, prompted to output **JSON only**. It is validated against the schema, retried once, then falls back to `KeywordParser`. It may only use values present in the transcript or app state.
+  - `KeywordParser`, built first: a glossary of rooms, surfaces, defect types and commands in English, Hindi and Hinglish. Phrases may have a short gap ("inspection .. khatam"), and longer Latin-script words match a near spelling. When it cannot act it says why: nothing heard, not understood, negated ("no crack"), an undo request (voice cannot take a finding back), a room this flat does not have, or a room that could be either of two.
+  - `LlmParser`: a small instruction model (~0.5–1.5B, 4-bit) via LiteRT-LM/MediaPipe or llama.cpp, prompted to output **JSON only**. It is validated against the schema, retried once, then falls back to `KeywordParser`. It may only use values present in the transcript or app state. It is not asked at all when the keyword parser has already settled that nothing should happen (negated, undo, unknown or ambiguous room).
+  - Accuracy is measured on the JVM against two sets we wrote: `dev_v1.tsv` (tuned on) and `blind_v1.tsv` (frozen before the tuning). See `docs/validation.md`.
 - **Intents:** `add_finding`, `set_room`, `start_tap_mode`, `capture_photo`, `finish_inspection`, `read_summary`.
 - **Report summary:** drafted from structured findings, never raw transcripts, in Hindi or English. A template is the fallback. The user confirms the draft before it goes into `report.json`.
 - **Latency budget:** speech-to-text under 2 s and parsing under 3 s for a short utterance. Measured results go in `docs/validation.md`.

@@ -31,6 +31,12 @@ class LlmParser(
         fun elapsed() = (System.nanoTime() - start) / 1_000_000.0
         if (transcript.isBlank()) return ParseResult.none(ParserKind.LLM, NoIntentReason.EMPTY)
 
+        // Some answers are settled by the words alone, and a model could only get them wrong:
+        // "no crack here", "delete the last one", a room this flat does not have, or "bedroom"
+        // with two bedrooms. The keyword parser answers these at once, without a 20 s generation.
+        val kw = fallback.parseNow(transcript, context)
+        if (kw.intent == null && kw.reason in SETTLED) return kw.copy(latencyMs = elapsed())
+
         val system = IntentPrompt.system(context)
         var user = IntentPrompt.user(transcript)
         var failure = "not tried"
@@ -57,7 +63,6 @@ class LlmParser(
                 }
             }
         }
-        val kw = fallback.parseNow(transcript, context)
         return kw.copy(latencyMs = elapsed(), llmFailure = failure)
     }
 
@@ -80,6 +85,10 @@ class LlmParser(
      * whatever the small model put in `room`, including leaving it out, which would otherwise
      * file the finding in the current room. Measured on the iQOO Z10: Qwen3-0.6B dropped "kitchen".
      */
+    private companion object {
+        val SETTLED = setOf(NoIntentReason.NEGATED, NoIntentReason.UNDO, NoIntentReason.UNKNOWN_ROOM, NoIntentReason.AMBIGUOUS_ROOM)
+    }
+
     private fun groundRoom(intent: VoiceIntent, transcript: String, context: VoiceContext): VoiceIntent {
         if (intent !is VoiceIntent.AddFinding) return intent
         val named = fallback.roomNamedIn(transcript, context) ?: return intent
@@ -101,7 +110,7 @@ object IntentPrompt {
             Keys: intent, type, note, room, surface.
             intent is one of: add_finding, set_room, start_tap_mode, capture_photo, finish_inspection, read_summary, unknown.
             For add_finding: type is one of: $types. note copies the defect words the user said. room only if the user named a room. surface is one of $surfaces, only if said.
-            Leaks at a tap or pipe, blocked drains, electrical faults and fittings that do not work are other. Water standing on a floor is uneven_surface.
+            Leaks at a tap or pipe, blocked drains, electrical faults and fittings that do not work are other. Water standing on a floor is uneven_surface. A leak or stain on a ceiling is damp_patch.
             For set_room: room is a room code.
             Room codes: $rooms. Current room: ${context.currentRoomCode ?: "none"}.
             Use only rooms from this list and only words the user said. If unsure, reply {"intent":"unknown"}.
@@ -109,7 +118,8 @@ object IntentPrompt {
             "crack in the wall near the window" -> {"intent":"add_finding","type":"crack","note":"crack in the wall near the window","surface":"wall"}
             "big crack on the kitchen wall" -> {"intent":"add_finding","type":"crack","note":"big crack on the kitchen wall","room":"KIT","surface":"wall"}
             "kitchen mein seelan hai" -> {"intent":"add_finding","type":"damp_patch","note":"seelan","room":"KIT"}
-            "bathroom ka nal tapak raha hai" -> {"intent":"add_finding","type":"other","note":"nal tapak raha hai"}
+            "bathroom ka nal tapak raha hai" -> {"intent":"add_finding","type":"other","note":"nal tapak raha hai","room":"BA1"}
+            "chhat se paani tapak raha hai" -> {"intent":"add_finding","type":"damp_patch","note":"chhat se paani tapak raha hai","surface":"ceiling"}
             "ab bedroom 2 mein chalo" -> {"intent":"set_room","room":"BR2"}
             "फोटो लो" -> {"intent":"capture_photo"}
         """.trimIndent()
