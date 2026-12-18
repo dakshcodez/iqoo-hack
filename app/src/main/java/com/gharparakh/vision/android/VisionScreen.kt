@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
 import com.gharparakh.ui.components.ConfidenceBar
@@ -241,6 +242,10 @@ fun rememberVisionCamera(vm: VisionViewModel): VisionCamera {
         onDispose { provider?.unbindAll() }
     }
     LaunchedEffect(cam.camera, state.torchOn) { cam.camera?.cameraControl?.enableTorch(state.torchOn) }
+    LifecycleResumeEffect(vm) {
+        vm.startTilt()
+        onPauseOrDispose { vm.stopTilt() }
+    }
     return cam
 }
 

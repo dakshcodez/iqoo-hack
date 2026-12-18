@@ -100,9 +100,16 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    init {
-        val gravity = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        if (gravity != null) sensors?.registerListener(gravityListener, gravity, SensorManager.SENSOR_DELAY_UI)
+    private val gravitySensor = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+    /** Only while a camera screen is in front (rememberVisionCamera): no sensor in the background. */
+    fun startTilt() {
+        if (gravitySensor != null) sensors?.registerListener(gravityListener, gravitySensor, SensorManager.SENSOR_DELAY_UI)
+    }
+
+    fun stopTilt() {
+        sensors?.unregisterListener(gravityListener)
+        settings.cameraDownDeg = null
     }
     val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "vision-analysis") }
     private val classifier: CrackClassifier? = CrackClassifier.load((app as App).container.models)
