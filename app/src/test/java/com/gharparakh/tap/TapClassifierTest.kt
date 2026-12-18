@@ -81,4 +81,25 @@ class TapClassifierTest {
         spot.newSpot()
         assertEquals(0, spot.count)
     }
+
+    @Test
+    fun fittedRuleFileFromTrainPyDropsTheUncalibratedCap() {
+        // Same layout as the tap-rule.txt that ml/tap/train.py writes (numbers are only a fixture).
+        val text = """
+            # calibrated on 121 taps
+            calibrated true
+            decay_mid_ms 27.7
+            decay_scale_ms 1.83
+            dominant_mid_hz 1500
+            dominant_scale_octaves 1
+            dominant_weight 0.4
+        """.trimIndent()
+        val rule = RuleClassifier(RuleClassifier.Params.parse(text))
+        assertTrue(rule.params.calibrated)
+        assertEquals("1", rule.modelVersion)
+        val ring = extractor.extract(Synth.tap(sr, 300.0, 120.0, lengthMs = 400.0))
+        val thud = extractor.extract(Synth.tap(sr, 6000.0, 1.0, lengthMs = 200.0))
+        assertTrue(rule.pHollow(ring) > RuleClassifier.UNCALIBRATED_MAX)
+        assertTrue(rule.pHollow(thud) < RuleClassifier.UNCALIBRATED_MIN)
+    }
 }

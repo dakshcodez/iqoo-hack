@@ -63,6 +63,8 @@ data class TapUiState(
     val lastTap: TapResult? = null,
     /** The last tap clipped the microphone and was not counted. */
     val lastClipped: Boolean = false,
+    /** The last sound rose too slowly to be a knock (handling noise?) and was not counted. */
+    val lastNotKnock: Boolean = false,
     val spot: TapResult? = null,
     val tapsThisSession: Int = 0,
     val modelName: String = "",
@@ -153,7 +155,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 running = true, capture = info, modelName = classifier.modelName, modelVersion = classifier.modelVersion,
-                error = null, spot = null, lastTap = null, lastClipped = false, saveOutcome = null,
+                error = null, spot = null, lastTap = null, lastClipped = false, lastNotKnock = false, saveOutcome = null,
             )
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -207,7 +209,9 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             haptics.onTapDetected()
             haptics.onResult(e.spot.verdict)
             latest = e
-            // Clipped taps are distorted, so they are kept out of the training data too.
+            // Clipped taps are distorted, so they are kept out of the training data too. Taps the
+            // knock gate rejects are still saved: the gate is UNVERIFIED, and ml/tap/dataset.py
+            // applies the same gate, so its threshold can be revisited without recording again.
             _state.value.collecting?.takeIf { it.isValid() && !e.clipped }?.let { labels ->
                 runCatching { collector?.save(e, labels) }
                     .onSuccess { file -> if (file != null) recordSample(file, e, labels) }
@@ -225,6 +229,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
                 next = next.copy(
                     lastTap = latest.tap,
                     lastClipped = latest.clipped,
+                    lastNotKnock = latest.notKnock,
                     spot = latest.spot,
                     saveOutcome = null,
                     tapsThisSession = st.tapsThisSession + events.size,

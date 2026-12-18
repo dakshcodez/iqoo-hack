@@ -69,3 +69,24 @@ def cut_windows(x: np.ndarray, sr: int, onsets: list[int]) -> list[tuple[int, np
         if o + post <= len(x):
             out.append((o, np.asarray(x[o : o + post], dtype=np.float32)))
     return out
+
+
+MAX_RISE_MS = 6.0  # mirrors TapKnockGate in TapPipeline.kt; UNVERIFIED on recorded taps
+RISE_HOP_MS = 2.0
+
+
+def rise_ms(post: np.ndarray, sr: int) -> float:
+    """ms from the onset to the first 2 ms hop with half the peak hop energy (TapKnockGate.riseMs)."""
+    hop = max(1, _r(sr * RISE_HOP_MS / 1000.0))
+    hops = len(post) // hop
+    if hops == 0:
+        return 0.0
+    x = np.asarray(post[: hops * hop], dtype=np.float32).astype(np.float64)
+    env = np.sum((x * x).reshape(hops, hop), axis=1)
+    first = int(np.nonzero(env >= 0.5 * env.max())[0][0])
+    return first * hop * 1000.0 / sr
+
+
+def is_knock(post: np.ndarray, sr: int) -> bool:
+    """False for sounds that swell too slowly to be an impact (handling noise)."""
+    return rise_ms(post, sr) <= MAX_RISE_MS

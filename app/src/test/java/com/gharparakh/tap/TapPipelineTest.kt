@@ -94,4 +94,47 @@ class TapPipelineTest {
         assertEquals(10, cols.size)
         assertEquals(32, cols[0].size)
     }
+
+    /** Low rumble that swells over [riseMs] and then fades: fingers or a palm moving on the phone. */
+    private fun handlingNoise(riseMs: Double, amplitude: Double = 0.3): FloatArray {
+        val n = (sr * 0.3).toInt()
+        val rise = riseMs / 1000
+        return FloatArray(n) { i ->
+            val t = i.toDouble() / sr
+            val env = if (t < rise) 0.5 - 0.5 * kotlin.math.cos(PI * t / rise) else kotlin.math.exp(-(t - rise) / 0.04)
+            (amplitude * env * sin(2 * PI * 150.0 * t)).toFloat()
+        }
+    }
+
+    @Test
+    fun knockGatePassesTapsAndRejectsSlowSwells() {
+        for ((freq, tau) in listOf(700.0 to 40.0, 2500.0 to 5.0, 400.0 to 120.0)) {
+            val post = Synth.tap(sr, freq, tau, lengthMs = 200.0)
+            // Even a long ring that starts at zero phase reaches half its peak power in the first hops.
+            assertTrue(TapKnockGate.riseMs(post, sr) <= 2.0)
+            assertTrue(TapKnockGate.isKnock(post, sr))
+        }
+        assertTrue(TapKnockGate.riseMs(handlingNoise(30.0).copyOfRange(0, sr / 5), sr) > TapKnockGate.MAX_RISE_MS)
+        assertTrue(!TapKnockGate.isKnock(handlingNoise(30.0).copyOfRange(0, sr / 5), sr))
+    }
+
+    @Test
+    fun handlingNoiseIsUncertainAndLeftOutOfTheSpot() {
+        // The rule alone calls this low, slowly fading rumble hollow; the knock gate must stop it.
+        val signal = Synth.noise(sr, 3.6, 0.001)
+        val clean = Synth.tap(sr, 2500.0, 5.0)
+        Synth.mix(signal, clean, sr / 2)
+        Synth.mix(signal, clean, sr * 3 / 2)
+        Synth.mix(signal, handlingNoise(30.0), sr * 5 / 2)
+        val events = TapPipeline(RuleClassifier()).process(signal)
+        assertEquals(3, events.size)
+        assertTrue(events.take(2).none { it.notKnock })
+        val last = events.last()
+        assertTrue(last.notKnock)
+        assertTrue(!last.clipped)
+        assertTrue(RuleClassifier().pHollow(last.features) >= TapDecision.HOLLOW_AT)
+        assertEquals(TapVerdict.UNCERTAIN, last.tap.verdict)
+        assertEquals(2, last.spot.tapCount)
+        assertEquals(TapVerdict.SOLID, last.spot.verdict)
+    }
 }

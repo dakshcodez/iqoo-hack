@@ -11,6 +11,8 @@ Two input layouts are accepted, and both can be mixed in one run:
    (columns: file,label,spot,surface,tool,position,pre_samples) and one WAV per tap.
 
 Output: one CSV row per tap with metadata columns followed by the tapfeat-v2 features.
+Clipped taps are skipped, and so are sounds the knock gate rejects (onset.is_knock, the same gate
+as TapKnockGate in the app: handling noise), unless --keep-not-knock is given.
 
     python dataset.py data/taps/ -o build/tap_features.csv
 """
@@ -55,6 +57,21 @@ def is_clipped(post: np.ndarray) -> bool:
     return int(np.count_nonzero(np.abs(post) >= np.float32(CLIP_LEVEL))) >= CLIP_MIN_SAMPLES
 
 
+KEEP_NOT_KNOCK = False
+SKIPPED = {"clipped": 0, "not_knock": 0, "short": 0}
+
+
+def usable(post: np.ndarray, sr: int) -> bool:
+    """The app's own rejections: clipped taps and sounds that are not knocks."""
+    if is_clipped(post):
+        SKIPPED["clipped"] += 1
+        return False
+    if not KEEP_NOT_KNOCK and not onset.is_knock(post, sr):
+        SKIPPED["not_knock"] += 1
+        return False
+    return True
+
+
 def from_long_recording(path: Path):
     parts = path.stem.split("_")
     if len(parts) < 4 or parts[0] not in ("solid", "hollow"):
@@ -63,10 +80,9 @@ def from_long_recording(path: Path):
     label, spot, surface, tool = parts[:4]
     sr, x = read_wav(path)
     taps = onset.cut_windows(x, sr, onset.detect_onsets(x, sr))
-    clipped = sum(1 for _, post in taps if is_clipped(post))
-    print(f"{path.name}: {len(taps)} taps at {sr} Hz, {clipped} clipped and skipped", file=sys.stderr)
+    print(f"{path.name}: {len(taps)} taps at {sr} Hz", file=sys.stderr)
     for o, post in taps:
-        if is_clipped(post):
+        if not usable(post, sr):
             continue
         yield [path.name, o, label, spot, surface, tool, ""], features.extract(post, sr)
 
@@ -78,7 +94,10 @@ def from_app_export(folder: Path):
             pre = int(row["pre_samples"])
             post_len = int(round(sr * onset.POST_MS / 1000.0))
             post = x[pre : pre + post_len]
-            if len(post) < post_len or is_clipped(post):
+            if len(post) < post_len:
+                SKIPPED["short"] += 1
+                continue
+            if not usable(post, sr):
                 continue
             yield [row["file"], pre, row["label"], row["spot"], row["surface"], row["tool"], row.get("position", "")], \
                 features.extract(post, sr)
@@ -88,7 +107,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="+", type=Path, help="WAV files or folders")
     ap.add_argument("-o", "--out", type=Path, required=True)
+    ap.add_argument("--keep-not-knock", action="store_true",
+                    help="keep sounds the knock gate rejects (to study the gate, not to train)")
     args = ap.parse_args()
+    global KEEP_NOT_KNOCK
+    KEEP_NOT_KNOCK = args.keep_not_knock
 
     rows = []
     for inp in args.inputs:
@@ -114,6 +137,8 @@ def main() -> None:
     spots = {(m[2], m[3]) for m, _ in rows}
     print(f"wrote {len(rows)} taps ({labels.count('solid')} solid, {labels.count('hollow')} hollow) "
           f"from {len(spots)} spots to {args.out}", file=sys.stderr)
+    print(f"skipped {SKIPPED['clipped']} clipped, {SKIPPED['not_knock']} not a knock (handling noise?), "
+          f"{SKIPPED['short']} too short", file=sys.stderr)
 
 
 if __name__ == "__main__":
