@@ -19,6 +19,8 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- Final-round 3D room capture: AR is optional, so phones without ARCore still install the app. -->
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
 
     <application
         android:name=".App"
@@ -28,6 +30,9 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.GharParakh">
+
+        <!-- ARCore is optional: the 3D capture checks for it and falls back to typed room sizes. -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
 
         <activity
             android:name=".MainActivity"
