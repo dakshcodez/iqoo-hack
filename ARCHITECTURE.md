@@ -271,14 +271,15 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
 
 In review in PR #3; this describes that branch. Pure maths in `geo/` (JVM-tested), sensors and screens in `geo/android/`. No OpenCV: the homography, marker detector, distance transform and thinning are our own Kotlin.
 
-- **Level:** gravity from `TYPE_ROTATION_VECTOR`, falling back to `TYPE_GRAVITY` and then the raw accelerometer, low-pass filtered and drawn as a bubble level. The measured sensor rate is shown, never assumed. Wall mode (phone back flat on the wall) and floor mode.
+- **Level:** gravity from `TYPE_ROTATION_VECTOR`, falling back to `TYPE_GRAVITY` and then the raw accelerometer, low-pass filtered and drawn as a bubble level. The numbers, wall points and saves use the mean gravity of the last second, and only when the phone was still for it (`SteadyGravity`). The measured sensor rate is shown, never assumed. Wall mode (phone back flat on the wall) and floor mode.
 - **Flatness (screening):** in wall mode the user adds the wall's lean at several points; the app reports the spread in degrees and approximate mm per metre.
 - **Findings:** tilt and flatness save as `UNEVEN_SURFACE` with a `TILT` or `FLATNESS` measurement. Their range is not calibrated yet, so low equals high and the method says so.
 - **Crack width** on a still photo from the camera app or the photo picker:
   1. **Scale reference** in the same plane as the crack: a bank card (ID-1, 85.60 × 53.98 mm) or our printed 50 mm square (`docs/print/geo-marker-50mm.svg`). The printed square is found automatically (Otsu threshold and corner search in `MarkerDetector`); otherwise the user taps the four corners.
-  2. A 4-point homography rectifies the plane at 10 px per mm.
-  3. **Width:** the user taps the two edges of the crack (`two-point-v1`). The app also measures automatically around that spot on the rectified patch: threshold, Euclidean distance transform and Zhang-Suen thinning give max and median width (`mask-edt-v1`).
-  4. **Range:** tap or ±1 px error in mm, plus a corner-error term over the reference's size in the photo, plus a 5% non-planarity allowance (UNVERIFIED).
+  2. **Corner snapping** (`EdgeRefine`): along the middle 70% of each side the strongest edge step is found to sub-pixel precision, a robust line is fitted per side, and the corners are where the lines meet. The edge steps also give the photo's blur. If the edges are unclear, the raw taps are used with a larger corner error.
+  3. A 4-point homography maps the photo to the wall plane in mm.
+  4. **Width** (`crack-profile-v1`, `CrackProfile`): the user taps the two edges of the crack. Around that spot a patch of the wall is resampled in true mm; a black top-hat finds the crack; at up to 15 points along its centreline the luma profile perpendicular to the local direction gives the full width at half depth, corrected for the blur measured on the card's edges. The width is the median over the sections. The tapped width (`two-point-v2`) is the fallback.
+  5. **Range:** the FWHM's and the blur's uncertainty carried through the blur correction (so a hairline near the photo's resolution gets a wide range), plus the reference's corner error over its size in the photo, plus a 5% non-planarity allowance (UNVERIFIED). Constants calibrated on synthetic photos (docs/validation.md). A crack thinner than one photo pixel is flagged, and the app says to treat it as under the range's upper end.
   - The result saves as a `CRACK` finding with a `CRACK_WIDTH` measurement and the original photo as evidence.
   - The minimum reliable width is found by testing printed lines.
 
@@ -365,7 +366,7 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | --- | --- |
 | DSP, features, classifiers | JVM unit tests on synthetic taps, plus a Kotlin/Python feature parity test on a shared WAV fixture in `app/src/test/resources/tap/`. Recorded taps are added as fixtures once collected |
 | Vision logic | JVM tests: tile grid and merging, busy-texture rule, smoothing, damp rule, surface / glass / exposure gates, scene summary |
-| GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, crack width on a drawn card and crack |
+| GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, corner snapping, crack width on a drawn card and crack; a crack-width benchmark that renders card or marker photos at random poses (`CrackWidthBenchmarkTest`); level readings under simulated sensor noise (`LevelNoiseTest`) |
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |

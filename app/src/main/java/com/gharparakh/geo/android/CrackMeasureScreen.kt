@@ -36,8 +36,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.gharparakh.R
-import com.gharparakh.geo.AutoCrackWidth
+import com.gharparakh.geo.CrackProfile
 import com.gharparakh.geo.CrackWidth
+import com.gharparakh.geo.EdgeRefine
 import com.gharparakh.geo.MarkerDetector
 import com.gharparakh.geo.PlaneScale
 import com.gharparakh.geo.Pt
@@ -58,11 +59,12 @@ data class CrackMeasurement(
 /**
  * Crack width on a still photo (ARCHITECTURE.md 5.6), starting with the manual path that needs
  * no marker detector: the user taps the four corners of a bank card (or the printed marker)
- * lying flat on the wall next to the crack, then taps the two edges of the crack. The app also
- * measures automatically around the tapped spot on the rectified patch and shows both, each
- * with its range. When the printed 50 mm marker is in the photo, [MarkerDetector] finds its
- * corners first and no corner taps are needed. Corners may be tapped in any order; [PlaneScale]
- * orders them and lays the card's long side along the longer edge.
+ * lying flat on the wall next to the crack, then taps the two edges of the crack. The corners
+ * are snapped to the card's edges ([EdgeRefine]), and the width is measured automatically from
+ * cross-sections of the crack around the tapped spot ([CrackProfile]); the tapped width is the
+ * fallback. Each is shown with its range. When the printed 50 mm marker is in the photo,
+ * [MarkerDetector] finds its corners first and no corner taps are needed. Corners may be tapped
+ * in any order; [PlaneScale] orders them and lays the card's long side along the longer edge.
  */
 @Composable
 fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, modifier: Modifier = Modifier) {
@@ -92,27 +94,54 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
         autoFound = found != null
     }
 
-    val scale = remember(corners.toList(), reference) {
-        if (corners.size == 4) runCatching { PlaneScale(corners.toList(), reference) }.getOrNull() else null
-    }
-    val manual = remember(scale, crack.toList()) {
-        if (scale != null && crack.size == 2) CrackWidth.twoPoint(scale, crack[0], crack[1]) else null
-    }
-    val auto = remember(scale, crack.toList(), luma) {
-        val l = luma
-        if (scale != null && crack.size == 2 && l != null) {
-            val mid = Pt((crack[0].x + crack[1].x) / 2, (crack[0].y + crack[1].y) / 2)
-            runCatching { AutoCrackWidth.measure(scale, mid, { x, y -> l[y * photo.width + x] }, photo.width, photo.height) }.getOrNull()
-        } else null
-    }
-    // A new measurement can be saved again.
-    LaunchedEffect(corners.toList(), crack.toList(), reference) { saved = false }
-
     // ContentScale.Fit mapping between view and photo pixels.
     fun fit(): Triple<Float, Float, Float> {
         val s = min(viewSize.width / photo.width.toFloat(), viewSize.height / photo.height.toFloat())
         return Triple(s, (viewSize.width - photo.width * s) / 2, (viewSize.height - photo.height * s) / 2)
     }
+    // Photo pixels per screen pixel: a finger tap's error grows with it.
+    val photoPerView = if (viewSize.width > 0 && viewSize.height > 0) (1f / fit().first).toDouble().coerceAtLeast(1.0) else 1.0
+
+    // Corners snapped to the reference's edges; null until tried, or if the edges were not clear.
+    var refined by remember(photo) { mutableStateOf<EdgeRefine.Result?>(null) }
+    var refineDone by remember(photo) { mutableStateOf(false) }
+    LaunchedEffect(corners.toList(), luma, photoPerView) {
+        refined = null
+        refineDone = false
+        val l = luma ?: return@LaunchedEffect
+        if (corners.size != 4) return@LaunchedEffect
+        val search = if (cornersFromMarker) 4.0 else 12.0 * photoPerView
+        val c = corners.toList()
+        refined = withContext(Dispatchers.Default) { runCatching { EdgeRefine.refine(l, photo.width, photo.height, c, search) }.getOrNull() }
+        refineDone = true
+    }
+
+    val scale = remember(corners.toList(), refined, reference) {
+        val r = refined
+        val err = if (r != null || cornersFromMarker) PlaneScale.DETECTED_CORNER_ERROR_PX else PlaneScale.TAPPED_CORNER_ERROR_PX * photoPerView
+        if (corners.size == 4) runCatching { PlaneScale(r?.corners ?: corners.toList(), reference, cornerErrorPx = err) }.getOrNull() else null
+    }
+    val manual = remember(scale, crack.toList()) {
+        if (scale != null && crack.size == 2) CrackWidth.twoPoint(scale, crack[0], crack[1], CrackWidth.TAP_ERROR_PX * photoPerView) else null
+    }
+    // Automatic width; autoDone is false while it is being measured.
+    var auto by remember(photo) { mutableStateOf<CrackProfile.Result?>(null) }
+    var autoDone by remember(photo) { mutableStateOf(false) }
+    LaunchedEffect(scale, crack.toList(), luma) {
+        auto = null
+        autoDone = false
+        val l = luma ?: return@LaunchedEffect
+        val sc = scale ?: return@LaunchedEffect
+        if (crack.size != 2) return@LaunchedEffect
+        val (a, b) = crack[0] to crack[1]
+        val blur = refined?.blurPx
+        auto = withContext(Dispatchers.Default) {
+            runCatching { CrackProfile.measure(sc, a, b, l, photo.width, photo.height, blur, 8.0 * photoPerView) }.getOrNull()
+        }
+        autoDone = true
+    }
+    // A new measurement can be saved again.
+    LaunchedEffect(corners.toList(), crack.toList(), reference) { saved = false }
 
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,6 +165,10 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (corners.size == 4 && scale != null && !cornersFromMarker) {
+            if (refined != null) Text(stringResource(R.string.geo_corners_snapped), style = MaterialTheme.typography.bodySmall)
+            else if (refineDone) Text(stringResource(R.string.geo_corners_not_snapped), style = MaterialTheme.typography.bodySmall)
+        }
         if (corners.size == 4 && scale == null) {
             Text(stringResource(R.string.geo_bad_outline), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
@@ -167,9 +200,15 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
             }
         }
         manual?.let { Text(stringResource(R.string.geo_width_manual, it.valueMm, it.lowMm, it.highMm)) }
-        auto?.let { Text(stringResource(R.string.geo_width_auto, it.max.valueMm, it.max.lowMm, it.max.highMm, it.median.valueMm)) }
-        if (manual != null && auto == null) Text(stringResource(R.string.geo_auto_failed), style = MaterialTheme.typography.bodySmall)
-        if (manual != null) {
+        auto?.let {
+            Text(stringResource(R.string.geo_width_auto, it.estimate.valueMm, it.estimate.lowMm, it.estimate.highMm, it.sections))
+            if (it.belowResolution) {
+                Text(stringResource(R.string.geo_below_resolution, it.mmPerPx, it.estimate.highMm), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (manual != null && !autoDone) Text(stringResource(R.string.geo_auto_measuring), style = MaterialTheme.typography.bodySmall)
+        if (manual != null && autoDone && auto == null) Text(stringResource(R.string.geo_auto_failed), style = MaterialTheme.typography.bodySmall)
+        if (manual != null && autoDone) {
             Text(
                 stringResource(if (saved) R.string.geo_saved_note else if (auto != null) R.string.geo_saves_auto else R.string.geo_saves_tapped),
                 style = MaterialTheme.typography.bodySmall,
@@ -181,11 +220,11 @@ fun CrackMeasureScreen(photo: Bitmap, onSave: (CrackMeasurement) -> Unit = {}, m
             }
             Button(
                 onClick = {
-                    val est = auto?.max ?: manual ?: return@Button
+                    val est = auto?.estimate ?: manual ?: return@Button
                     saved = true
                     onSave(CrackMeasurement(est, reference, scale?.corners ?: corners.toList(), crack.toList()))
                 },
-                enabled = manual != null && !saved,
+                enabled = manual != null && autoDone && !saved,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.geo_save)) }
         }

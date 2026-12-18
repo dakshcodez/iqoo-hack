@@ -58,9 +58,21 @@ class PlaneScale(
     /** Photo mm per pixel near the reference (for the ±1 px term). */
     val mmPerPhotoPx: Double = min(reference.widthMm, reference.heightMm) / referenceShortSidePx
 
+    /** Wall mm per photo pixel at [p], which differs from [mmPerPhotoPx] when the photo is taken at an angle. */
+    fun mmPerPhotoPxAt(p: Pt): Double = (distanceMm(p, Pt(p.x + 1, p.y)) + distanceMm(p, Pt(p.x, p.y + 1))) / 2
+
     fun distanceMm(a: Pt, b: Pt): Double = toPlane.map(a).dist(toPlane.map(b)) / pxPerMm
 
     companion object {
+        /**
+         * Corner error for corners found on the image's edges ([EdgeRefine] or [MarkerDetector]).
+         * The benchmark's refined corners are far better (docs/validation.md); 1.5 px leaves room
+         * for real edges, which are UNVERIFIED.
+         */
+        const val DETECTED_CORNER_ERROR_PX = 1.5
+        /** Corner error for raw finger taps that could not be snapped to edges (UNVERIFIED; the benchmark simulates 3 to 8 px). */
+        const val TAPPED_CORNER_ERROR_PX = 6.0
+
         /** Shortest edge allowed, in photo pixels: at 20 px the corner error alone is about 11 % of the scale. */
         const val MIN_SIDE_PX = 20.0
         /** Each corner's angle must lie in [MIN_CORNER_DEG, 180 - MIN_CORNER_DEG]; a card at a steep angle still passes. */
@@ -105,41 +117,21 @@ object CrackWidth {
     /** Allowance for the crack not being exactly in the reference's plane (UNVERIFIED; set by testing printed lines). */
     const val NON_PLANAR_FRACTION = 0.05
 
+    /** Error of a finger tap in photo pixels when the photo fills the screen (UNVERIFIED; the benchmark simulates 3 to 8 px). */
+    const val TAP_ERROR_PX = 6.0
+
     /**
      * Manual fallback (ARCHITECTURE.md 5.6): the user taps two points across the crack.
-     * Range: tap error of [tapErrorPx] photo pixels at each end, plus scale and planarity error.
+     * Range: tap error of [tapErrorPx] photo pixels at each end, at the crack's own scale, plus
+     * scale and planarity error. With 2 px the range covered the true width in 39 % of the
+     * synthetic benchmark's scenes; see docs/validation.md for the figure with the current value.
      */
-    fun twoPoint(scale: PlaneScale, a: Pt, b: Pt, tapErrorPx: Double = 2.0): WidthEstimate {
+    fun twoPoint(scale: PlaneScale, a: Pt, b: Pt, tapErrorPx: Double = TAP_ERROR_PX): WidthEstimate {
         val w = scale.distanceMm(a, b)
-        val tap = sqrt(2.0) * tapErrorPx * scale.mmPerPhotoPx
+        val tap = sqrt(2.0) * tapErrorPx * scale.mmPerPhotoPxAt(Pt((a.x + b.x) / 2, (a.y + b.y) / 2))
         val rel = scale.relativeScaleError + NON_PLANAR_FRACTION
-        return WidthEstimate(w, max(0.0, w * (1 - rel) - tap), w * (1 + rel) + tap, "two-point-v1")
+        return WidthEstimate(w, max(0.0, w * (1 - rel) - tap), w * (1 + rel) + tap, "two-point-v2")
     }
-
-    /**
-     * Width along a crack from a binary mask on the rectified plane ([pxPerMm] pixels per mm,
-     * true = crack). Uses a Euclidean distance transform and a thinned skeleton: the local width
-     * at a skeleton pixel is twice its distance to the background. Returns max and median width,
-     * or null if the mask has no crack.
-     */
-    fun fromMask(mask: BooleanArray, width: Int, height: Int, pxPerMm: Double, scale: PlaneScale? = null): MaskWidths? {
-        require(mask.size == width * height)
-        val dist = Edt.distanceToBackground(mask, width, height)
-        val skel = Thinning.zhangSuen(mask, width, height)
-        val widthsPx = (0 until width * height).filter { skel[it] }.map { 2 * dist[it] - 1.0 }.filter { it > 0 }.sorted()
-        if (widthsPx.isEmpty()) return null
-        val maxPx = widthsPx.last()
-        val medianPx = widthsPx[widthsPx.size / 2]
-        val rel = (scale?.relativeScaleError ?: 0.0) + NON_PLANAR_FRACTION
-        fun est(px: Double): WidthEstimate {
-            val mm = px / pxPerMm
-            val onePx = 1.0 / pxPerMm + (scale?.mmPerPhotoPx ?: 0.0)
-            return WidthEstimate(mm, max(0.0, mm * (1 - rel) - onePx), mm * (1 + rel) + onePx, "mask-edt-v1")
-        }
-        return MaskWidths(max = est(maxPx), median = est(medianPx), skeletonLengthMm = widthsPx.size / pxPerMm)
-    }
-
-    data class MaskWidths(val max: WidthEstimate, val median: WidthEstimate, val skeletonLengthMm: Double)
 }
 
 /** Exact Euclidean distance transform (Felzenszwalb and Huttenlocher), distances in pixels. */
@@ -220,57 +212,5 @@ object Thinning {
             }
         }
         return img
-    }
-}
-
-/** Crack mask from a rectified grey patch: pixels clearly darker than their neighbourhood. */
-object CrackMask {
-    /**
-     * Adaptive threshold: a pixel is crack if it is [offset] grey levels darker than the mean of
-     * the [window] x [window] box around it. [grey] is 0..255, row-major.
-     */
-    fun adaptive(grey: FloatArray, w: Int, h: Int, window: Int = 31, offset: Float = 18f): BooleanArray {
-        val integral = DoubleArray((w + 1) * (h + 1))
-        for (y in 0 until h) {
-            var rowSum = 0.0
-            for (x in 0 until w) {
-                rowSum += grey[y * w + x]
-                integral[(y + 1) * (w + 1) + x + 1] = integral[y * (w + 1) + x + 1] + rowSum
-            }
-        }
-        val r = window / 2
-        return BooleanArray(w * h) { i ->
-            val x = i % w; val y = i / w
-            val x0 = max(0, x - r); val y0 = max(0, y - r); val x1 = min(w, x + r + 1); val y1 = min(h, y + r + 1)
-            val sum = integral[y1 * (w + 1) + x1] - integral[y0 * (w + 1) + x1] - integral[y1 * (w + 1) + x0] + integral[y0 * (w + 1) + x0]
-            val mean = sum / ((x1 - x0) * (y1 - y0))
-            grey[i] < mean - offset
-        }
-    }
-
-    /** Keeps only the largest 8-connected component (drops speckle). */
-    fun largestComponent(mask: BooleanArray, w: Int, h: Int): BooleanArray {
-        val label = IntArray(w * h)
-        var best = 0; var bestSize = 0; var next = 1
-        for (s in mask.indices) {
-            if (!mask[s] || label[s] != 0) continue
-            val stack = ArrayDeque<Int>().apply { add(s) }
-            label[s] = next
-            var size = 0
-            while (stack.isNotEmpty()) {
-                val i = stack.removeLast(); size++
-                val x = i % w; val y = i / w
-                for (dy in -1..1) for (dx in -1..1) {
-                    val xx = x + dx; val yy = y + dy
-                    if (xx in 0 until w && yy in 0 until h) {
-                        val j = yy * w + xx
-                        if (mask[j] && label[j] == 0) { label[j] = next; stack.add(j) }
-                    }
-                }
-            }
-            if (size > bestSize) { bestSize = size; best = next }
-            next++
-        }
-        return BooleanArray(w * h) { best != 0 && label[it] == best }
     }
 }

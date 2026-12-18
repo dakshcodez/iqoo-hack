@@ -94,6 +94,46 @@ class LowPass3(private val timeConstantS: Double = 0.15) {
 }
 
 /**
+ * Mean gravity over the last [windowS] seconds, and whether the phone was held still for it.
+ * Readings that are recorded (a wall point, a saved slope) use this mean instead of the
+ * low-passed value: on simulated noise the low-pass alone wandered past 0.1° on a stationary
+ * phone, and the mean of a still second did not (GeoTest.stationaryPhoneReadsWithinATenthOfADegree,
+ * docs/validation.md). The window and the stillness limit are UNVERIFIED on the phones.
+ */
+class SteadyGravity(private val windowS: Double = 1.0, private val stillStd: Double = STILL_STD) {
+    private val xs = ArrayDeque<DoubleArray>() // x, y, z, time in s
+
+    fun add(x: Double, y: Double, z: Double, timestampNs: Long) {
+        val t = timestampNs / 1e9
+        if (xs.isNotEmpty() && t < xs.last()[3]) xs.clear() // sensor restarted
+        xs.addLast(doubleArrayOf(x, y, z, t))
+        while (xs.size > 1 && t - xs.first()[3] > windowS) xs.removeFirst()
+    }
+
+    fun reset() = xs.clear()
+
+    /** The window's mean if it is full and every axis varied by less than [stillStd]; else null. */
+    fun steady(): DoubleArray? {
+        if (xs.size < MIN_SAMPLES || xs.last()[3] - xs.first()[3] < 0.8 * windowS) return null
+        val m = DoubleArray(3)
+        for (v in xs) for (i in 0..2) m[i] += v[i]
+        for (i in 0..2) m[i] /= xs.size
+        for (i in 0..2) {
+            var ss = 0.0
+            for (v in xs) ss += (v[i] - m[i]) * (v[i] - m[i])
+            if (sqrt(ss / (xs.size - 1)) > stillStd) return null
+        }
+        return m
+    }
+
+    companion object {
+        /** Per-axis standard deviation (m/s^2) above which the phone counts as moving. UNVERIFIED. */
+        const val STILL_STD = 0.08
+        const val MIN_SAMPLES = 10
+    }
+}
+
+/**
  * Measured event rate over windows of about one second, from sensor timestamps in ns. Call
  * [reset] whenever the sensor is restarted, so the time it was stopped is not counted.
  */
