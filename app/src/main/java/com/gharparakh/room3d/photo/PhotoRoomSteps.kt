@@ -51,13 +51,13 @@ data class PhotoRoomTaps(
     fun build(): Result<PanoRoom> = runCatching {
         val camH = PanoGeometry.cameraHeight(refHeightM, refTop!!.second, refBottom!!.second)
         val ceil = PanoGeometry.ceilingHeight(camH, wallFloor!!.second, wallCeiling!!.second)
-        require(ceil in 1.8..6.0) { "ceiling height ${"%.2f".format(ceil)} m is not plausible: check the taps" }
+        if (ceil !in 1.8..6.0) throw BuildError(BuildError.Kind.CEILING, ceil)
         val pts = corners.map { (u, v) ->
             if (v > 0.5f) PanoGeometry.floorPoint(camH, u, v) else PanoGeometry.pointBelowCeiling(camH, ceil, u, v)
         }
         val room = PanoRoom(pts, ceil, camH)
-        require(room.inside(0.0, 0.0)) { "the camera must be inside the corners: tap them in order around the room" }
-        require(room.area in 1.0..200.0) { "floor area ${"%.1f".format(room.area)} m² is not plausible: check the taps" }
+        if (!room.inside(0.0, 0.0)) throw BuildError(BuildError.Kind.OUTSIDE, 0.0)
+        if (room.area !in 1.0..200.0) throw BuildError(BuildError.Kind.AREA, room.area)
         room
     }
 
@@ -95,4 +95,12 @@ data class PhotoRoomTaps(
             refHeightM = 2.3,
         )
     }
+}
+
+/**
+ * Why taps cannot make a room. The screen turns [kind] into a translated message; [value] is the
+ * implausible ceiling height (m) or floor area (m²).
+ */
+class BuildError(val kind: Kind, val value: Double) : IllegalArgumentException("$kind $value") {
+    enum class Kind { CEILING, OUTSIDE, AREA }
 }

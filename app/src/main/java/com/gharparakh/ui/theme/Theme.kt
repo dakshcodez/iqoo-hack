@@ -80,7 +80,8 @@ private object Palette {
     val Beige = Color(0xFFE7DBC8)
     val Walnut700 = Color(0xFF6E5038)
     val Walnut900 = Color(0xFF3B2A1C)
-    val Caramel = Color(0xFF8E6B4B)
+    // #8E6B4B left the header's muted text at 3.7:1; this keeps white and 80% white at AA (4.5:1+).
+    val Caramel = Color(0xFF7A5A3E)
     val Latte100 = Color(0xFFEEDFCB)
     val Ink = Color(0xFF1A1F1D)
 }

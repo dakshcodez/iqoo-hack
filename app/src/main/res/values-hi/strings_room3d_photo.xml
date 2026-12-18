@@ -39,4 +39,11 @@
     <string name="photo_room_sample_en_suite">साफ़ बाथरूम (एन-सुइट)</string>
     <string name="photo_room_sample_damp_bathroom">सीलन वाला, उखड़ा बाथरूम</string>
     <string name="photo_room_sample_old_room">दरार और उखड़े प्लास्टर वाला पुराना कमरा</string>
+    <string name="photo_room_sample_not_saved">नमूना फ़ोटो: इसकी खराबियाँ सिर्फ़ यहाँ दिखती हैं, इस फ़्लैट में कभी नहीं जोड़ी जातीं।</string>
+    <string name="photo_room_defect_row_uncertain">%1$s %2$s · मॉडल स्कोर %3$d%% · अनिश्चित</string>
+    <string name="photo_room_err_read">फ़ोटो पढ़ी नहीं जा सकी।</string>
+    <string name="photo_room_err_ceiling">%1$s मी ऊँची छत संभव नहीं लगती। टैप जाँचें।</string>
+    <string name="photo_room_err_outside">कैमरा कोनों के अंदर होना चाहिए। कमरे के चारों ओर क्रम से कोनों पर टैप करें।</string>
+    <string name="photo_room_err_area">%1$s मी² का फ़र्श संभव नहीं लगता। टैप जाँचें।</string>
+    <string name="photo_room_err_taps">इन टैप से कमरा नहीं बनता। जाँचकर फिर कोशिश करें।</string>
 </resources>
