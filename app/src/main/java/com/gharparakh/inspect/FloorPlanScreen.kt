@@ -200,6 +200,9 @@ fun FloorPlanScreen(
                             roomHasFindings = state.rooms.map { r -> state.findings.any { it.roomId == r.id } },
                             pins = state.pins,
                             pinColors = state.pins.map { p -> PlanLayout.colorFor(state.findings[p.number - 1].type.name) },
+                            pinRooms = state.pins.map { p -> state.rooms.indexOfFirst { it.id == state.findings[p.number - 1].roomId } },
+                            pinSurfaces = state.pins.map { p -> state.findings[p.number - 1].let { PinPlacement.surfaceOf(it.type.name, it.surfaceLabel) } },
+                            pinSeverityColors = state.pins.map { p -> severityRing(state.findings[p.number - 1].severity) },
                         ),
                         aspect = PlanLayout.aspect(state.rooms.size),
                         onPinTap = { n -> state.findings.getOrNull(n - 1)?.let { onOpenFinding(it.id) } },
@@ -312,4 +315,12 @@ private fun Legend(types: List<FindingType>) {
             }
         }
     }
+}
+
+/** Severity ring colour on a 3D pin (ARGB), or null when not set. Same hues as the review summary. */
+private fun severityRing(s: com.gharparakh.data.Severity?): Int? = when (s?.name) {
+    "HIGH" -> 0xFFC62828.toInt()
+    "MEDIUM" -> 0xFFF9A825.toInt()
+    "LOW" -> 0xFF2E7D32.toInt()
+    else -> null
 }

@@ -62,3 +62,53 @@ class PlanProjection(
         const val MAX_ZOOM = 2.5f
     }
 }
+
+/** Which face of a room a finding sits on in the 3D plan. */
+enum class PinSurface { FLOOR, WALL, CEILING }
+
+/**
+ * Where a finding is drawn in the 3D plan: on the surface it was found on. Pure, so it is tested
+ * on the JVM. The 2D plan point stays the source; wall findings move to the nearest wall of their
+ * room and ceiling findings to the top of the walls.
+ */
+object PinPlacement {
+    /** Wall height of the 3D plan in plan units; must match Plan3DView. */
+    const val WALL_HEIGHT = 0.16f
+
+    /**
+     * The surface from the finding's free-text surface label (English or Hindi words), else from
+     * its type: hollow tiles and uneven floors are floor findings, cracks, damp and flaking are
+     * wall findings unless the label says ceiling or floor.
+     */
+    fun surfaceOf(type: String, label: String?): PinSurface {
+        val l = label?.lowercase().orEmpty()
+        return when {
+            listOf("ceiling", "chhat", "chat", "छत").any { it in l } -> PinSurface.CEILING
+            listOf("floor", "farsh", "फ़र्श", "फर्श", "tile").any { it in l } -> PinSurface.FLOOR
+            listOf("wall", "deewar", "diwar", "दीवार").any { it in l } -> PinSurface.WALL
+            type.lowercase() in setOf("hollow_tile", "uneven_surface") -> PinSurface.FLOOR
+            type.lowercase() in setOf("crack", "damp_patch", "finish_defect") -> PinSurface.WALL
+            else -> PinSurface.FLOOR
+        }
+    }
+
+    /** A pin's 3D anchor: plan x and y (0..1) and height. */
+    data class Anchor(val x: Float, val y: Float, val height: Float)
+
+    fun anchor(room: PlanRect, x: Float, y: Float, surface: PinSurface, inset: Float = 0.012f): Anchor = when (surface) {
+        PinSurface.FLOOR -> Anchor(x, y, 0f)
+        PinSurface.CEILING -> Anchor(x, y, WALL_HEIGHT)
+        PinSurface.WALL -> {
+            val left = x - room.x
+            val right = room.right - x
+            val top = y - room.y
+            val bottom = room.bottom - y
+            when (minOf(left, right, top, bottom)) {
+                left -> Anchor(room.x + inset, y, WALL_HEIGHT / 2f)
+                right -> Anchor(room.right - inset, y, WALL_HEIGHT / 2f)
+                top -> Anchor(x, room.y + inset, WALL_HEIGHT / 2f)
+                else -> Anchor(x, room.bottom - inset, WALL_HEIGHT / 2f)
+            }
+        }
+    }
+}

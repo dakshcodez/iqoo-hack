@@ -53,8 +53,14 @@ data class Plan3DModel(
     val roomNames: List<String>,
     val roomHasFindings: List<Boolean>,
     val pins: List<PlanLayout.Pin>,
-    /** ARGB colour per pin, same order as [pins]. */
+    /** ARGB colour per pin (finding type), same order as [pins]. */
     val pinColors: List<Int>,
+    /** Room index of each pin, same order as [pins]. */
+    val pinRooms: List<Int> = emptyList(),
+    /** Surface of each pin, same order as [pins]. */
+    val pinSurfaces: List<PinSurface> = emptyList(),
+    /** ARGB severity ring per pin, or null when the user has not set a severity. */
+    val pinSeverityColors: List<Int?> = emptyList(),
 )
 
 /**
@@ -117,7 +123,13 @@ fun Plan3DView(
                 onTap = { o ->
                     val proj = lastProjection ?: return@detectTapGestures
                     val radius = 26.dp.toPx()
-                    model.pins.map { p -> p to proj.plan(p.x, p.y, BEAM_HEIGHT) }
+                    val rects = PlanLayout.rooms(model.roomNames.size)
+                    model.pins.mapIndexed { i, p ->
+                        val room = rects.getOrNull(model.pinRooms.getOrElse(i) { -1 })
+                        val a = if (room == null) PinPlacement.Anchor(p.x, p.y, 0f)
+                        else PinPlacement.anchor(room, p.x, p.y, model.pinSurfaces.getOrElse(i) { PinSurface.FLOOR })
+                        p to proj.plan(a.x, a.y, a.height + BEAM_RISE)
+                    }
                         .map { (p, s) -> p to hypot(s.x - o.x, s.y - o.y) }
                         .filter { it.second <= radius }
                         .minByOrNull { it.second }
@@ -168,8 +180,12 @@ fun Plan3DView(
             }
         }
         model.pins.forEachIndexed { i, p ->
-            val base = proj.plan(p.x, p.y)
-            val top = proj.plan(p.x, p.y, BEAM_HEIGHT)
+            val room = rects.getOrNull(model.pinRooms.getOrElse(i) { -1 })
+            val a = if (room == null) PinPlacement.Anchor(p.x, p.y, 0f)
+            else PinPlacement.anchor(room, p.x, p.y, model.pinSurfaces.getOrElse(i) { PinSurface.FLOOR })
+            val base = proj.plan(a.x, a.y, a.height)
+            val top = proj.plan(a.x, a.y, a.height + BEAM_RISE)
+            val ring = model.pinSeverityColors.getOrNull(i)?.let { Color(it) }
             val c = Color(model.pinColors.getOrElse(i) { 0xFF5CE1E6.toInt() })
             items += base.depth to {
                 val u = 1.dp.toPx()
@@ -182,6 +198,7 @@ fun Plan3DView(
                 val r = (if (p.placed) 9f else 8f) * u
                 drawCircle(c, r, top.o())
                 if (!p.placed) drawCircle(Color.White.copy(alpha = 0.8f), r, top.o(), style = Stroke(1.3f * u))
+                if (ring != null) drawCircle(ring, r + 2.6f * u, top.o(), style = Stroke(2.2f * u))
                 pinPaint.color = android.graphics.Color.WHITE
                 pinPaint.textSize = 10f * u
                 drawContext.canvas.nativeCanvas.drawText(p.number.toString(), top.x, top.y + 3.5f * u, pinPaint)
@@ -198,8 +215,9 @@ fun Plan3DView(
     }
 }
 
-private const val WALL_HEIGHT = 0.16f
-private const val BEAM_HEIGHT = 0.3f
+private const val WALL_HEIGHT = PinPlacement.WALL_HEIGHT
+/** How far a pin's light rises above the point it marks. */
+private const val BEAM_RISE = 0.14f
 
 private fun PlanProjection.P.o() = Offset(x, y)
 
