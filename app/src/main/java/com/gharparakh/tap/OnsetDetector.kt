@@ -36,9 +36,9 @@ data class OnsetConfig(
      * background frame energies. In steady noise (a fan) the percentile sits a few dB over the
      * median and the 15 dB rule decides; in fluctuating noise (speech, traffic) the median sits in
      * the gaps, and this keeps the louder parts of the noise from counting as knocks. On the
-     * synthetic benchmark (docs/validation.md) it cut extra onsets by about a third and missed
-     * knocks at 18 dB or more by about a quarter. 90th percentile and 6 dB are UNVERIFIED on
-     * recorded taps.
+     * synthetic benchmark (docs/validation.md) it cut unmatched onsets by 30% and knocks missed at
+     * 18 dB or more over the noise by 29%, at a small cost below 18 dB. 90th percentile and 6 dB
+     * are UNVERIFIED on recorded taps.
      */
     val busyPercentile: Double = 0.9,
     val busyMarginDb: Double = 6.0,
