@@ -39,4 +39,11 @@
     <string name="photo_room_sample_en_suite">Clean bathroom (en suite)</string>
     <string name="photo_room_sample_damp_bathroom">Damp, stripped bathroom</string>
     <string name="photo_room_sample_old_room">Old room with cracked, flaking plaster</string>
+    <string name="photo_room_sample_not_saved">Sample photo: its defects show here only and are never added to this flat.</string>
+    <string name="photo_room_defect_row_uncertain">%1$s %2$s · model score %3$d%% · uncertain</string>
+    <string name="photo_room_err_read">The photo could not be read.</string>
+    <string name="photo_room_err_ceiling">A ceiling of %1$s m is not plausible. Check the taps.</string>
+    <string name="photo_room_err_outside">The camera must be inside the corners. Tap them in order around the room.</string>
+    <string name="photo_room_err_area">A floor of %1$s m² is not plausible. Check the taps.</string>
+    <string name="photo_room_err_taps">These taps do not make a room. Check them and try again.</string>
 </resources>

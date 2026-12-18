@@ -31,7 +31,8 @@ class PanoScanner(
     /** Per-run counts, for the screen and docs/validation.md. */
     data class Stats(val views: Int, val tiles: Int, val judged: Int, val rawHits: Int, val ms: Long)
 
-    fun scan(pano: Bitmap, room: PanoRoom, onProgress: (Float) -> Unit = {}): Pair<List<PanoDefect>, Stats> {
+    /** [stop] is checked between views, so a scan for taps the user has since changed ends early. */
+    fun scan(pano: Bitmap, room: PanoRoom, stop: () -> Boolean = { false }, onProgress: (Float) -> Unit = {}): Pair<List<PanoDefect>, Stats> {
         val t0 = System.currentTimeMillis()
         val src = IntArray(pano.width * pano.height).also { pano.getPixels(it, 0, pano.width, 0, 0, pano.width, pano.height) }
         val views = PanoView.cover()
@@ -39,7 +40,10 @@ class PanoScanner(
         val found = mutableListOf<PanoDefect>()
         var tiles = 0
         var judged = 0
-        views.forEachIndexed { vi, view ->
+        for ((vi, view) in views.withIndex()) {
+            if (stop()) break
+            val viewFound = mutableListOf<PanoDefect>()
+            var viewJudged = 0
             val img = render(src, pano.width, pano.height, view)
             val bmp = Bitmap.createBitmap(img.pixels, view.size, view.size, Bitmap.Config.ARGB_8888)
             try {
@@ -50,6 +54,7 @@ class PanoScanner(
                     val crop = Bitmap.createBitmap(bmp, t.x, t.y, t.size, t.size)
                     val s = try { classifier.scores(crop) } finally { crop.recycle() }
                     judged++
+                    viewJudged++
                     val cx = (t.x + t.size / 2.0)
                     val cy = (t.y + t.size / 2.0)
                     val (u, v) = view.photoPoint(cx, cy)
@@ -58,7 +63,7 @@ class PanoScanner(
                         if (score < thr) return
                         if (mask != null && !SurfaceFilter.judgeable(t.box, mask, dc)) return
                         if (!PanoMerge.allowed(cls, hit.surface)) return
-                        found += PanoDefect(cls, score, u, v, hit)
+                        viewFound += PanoDefect(cls, score, u, v, hit)
                     }
                     consider("crack", DefectClass.CRACK, s.crack, crackThreshold)
                     if (classifier.hasDamp) consider("damp", DefectClass.POSSIBLE_DAMP, s.damp, dampThreshold)
@@ -67,13 +72,14 @@ class PanoScanner(
             } finally {
                 bmp.recycle()
             }
+            // A view where most tiles read as cracks is a texture (tile pattern, brick), not cracks:
+            // the live camera drops those frames too (TileMerger.isBusyTexture). Judged per view,
+            // so one tiled wall cannot hide a real crack on another.
+            val crackShare = viewFound.count { it.cls == "crack" }.toFloat() / viewJudged.coerceAtLeast(1)
+            found += if (crackShare > BUSY_SHARE) viewFound.filter { it.cls != "crack" } else viewFound
             onProgress((vi + 1f) / views.size)
         }
-        // A wall where most tiles read as cracks is a texture (tile pattern, brick), not cracks:
-        // the live camera drops those frames too (TileMerger.isBusyTexture).
-        val crackShare = found.count { it.cls == "crack" }.toFloat() / judged.coerceAtLeast(1)
-        val kept = if (crackShare > BUSY_SHARE) found.filter { it.cls != "crack" } else found
-        val merged = PanoMerge.merge(kept)
+        val merged = PanoMerge.merge(found)
         return merged to Stats(views.size, tiles, judged, found.size, System.currentTimeMillis() - t0)
     }
 
@@ -103,7 +109,7 @@ class PanoScanner(
     }
 
     companion object {
-        /** Share of judged tiles above the crack threshold beyond which crack hits are treated as texture. UNVERIFIED. */
+        /** Share of a view's judged tiles above the crack threshold beyond which its crack hits are treated as texture. UNVERIFIED. */
         const val BUSY_SHARE = 0.3f
     }
 }

@@ -35,6 +35,15 @@ class PhotoRoomTapsTest {
     }
 
     @Test
+    fun anImplausibleCeilingSaysWhichCheckFailed() {
+        // The wall-ceiling tap moved almost onto the horizon makes the ceiling absurdly high; the
+        // screen shows a translated message from the kind, so it must not be a bare exception.
+        val t = PhotoRoomTaps.SAMPLE.copy(wallCeiling = PhotoRoomTaps.SAMPLE.wallCeiling!!.first to 0.499f)
+        val e = t.build().exceptionOrNull()
+        assertTrue("got $e", e is BuildError && e.kind == BuildError.Kind.CEILING)
+    }
+
+    @Test
     fun theSampleTapsGiveAPlausibleBathroom() {
         val r = PhotoRoomTaps.SAMPLE.build().getOrThrow()
         assertTrue(r.ceilingHeight in 2.4..3.2)

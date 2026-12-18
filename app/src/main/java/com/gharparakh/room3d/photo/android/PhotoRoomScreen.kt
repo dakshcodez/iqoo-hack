@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,6 +74,9 @@ import com.gharparakh.R
 import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
+import com.gharparakh.data.MediaKind
+import com.gharparakh.room3d.photo.BuildError
+import com.gharparakh.ui.components.CONFIDENT_AT
 import com.gharparakh.room3d.photo.PanoDefect
 import com.gharparakh.room3d.photo.PanoRoom
 import com.gharparakh.room3d.photo.PhotoRoomTaps
@@ -81,11 +85,15 @@ import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.vision.android.CrackClassifier
 import com.gharparakh.vision.android.SurfaceSegmenter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import java.util.UUID
 
 data class PhotoRoomState(
@@ -93,7 +101,10 @@ data class PhotoRoomState(
     val notPanorama: Boolean = false,
     val taps: PhotoRoomTaps = PhotoRoomTaps(),
     val room: PanoRoom? = null,
-    val error: String? = null,
+    val error: PhotoRoomProblem? = null,
+    /** A bundled sample photo: never a room of this flat, so its defects are never saved. */
+    val sample: Boolean = false,
+    val saving: Boolean = false,
     val scanning: Boolean = false,
     val progress: Float = 0f,
     val defects: List<PanoDefect> = emptyList(),
@@ -102,44 +113,72 @@ data class PhotoRoomState(
     val noModel: Boolean = false,
 )
 
+/** Why the photo or the taps gave no room, shown as a translated message. [value] is m or m². */
+data class PhotoRoomProblem(val kind: Kind, val value: Double = 0.0) {
+    enum class Kind { READ, CEILING, OUTSIDE, AREA, TAPS }
+
+    companion object {
+        fun of(e: Throwable) = if (e is BuildError) PhotoRoomProblem(
+            when (e.kind) {
+                BuildError.Kind.CEILING -> Kind.CEILING
+                BuildError.Kind.OUTSIDE -> Kind.OUTSIDE
+                BuildError.Kind.AREA -> Kind.AREA
+            },
+            e.value,
+        ) else PhotoRoomProblem(Kind.TAPS)
+    }
+}
+
 class PhotoRoomViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(PhotoRoomState())
     val state = _state.asStateFlow()
 
+    /** The running scan, cancelled when the taps change or a new photo arrives. */
+    private var scanJob: Job? = null
+
     fun load(uri: Uri) = viewModelScope.launch {
         val bmp = withContext(Dispatchers.IO) { decode { getApplication<Application>().contentResolver.openInputStream(uri) } }
-        setPhoto(bmp, PhotoRoomTaps())
+        setPhoto(bmp, PhotoRoomTaps(), sample = false)
     }
 
     fun loadSample(sample: PhotoRoomSample) = viewModelScope.launch {
         val bmp = withContext(Dispatchers.IO) { decode { getApplication<Application>().assets.open(sample.asset) } }
-        setPhoto(bmp, sample.taps)
+        setPhoto(bmp, sample.taps, sample = true)
     }
 
-    private fun setPhoto(bmp: Bitmap?, taps: PhotoRoomTaps) {
-        if (bmp == null) { _state.update { it.copy(error = "photo could not be read") }; return }
+    private fun setPhoto(bmp: Bitmap?, taps: PhotoRoomTaps, sample: Boolean) {
+        if (bmp == null) { _state.update { it.copy(error = PhotoRoomProblem(PhotoRoomProblem.Kind.READ)) }; return }
+        scanJob?.cancel()
         // An equirectangular 360 photo is twice as wide as it is high.
         val ratio = bmp.width.toFloat() / bmp.height
-        _state.value = PhotoRoomState(photo = bmp, notPanorama = ratio !in 1.9f..2.1f, taps = taps)
+        _state.value = PhotoRoomState(photo = bmp, notPanorama = ratio !in 1.9f..2.1f, taps = taps, sample = sample)
     }
 
     fun tap(u: Float, v: Float) = _state.update { it.copy(taps = it.taps.tap(u, v), error = null) }
-    fun undo() = _state.update { it.copy(taps = it.taps.undo(), error = null, room = null, defects = emptyList()) }
+    fun undo() {
+        scanJob?.cancel()
+        _state.update { it.copy(taps = it.taps.undo(), error = null, room = null, defects = emptyList(), scanning = false, stats = null) }
+    }
     fun setRefHeight(m: Double) = _state.update { it.copy(taps = it.taps.copy(refHeightM = m)) }
 
     fun build() {
         val s = _state.value
         val photo = s.photo ?: return
-        val room = s.taps.build().getOrElse { e -> _state.update { it.copy(error = e.message) }; return }
+        val room = s.taps.build().getOrElse { e -> _state.update { it.copy(error = PhotoRoomProblem.of(e)) }; return }
+        scanJob?.cancel()
         _state.update { it.copy(room = room, error = null, scanning = true, progress = 0f, defects = emptyList(), saved = null) }
-        viewModelScope.launch(Dispatchers.Default) {
+        scanJob = viewModelScope.launch(Dispatchers.Default) {
             val models = (getApplication<Application>() as App).container.models
             val classifier = CrackClassifier.load(models)
             if (classifier == null) { _state.update { it.copy(scanning = false, noModel = true) }; return@launch }
             val segmenter = SurfaceSegmenter.load(models)
             try {
-                val (defects, stats) = PanoScanner(classifier, segmenter).scan(photo, room) { p -> _state.update { it.copy(progress = p) } }
-                android.util.Log.i(com.gharparakh.telemetry.LOG_TAG, "photo room: $stats, ${defects.size} defects ${defects.map { "${it.cls} ${"%.2f".format(it.score)} ${it.hit.surface}" }}")
+                val (defects, stats) = PanoScanner(classifier, segmenter).scan(photo, room, stop = { !isActive }) { p ->
+                    if (isActive) _state.update { it.copy(progress = p) }
+                }
+                // A scan for taps that were changed since must not draw old pins on the new room.
+                ensureActive()
+                android.util.Log.i(com.gharparakh.telemetry.LOG_TAG, "photo room: $stats, ${defects.size} defects ${defects.map { "${it.cls} ${"%.2f".format(Locale.ROOT, it.score)} ${it.hit.surface}" }}")
                 _state.update { it.copy(scanning = false, defects = defects, stats = stats) }
             } finally {
                 classifier.close(); segmenter?.close()
@@ -147,26 +186,44 @@ class PhotoRoomViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Saves each defect as a finding in the room, marked as found in a 360 photo by the surface model. */
+    /**
+     * Saves each defect as a finding in the room, marked as found in a 360 photo by the surface
+     * model, with the photo as its evidence (hashed like a camera photo). Never for a sample photo
+     * or one that is not a 360 photo, and only once.
+     */
     fun save(inspectionId: String, roomId: String) {
         val s = _state.value
+        val photo = s.photo ?: return
+        if (s.sample || s.notPanorama || s.saving || s.saved != null) return
+        _state.update { it.copy(saving = true) }
         viewModelScope.launch {
-            val repo = (getApplication<Application>() as App).container.findings
+            val container = (getApplication<Application>() as App).container
+            val repo = container.findings
+            val jpeg = withContext(Dispatchers.Default) {
+                java.io.ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+            }
+            var added = 0
             for (d in s.defects) {
-                repo.add(
+                val id = UUID.randomUUID().toString()
+                val evidence = withContext(Dispatchers.IO) { container.mediaStore.save(inspectionId, id, MediaKind.PHOTO, "jpg", jpeg) }
+                val ok = runCatching { repo.add(
                     Finding(
-                        id = UUID.randomUUID().toString(), inspectionId = inspectionId, roomId = roomId,
+                        id = id, inspectionId = inspectionId, roomId = roomId,
                         type = when (d.cls) { "crack" -> FindingType.CRACK; "damp" -> FindingType.DAMP_PATCH; else -> FindingType.FINISH_DEFECT },
                         source = FindingSource.VISION, confidence = d.score,
                         surfaceLabel = d.hit.surface.name.lowercase(),
                         note = "From a 360 photo (surface model, not a diagnosis), score ${(d.score * 100).toInt()}%, " +
-                            "at %.1f m, %.1f m height".format(kotlin.math.hypot(d.hit.x, d.hit.z), d.hit.y),
+                            "about %.1f m from the camera, %.1f m up (estimated from taps)".format(Locale.ROOT, kotlin.math.hypot(d.hit.x, d.hit.z), d.hit.y),
                         createdAt = System.currentTimeMillis(),
                         modelName = CrackClassifier.INFO.name, modelVersion = CrackClassifier.INFO.version,
                     ),
-                )
+                    listOf(evidence),
+                ) }
+                // A signed inspection refuses new findings (IllegalStateException): stop there.
+                if (ok.isFailure) { android.util.Log.w(com.gharparakh.telemetry.LOG_TAG, "photo room finding not saved", ok.exceptionOrNull()); break }
+                added++
             }
-            _state.update { it.copy(saved = s.defects.size) }
+            _state.update { it.copy(saving = false, saved = added) }
         }
     }
 
@@ -215,9 +272,11 @@ fun PhotoRoomScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
             }
             val photo = s.photo
             if (photo == null) {
+                s.error?.let { Text(problemText(it), color = MaterialTheme.colorScheme.error) }
                 Text(stringResource(R.string.photo_room_intro), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
+            if (s.sample) Text(stringResource(R.string.photo_room_sample_not_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (s.notPanorama) Text(stringResource(R.string.photo_room_not_360), color = MaterialTheme.colorScheme.error)
 
             val room = s.room
@@ -232,7 +291,7 @@ fun PhotoRoomScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                s.error?.let { Text(problemText(it), color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.photo_room_undo)) }
                     Button(vm::build, Modifier.weight(1f).heightIn(min = 56.dp), enabled = s.taps.canBuild) { Text(stringResource(R.string.photo_room_build)) }
@@ -248,8 +307,8 @@ fun PhotoRoomScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
                 } else {
                     DefectList(s.defects)
                     s.stats?.let { Text(stringResource(R.string.photo_room_stats, it.judged, it.views, it.ms / 1000.0), style = MaterialTheme.typography.bodySmall) }
-                    if (s.defects.isNotEmpty() && s.saved == null) {
-                        Button({ vm.save(inspectionId, roomId) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    if (s.defects.isNotEmpty() && s.saved == null && !s.sample && !s.notPanorama) {
+                        Button({ vm.save(inspectionId, roomId) }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = !s.saving) {
                             Text(stringResource(R.string.photo_room_save, s.defects.size))
                         }
                     }
@@ -260,6 +319,15 @@ fun PhotoRoomScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun problemText(p: PhotoRoomProblem): String = when (p.kind) {
+    PhotoRoomProblem.Kind.READ -> stringResource(R.string.photo_room_err_read)
+    PhotoRoomProblem.Kind.CEILING -> stringResource(R.string.photo_room_err_ceiling, "%.2f".format(Locale.ROOT, p.value))
+    PhotoRoomProblem.Kind.OUTSIDE -> stringResource(R.string.photo_room_err_outside)
+    PhotoRoomProblem.Kind.AREA -> stringResource(R.string.photo_room_err_area, "%.1f".format(Locale.ROOT, p.value))
+    PhotoRoomProblem.Kind.TAPS -> stringResource(R.string.photo_room_err_taps)
 }
 
 @Composable
@@ -325,10 +393,24 @@ private fun RoomView3D(room: PanoRoom, photo: Bitmap, defects: List<PanoDefect>)
     val renderer = remember(room, photo) { PanoRoomRenderer(room, photo) }
     var walk by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf(0L) }
-    LaunchedEffect(renderer) { while (true) withFrameNanos { frame = it } }
+    var glView by remember { mutableStateOf<GLSurfaceView?>(null) }
+    // Draw only while the screen is in front: the GL thread and the overlay loop stop in the
+    // background instead of heating the phone.
+    var resumed by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(glView) {
+        glView?.onResume()
+        resumed = true
+        onPauseOrDispose { glView?.onPause(); resumed = false }
+    }
+    LaunchedEffect(renderer, resumed) { while (resumed) withFrameNanos { frame = it } }
+    val numberPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
+        }
+    }
     Box(Modifier.fillMaxWidth().height(400.dp).clip(RoundedCornerShape(20.dp))) {
         AndroidView(
-            factory = { ctx -> GLSurfaceView(ctx).apply { setEGLContextClientVersion(2); setRenderer(renderer); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY } },
+            factory = { ctx -> GLSurfaceView(ctx).apply { setEGLContextClientVersion(2); setRenderer(renderer); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY }.also { glView = it } },
             modifier = Modifier.fillMaxSize(),
         )
         Canvas(
@@ -354,12 +436,8 @@ private fun RoomView3D(room: PanoRoom, photo: Bitmap, defects: List<PanoDefect>)
                 drawCircle(c.copy(alpha = 0.3f), 16.dp.toPx(), Offset(sx, sy))
                 drawCircle(c, 9.dp.toPx(), Offset(sx, sy))
                 drawCircle(Color.White, 9.dp.toPx(), Offset(sx, sy), style = Stroke(2.dp.toPx()))
-                drawContext.canvas.nativeCanvas.drawText(
-                    (i + 1).toString(), sx, sy + 4.dp.toPx(),
-                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.WHITE; textSize = 11.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
-                    },
-                )
+                numberPaint.textSize = 11.dp.toPx()
+                drawContext.canvas.nativeCanvas.drawText((i + 1).toString(), sx, sy + 4.dp.toPx(), numberPaint)
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,9 +451,10 @@ private fun RoomView3D(room: PanoRoom, photo: Bitmap, defects: List<PanoDefect>)
 @Composable
 private fun Facts(room: PanoRoom) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Fact("%.2f m".format(room.ceilingHeight), stringResource(R.string.photo_room_fact_ceiling), Modifier.weight(1f))
-        Fact("%.1f m²".format(room.area), stringResource(R.string.photo_room_fact_area), Modifier.weight(1f))
-        Fact("%.1f m".format(room.perimeter), stringResource(R.string.photo_room_fact_walls), Modifier.weight(1f))
+        // Estimates from the taps, so "≈" and no more digits than the taps can carry.
+        Fact("≈%.1f m".format(Locale.ROOT, room.ceilingHeight), stringResource(R.string.photo_room_fact_ceiling), Modifier.weight(1f))
+        Fact("≈%.1f m²".format(Locale.ROOT, room.area), stringResource(R.string.photo_room_fact_area), Modifier.weight(1f))
+        Fact("≈%.1f m".format(Locale.ROOT, room.perimeter), stringResource(R.string.photo_room_fact_walls), Modifier.weight(1f))
     }
 }
 
@@ -400,7 +479,9 @@ private fun DefectList(defects: List<PanoDefect>) {
                 }
                 val what = stringResource(when (d.cls) { "crack" -> R.string.photo_room_cls_crack; "damp" -> R.string.photo_room_cls_damp; else -> R.string.photo_room_cls_flaking })
                 val where = stringResource(when (d.hit.surface) { RoomSurface.WALL -> R.string.photo_room_on_wall; RoomSurface.FLOOR -> R.string.photo_room_on_floor; RoomSurface.CEILING -> R.string.photo_room_on_ceiling })
-                Text(stringResource(R.string.photo_room_defect_row, what, where, (d.score * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
+                // Under 70% a score is Uncertain everywhere in the app (DECISIONS.md 2026-12-18).
+                val row = if (d.score < CONFIDENT_AT) R.string.photo_room_defect_row_uncertain else R.string.photo_room_defect_row
+                Text(stringResource(row, what, where, (d.score * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
