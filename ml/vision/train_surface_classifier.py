@@ -6,7 +6,16 @@ Model: MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout 
 is one probability per class in --classes order, e.g. [p_ok, p_crack, p_damp, p_flaking].
 
 --init-from copies the backbone of an earlier model (a 3-class one is fine) and trains a new head,
-so a 4-class model starts from what the 3-class one already learnt.
+so a 4-class model starts from what the 3-class one already learnt. --init-model instead loads a
+whole earlier model with the same classes (head included) and keeps fine-tuning it.
+
+From v4 also:
+- --arch large swaps in MobileNetV3-Large (same input and output contract);
+- --loss ls|focal trains on one-hot targets with label smoothing or focal loss;
+- --hard-neg FILE=N repeats the training rows listed in FILE (one manifest path per line) N times,
+  e.g. 'ok' tiles on which the previous model drew a box;
+- --exclude-source drops training rows of a source (val and test keep them, so every variant is
+  scored on the same rows).
 
 The script writes, next to the .tflite files, a model card with:
 - the test confusion matrix and per-class precision and recall,
@@ -34,6 +43,7 @@ import tensorflow as tf
 IMG = 224
 SEED = 1234
 CLASSES = ["ok", "crack", "damp"]  # replaced by --classes in main()
+ONE_HOT = [False]  # set in main() for losses that need one-hot targets
 
 
 def read_manifest(root: Path) -> dict[str, list[dict]]:
@@ -49,6 +59,8 @@ def read_manifest(root: Path) -> dict[str, list[dict]]:
 def load(path, y):
     img = tf.io.decode_jpeg(tf.io.read_file(path), channels=3)
     img = tf.image.resize(img, (IMG, IMG))
+    if ONE_HOT[0]:
+        y = tf.one_hot(y, len(CLASSES))
     return img, y
 
 
@@ -76,9 +88,10 @@ def make_ds(rows, batch, train):
     return ds.batch(batch).prefetch(tf.data.AUTOTUNE)
 
 
-def build_model(weights="imagenet"):
+def build_model(weights="imagenet", arch="small"):
     # weights=None when --init-from supplies the backbone: Kaggle runs without internet.
-    base = tf.keras.applications.MobileNetV3Small(
+    net = tf.keras.applications.MobileNetV3Large if arch == "large" else tf.keras.applications.MobileNetV3Small
+    base = net(
         input_shape=(IMG, IMG, 3), include_top=False, weights=weights, include_preprocessing=True)
     inp = tf.keras.Input((IMG, IMG, 3), name="image")
     x = base(inp, training=False)
@@ -118,11 +131,11 @@ def report(rows, probs) -> dict:
                 confusion_rows_true_cols_pred=cm.tolist(), classes=CLASSES, per_class=per, by_source=by_source)
 
 
-def export(model, out: Path) -> Path:
+def export(model, out: Path, name: str = "surface_mnv3s_fp16.tflite") -> Path:
     conv = tf.lite.TFLiteConverter.from_keras_model(model)
     conv.optimizations = [tf.lite.Optimize.DEFAULT]
     conv.target_spec.supported_types = [tf.float16]
-    f = out / "surface_mnv3s_fp16.tflite"
+    f = out / name
     f.write_bytes(conv.convert())
     return f
 
@@ -136,7 +149,7 @@ def tflite_check(path: Path, rows, keras_probs, limit=300) -> dict:
     step = max(1, len(rows) // limit)
     sel = list(range(0, len(rows), step))[:limit]
     for i in sel:
-        img, _ = load(rows[i]["path"], 0)
+        img = tf.image.resize(tf.io.decode_jpeg(tf.io.read_file(rows[i]["path"]), channels=3), (IMG, IMG))
         interp.set_tensor(i_in, img.numpy()[None].astype(np.float32))
         interp.invoke()
         p = interp.get_tensor(i_out)[0]
@@ -161,8 +174,24 @@ def main() -> None:
     ap.add_argument("--classes", default="ok,crack,damp")
     ap.add_argument("--init-from", type=Path, help="earlier .keras model whose backbone weights start this one")
     ap.add_argument("--fine-unfreeze", type=float, default=0.5, help="fraction of the backbone trained after the head")
+    ap.add_argument("--init-model", type=Path, help="whole earlier .keras model (same classes) to keep fine-tuning")
+    ap.add_argument("--arch", choices=["small", "large"], default="small")
+    ap.add_argument("--loss", choices=["ce", "ls", "focal"], default="ce")
+    ap.add_argument("--smoothing", type=float, default=0.1)
+    ap.add_argument("--focal-gamma", type=float, default=2.0)
+    ap.add_argument("--lr", type=float, default=3e-4, help="peak learning rate of the fine-tuning phase")
+    ap.add_argument("--hard-neg", action="append", default=[], help="FILE=N: repeat the listed training rows N times")
+    ap.add_argument("--exclude-source", action="append", default=[], help="drop training rows of this source")
+    ap.add_argument("--tflite-name", default="surface_mnv3s_fp16.tflite")
     args = ap.parse_args()
     CLASSES[:] = args.classes.split(",")
+    ONE_HOT[0] = args.loss != "ce"
+    if args.loss == "ls":
+        loss = tf.keras.losses.CategoricalCrossentropy(label_smoothing=args.smoothing)
+    elif args.loss == "focal":
+        loss = tf.keras.losses.CategoricalFocalCrossentropy(gamma=args.focal_gamma)
+    else:
+        loss = "sparse_categorical_crossentropy"
     tf.keras.utils.set_random_seed(SEED)
     args.out.mkdir(parents=True, exist_ok=True)
     m = read_manifest(args.patches)
@@ -171,6 +200,16 @@ def main() -> None:
         rng = np.random.default_rng(SEED)
         train = [train[i] for i in rng.permutation(len(train))[:args.train_limit]]
         val = val[:: max(1, len(val) // 1000)]
+    if args.exclude_source:
+        before = len(train)
+        train = [r for r in train if r["source"] not in args.exclude_source]
+        print(f"excluded {args.exclude_source}: -{before - len(train)} rows", flush=True)
+    for spec in args.hard_neg:
+        f, n = spec.rsplit("=", 1)
+        wanted = {ln.strip() for ln in open(f) if ln.strip()}
+        hits = [r for r in train if Path(r["path"]).relative_to(args.patches).as_posix() in wanted]
+        print(f"hard negatives {f}: {len(hits)} of {len(wanted)} listed rows found, +{len(hits) * (int(n) - 1)} rows", flush=True)
+        train = train + hits * (int(n) - 1)
     for spec in args.oversample:
         src, n = spec.split("=")
         extra = [r for r in train if r["source"] == src] * (int(n) - 1)
@@ -183,6 +222,22 @@ def main() -> None:
     ckpt = args.out / "surface_mnv3s.keras"
     if args.eval_only:
         model = tf.keras.models.load_model(ckpt)
+    elif args.init_model:
+        # Keep fine-tuning a whole earlier model; BatchNorm stays frozen as in the first run.
+        model = tf.keras.models.load_model(args.init_model, compile=False)
+        base = next(l for l in model.layers if isinstance(l, tf.keras.Model))
+        base.trainable = True
+        for layer in base.layers[: int(len(base.layers) * (1 - args.fine_unfreeze))]:
+            layer.trainable = False
+        for layer in base.layers:
+            if isinstance(layer, tf.keras.layers.BatchNormalization):
+                layer.trainable = False
+        tr, va = make_ds(train, args.batch, True), make_ds(val, args.batch, False)
+        lr = tf.keras.optimizers.schedules.CosineDecay(args.lr, args.fine_epochs * len(tr))
+        model.compile(tf.keras.optimizers.Adam(lr), loss, metrics=["accuracy"])
+        model.fit(tr, validation_data=va, epochs=args.fine_epochs, class_weight=weights, verbose=2,
+                  callbacks=[tf.keras.callbacks.ModelCheckpoint(ckpt, monitor="val_accuracy", save_best_only=True)])
+        model = tf.keras.models.load_model(ckpt, compile=False)
     elif args.resume_epochs:
         model = tf.keras.models.load_model(ckpt)
         base = next(l for l in model.layers if isinstance(l, tf.keras.Model))
@@ -196,14 +251,14 @@ def main() -> None:
         best = model.evaluate(va, verbose=0)[1]
         print("resume from val_accuracy", best, flush=True)
         lr = tf.keras.optimizers.schedules.CosineDecay(1e-4, args.resume_epochs * len(tr))
-        model.compile(tf.keras.optimizers.Adam(lr), "sparse_categorical_crossentropy", metrics=["accuracy"])
+        model.compile(tf.keras.optimizers.Adam(lr), loss, metrics=["accuracy"])
         cb = tf.keras.callbacks.ModelCheckpoint(ckpt, monitor="val_accuracy", save_best_only=True,
                                                 initial_value_threshold=best)
         model.fit(tr, validation_data=va, epochs=args.resume_epochs, class_weight=weights, verbose=2, callbacks=[cb])
         model = tf.keras.models.load_model(ckpt)
     else:
         tr, va = make_ds(train, args.batch, True), make_ds(val, args.batch, False)
-        model, base = build_model(None if args.init_from else "imagenet")
+        model, base = build_model(None if args.init_from else "imagenet", args.arch)
         if args.init_from:
             if args.init_from.suffix == ".npz":   # plain arrays: loads across Keras versions
                 z = np.load(args.init_from)
@@ -214,7 +269,7 @@ def main() -> None:
                 base.set_weights(old_base.get_weights())
             print("backbone from", args.init_from, flush=True)
         base.trainable = False
-        model.compile(tf.keras.optimizers.Adam(1e-3), "sparse_categorical_crossentropy", metrics=["accuracy"])
+        model.compile(tf.keras.optimizers.Adam(1e-3), loss, metrics=["accuracy"])
         model.fit(tr, validation_data=va, epochs=args.head_epochs, class_weight=weights, verbose=2)
         base.trainable = True
         for layer in base.layers[: int(len(base.layers) * (1 - args.fine_unfreeze))]:
@@ -223,26 +278,30 @@ def main() -> None:
             if isinstance(layer, tf.keras.layers.BatchNormalization):
                 layer.trainable = False
         steps = args.fine_epochs * len(tr)
-        lr = tf.keras.optimizers.schedules.CosineDecay(3e-4, steps)
-        model.compile(tf.keras.optimizers.Adam(lr), "sparse_categorical_crossentropy", metrics=["accuracy"])
+        lr = tf.keras.optimizers.schedules.CosineDecay(args.lr, steps)
+        model.compile(tf.keras.optimizers.Adam(lr), loss, metrics=["accuracy"])
         model.fit(tr, validation_data=va, epochs=args.fine_epochs, class_weight=weights, verbose=2,
                   callbacks=[tf.keras.callbacks.ModelCheckpoint(ckpt, monitor="val_accuracy", save_best_only=True)])
-        model = tf.keras.models.load_model(ckpt)
+        model = tf.keras.models.load_model(ckpt, compile=False)
 
     test_probs = predict(model, test, args.batch)
     val_probs = predict(model, val, args.batch)
-    f = export(model, args.out)
+    f = export(model, args.out, args.tflite_name)
     card = {
         "name": "surface-mnv3s",
         "version": dt.date.today().strftime("%Y%m%d"),
         "task": f"patch classification {'/'.join(CLASSES)}; input 224x224 RGB float 0..255; output [{', '.join('p_' + c for c in CLASSES)}]",
         "classes": CLASSES,
-        "architecture": f"MobileNetV3-Small (keras.applications, ImageNet weights) + GAP + dropout + softmax({len(CLASSES)})",
-        "init_from": str(args.init_from) if args.init_from else None,
+        "architecture": f"MobileNetV3-{args.arch.capitalize()} (keras.applications, ImageNet weights) + GAP + dropout + softmax({len(CLASSES)})",
+        "init_from": str(args.init_model or args.init_from) if (args.init_model or args.init_from) else None,
+        "loss": args.loss + (f" {args.smoothing}" if args.loss == "ls" else f" gamma {args.focal_gamma}" if args.loss == "focal" else ""),
+        "hard_negatives": args.hard_neg,
+        "excluded_sources": args.exclude_source,
         "data": ("see ml/vision/make_patches.py, add_real_sets.py and harvest_rooms.py: METU (CC BY 4.0), SDNET2018 (CC BY 4.0), "
                  "Poly Haven textures and indoor HDRIs (CC0), Roboflow mould (CC BY 4.0), synthetic cracks, damp and look-alikes; "
                  "from v3 also BD3 (MIT, phone photos of IISc Bangalore buildings) and wall/floor/ceiling tiles cut from "
-                 "DataCluster Labs photos of Indian homes (CC0)"),
+                 "DataCluster Labs photos of Indian homes (CC0); from v4 the val and test splits also hold MBDD2025 'leakage' "
+                 "crops (CC BY 4.0, UAV photos of walls), used in training only when not excluded"),
         "split_counts": {s: dict(Counter(r["label"] for r in m[s])) for s in ("train", "val", "test")},
         "train_used": len(train),
         "epochs": {"head": args.head_epochs, "fine": args.fine_epochs, "resumed": args.resume_epochs},
