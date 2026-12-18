@@ -1,4 +1,4 @@
-"""Python port of the on-device tap features (tapfeat-v2).
+"""Python port of the on-device tap features (tapfeat-v3).
 
 This must match app/src/main/java/com/gharparakh/tap/TapFeatures.kt exactly: same names,
 order and definitions. The parity test (TapFeatureParityTest.kt) checks the Kotlin code
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-VERSION = "tapfeat-v2"
+VERSION = "tapfeat-v3"
 BAND_COUNT = 8
 MFCC_COUNT = 13
 EARLY_MS = 50.0
@@ -30,7 +30,15 @@ NAMES = (
     + [f"band{i}" for i in range(BAND_COUNT)]
     + [f"mfcc{i}" for i in range(MFCC_COUNT)]
     + [f"dmfcc{i}" for i in range(MFCC_COUNT)]
+    + ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
 )
+V3_ADDED = ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
+# The few cues the tap-test literature ties to debonding (DECISIONS.md, 2026-12-18). train.py fits
+# a small model on these alone, which needs far fewer spots than one on all features.
+PHYSICS_FEATURES = ["decay_ms", "dominant_hz", "peak_q", "attack_low_db", "attack_centroid_hz",
+                    "centroid_shift_oct"]
+ATTACK_MS = 20.0
+LOW_HZ = 1000.0
 
 
 def _samples_for(sr: int, ms: float) -> int:
@@ -121,6 +129,42 @@ def decay_ms(x: np.ndarray, sr: int) -> float:
     return (end - peak) * hop * 1000.0 / sr
 
 
+def _spectrum(x: np.ndarray, sr: int):
+    nfft = _next_pow2(max(len(x), 2))
+    p = _power(x, nfft)
+    return p, sr / nfft
+
+
+def _centroid(p: np.ndarray, bin_hz: float) -> float:
+    mag = np.sqrt(p)
+    s = float(np.sum(mag))
+    return float(np.sum(mag * np.arange(len(p)) * bin_hz) / s) if s > 0 else 0.0
+
+
+def _dominant_bin(p: np.ndarray, bin_hz: float) -> int:
+    min_k = int(np.ceil(DOMINANT_MIN_HZ / bin_hz))
+    return min_k + int(np.argmax(p[min_k:]))
+
+
+def peak_q(p: np.ndarray, bin_hz: float) -> float:
+    """Dominant peak frequency over its half-power bandwidth (interpolated between bins)."""
+    min_k = int(np.ceil(DOMINANT_MIN_HZ / bin_hz))
+    k0 = _dominant_bin(p, bin_hz)
+    half = p[k0] / 2.0
+    if half <= 0:
+        return 0.0
+    k = k0
+    while k > min_k and p[k - 1] > half:
+        k -= 1
+    left = float(k - 1) + (half - p[k - 1]) / (p[k] - p[k - 1]) if k > min_k else float(min_k)
+    k = k0
+    while k < len(p) - 1 and p[k + 1] > half:
+        k += 1
+    right = float(k) + (p[k] - half) / (p[k] - p[k + 1]) if k < len(p) - 1 else float(len(p) - 1)
+    bw = max(right - left, 1.0) * bin_hz
+    return k0 * bin_hz / bw
+
+
 def extract(post_onset: np.ndarray, sr: int) -> np.ndarray:
     """Features of the samples after a tap onset (float, -1..1). Returns a vector in NAMES order."""
     x = np.asarray(post_onset, dtype=np.float32).astype(np.float64)
@@ -164,4 +208,15 @@ def extract(post_onset: np.ndarray, sr: int) -> np.ndarray:
     base = 8 + BAND_COUNT
     v[base : base + MFCC_COUNT] = m_early
     v[base + MFCC_COUNT : base + 2 * MFCC_COUNT] = m_late - m_early
+
+    i = base + 2 * MFCC_COUNT
+    pa, ba = _spectrum(x[: min(len(x), _samples_for(sr, ATTACK_MS))], sr)
+    fa = np.arange(len(pa)) * ba
+    low = float(np.sum(pa[(fa >= DOMINANT_MIN_HZ) & (fa < LOW_HZ)]))
+    v[i] = _db10(low / (float(np.sum(pa)) + EPS) + EPS)
+    v[i + 1] = _centroid(pa, ba)
+    v[i + 2] = peak_q(p, bin_hz)
+    ce = _centroid(*_spectrum(early, sr))
+    cl = _centroid(*_spectrum(late, sr)) if late.size else ce
+    v[i + 3] = float(np.log2((cl + 1.0) / (ce + 1.0)))
     return v

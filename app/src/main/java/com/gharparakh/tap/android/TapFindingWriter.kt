@@ -60,8 +60,9 @@ class TapFindingWriter(
 
     private fun note(r: TapResult): String {
         val p = String.format(Locale.ROOT, "%.2f", r.pHollow)
-        return when (r.verdict) {
-            TapVerdict.HOLLOW -> "Tap test: sounds hollow (p_hollow $p, ${r.tapCount} taps)"
+        return when {
+            r.verdict == TapVerdict.HOLLOW -> "Tap test: sounds hollow (p_hollow $p, ${r.tapCount} taps)"
+            r.inconsistent -> "Tap test: taps disagreed, recheck by hand (median p_hollow $p, ${r.tapCount} taps)"
             else -> "Tap test: uncertain, recheck by hand (p_hollow $p, ${r.tapCount} taps)"
         }
     }

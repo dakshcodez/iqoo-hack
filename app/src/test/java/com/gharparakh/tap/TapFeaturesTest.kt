@@ -13,7 +13,7 @@ class TapFeaturesTest {
     @Test
     fun vectorHasTheContractLength() {
         val f = extractor.extract(window(1000.0, 10.0))
-        assertEquals(42, TapFeatures.NAMES.size)
+        assertEquals(46, TapFeatures.NAMES.size)
         assertEquals(TapFeatures.NAMES.size, f.values.size)
         assertTrue(f.values.all { it.isFinite() })
     }
@@ -38,6 +38,10 @@ class TapFeaturesTest {
             if (name.contains("mfcc")) assertEquals(name, a.values[i], b.values[i], 0.25)
         }
         assertEquals(a.values[7], b.values[7], 0.01 * a.values[7])
+        assertEquals(a.attackLowDb, b.attackLowDb, 0.5)
+        assertEquals(a.attackCentroidHz, b.attackCentroidHz, 0.03 * a.attackCentroidHz)
+        assertEquals(a.peakQ, b.peakQ, 0.1 * a.peakQ)
+        assertEquals(a.centroidShiftOct, b.centroidShiftOct, 0.05)
         assertEquals("crossings per second of a 1.5 kHz tone", 3000.0, a.values[7], 30.0)
     }
 
@@ -61,6 +65,34 @@ class TapFeaturesTest {
         val low = extractor.extract(window(500.0, 20.0)).centroidHz
         val high = extractor.extract(window(5000.0, 20.0)).centroidHz
         assertTrue(high > low)
+    }
+
+    @Test
+    fun attackFeaturesTrackPitch() {
+        // A low ring puts its attack below 1 kHz, a high one above it.
+        val low = extractor.extract(window(500.0, 20.0))
+        val high = extractor.extract(window(4000.0, 20.0))
+        assertTrue("low=${low.attackLowDb} high=${high.attackLowDb}", low.attackLowDb > high.attackLowDb + 20)
+        assertEquals(500.0, low.attackCentroidHz, 100.0)
+        assertTrue(high.attackCentroidHz > 3000)
+    }
+
+    @Test
+    fun peakQRisesWithLongerRinging() {
+        val short = extractor.extract(window(1000.0, 2.0)).peakQ
+        val long = extractor.extract(window(1000.0, 60.0)).peakQ
+        assertTrue("short=$short long=$long", long > short * 2)
+    }
+
+    @Test
+    fun centroidShiftIsNegativeWhenTheHighPartDiesFirst() {
+        // A high partial that dies in a few ms over a long low ring: the late part is lower.
+        val x = window(600.0, 60.0)
+        val hi = window(5000.0, 4.0)
+        for (i in x.indices) x[i] += hi[i]
+        val f = extractor.extract(x)
+        assertTrue("shift=${f.centroidShiftOct}", f.centroidShiftOct < -0.3)
+        assertEquals(0.0, extractor.extract(window(1000.0, 30.0)).centroidShiftOct, 0.2)
     }
 
     @Test
