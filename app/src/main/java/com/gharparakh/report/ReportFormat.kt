@@ -1,5 +1,7 @@
 package com.gharparakh.report
 
+import com.gharparakh.room3d.RoomGeometry
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -53,9 +55,19 @@ data class ReportApp(val id: String, val version: String, val build: Int)
 @Serializable
 data class ReportDevice(val manufacturer: String, val model: String, val android: String, val sdk: Int)
 
-/** [tag] says how the room was chosen: "nfc", "qr" or "manual". */
+/**
+ * [tag] says how the room was chosen: "nfc", "qr" or "manual". [roomGeometry] is the room's
+ * measured shape (Final-round 3D capture), present only when one was captured. It is left out of
+ * the JSON when null, so reports without it are byte-for-byte what earlier versions wrote, and
+ * readers that ignore unknown keys (this app's do) read reports that have it.
+ */
 @Serializable
-data class ReportRoom(val code: String, val name: String, val tag: String)
+data class ReportRoom(
+    val code: String,
+    val name: String,
+    val tag: String,
+    @SerialName("room_geometry") val roomGeometry: RoomGeometry? = null,
+)
 
 @Serializable
 data class ReportFinding(

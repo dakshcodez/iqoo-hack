@@ -1,6 +1,7 @@
 package com.gharparakh.report
 
 import com.gharparakh.data.InspectionSnapshot
+import com.gharparakh.room3d.RoomGeometry
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -19,9 +20,12 @@ object ReportBuilder {
         disclaimer: String,
         endedAtMs: Long,
         zone: ZoneId,
+        /** Captured room shapes by room id. Rooms without one get no `room_geometry`. */
+        roomGeometry: Map<String, RoomGeometry> = emptyMap(),
     ): ReportJson {
         val inspection = snapshot.inspection
         val roomCodes = snapshot.rooms.associate { it.id to it.code }
+        val findingIdsByRoom = snapshot.findings.groupBy({ it.finding.roomId }, { it.finding.id })
         return ReportJson(
             inspectionId = inspection.id,
             flatLabel = inspection.flatLabel,
@@ -31,7 +35,12 @@ object ReportBuilder {
             device = device,
             language = inspection.language,
             rooms = snapshot.rooms.map { room ->
-                ReportRoom(room.code, room.name, room.tagSource?.name?.lowercase() ?: "manual")
+                // A pin for a finding that was deleted, or that is in another room, is left out.
+                val geometry = roomGeometry[room.id]?.let { g ->
+                    val ids = findingIdsByRoom[room.id].orEmpty().toSet()
+                    g.copy(pins = g.pins.filter { it.findingId in ids })
+                }
+                ReportRoom(room.code, room.name, room.tagSource?.name?.lowercase() ?: "manual", geometry)
             },
             findings = snapshot.findings.sortedBy { it.finding.createdAt }.map { (f, media, measurements) ->
                 ReportFinding(
