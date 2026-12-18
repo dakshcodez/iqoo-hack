@@ -24,6 +24,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,7 +57,7 @@ fun MeasureScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
     val writer = remember(inspectionId, roomId) {
         MeasureFindingWriter(container.findings, container.mediaStore, inspectionId, roomId)
     }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val savedText = stringResource(R.string.geo_saved)
     val signedText = stringResource(R.string.geo_save_signed)
     val failedText = stringResource(R.string.geo_save_failed)

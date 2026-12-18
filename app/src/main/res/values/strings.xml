@@ -4,13 +4,11 @@
     <string name="back">Back</string>
 
     <!-- Home -->
-    <string name="home_tagline">Offline home inspector</string>
     <string name="action_new_inspection">New inspection</string>
     <string name="action_verify_report">Verify a report</string>
     <string name="action_device_audit">Device audit</string>
     <string name="action_about">About and limits</string>
     <string name="home_recent">Recent inspections</string>
-    <string name="home_recent_empty">No inspections yet.</string>
     <string name="status_draft">In progress</string>
     <string name="status_signed">Signed</string>
 
@@ -32,7 +30,6 @@
     <string name="room_balcony">Balcony</string>
 
     <!-- Room hub -->
-    <string name="hub_current_room">Current room</string>
     <string name="hub_scan_room_tag">Scan room QR</string>
     <string name="tool_tap">Tap test</string>
     <string name="tool_vision">Camera scan</string>
@@ -49,7 +46,6 @@
     <string name="title_measure">GeoMeasure</string>
     <string name="title_voice">VoiceGuide</string>
     <string name="title_live">Live Scan</string>
-    <string name="title_room_tag">Room tag</string>
     <string name="title_sign">Sign and share</string>
     <string name="title_verify">Verify a report</string>
     <string name="title_audit">Device audit</string>
@@ -332,7 +328,10 @@
     <string name="plan_open_hint">Each numbered pin is a finding. Tap a pin to open it.</string>
     <string name="plan_place_hint">Tap where the %1$s is in %2$s.</string>
     <string name="plan_done">Done</string>
-    <string name="plan_unplaced">%1$d hollow pins only show the room. Open a finding and tap \"Place on floor plan\" to pin it.</string>
+    <plurals name="plan_unplaced">
+        <item quantity="one">%1$d hollow pin only shows the room. Open the finding and tap \"Place on floor plan\" to pin it.</item>
+        <item quantity="other">%1$d hollow pins only show the room. Open a finding and tap \"Place on floor plan\" to pin it.</item>
+    </plurals>
     <string name="plan_schematic_note">A schematic, not to scale: one box per room in the order of the room list. Filled pins were placed by you; hollow pins only show the room.</string>
     <string name="plan_no_rooms">This inspection has no rooms.</string>
     <string name="plan_signed_notice">This inspection is signed, so pins cannot move.</string>

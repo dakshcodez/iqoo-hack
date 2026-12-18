@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="vision_title">दरार और सीलन देखें</string>
     <string name="vision_camera_permission">VisionInspect के लिए कैमरा चाहिए। रिपोर्ट शेयर करने तक फ़ोटो इसी फ़ोन पर रहती हैं।</string>
     <string name="vision_grant">कैमरा की अनुमति दें</string>
     <string name="vision_no_model">दरार वाला मॉडल इंस्टॉल नहीं है: अभी सिर्फ़ संभावित सीलन की जाँच चल रही है।</string>
@@ -12,7 +11,10 @@
     <string name="vision_analyse">जाँचें</string>
     <string name="vision_capture">फ़ोटो लें</string>
     <string name="vision_capturing">सहेज रहे हैं…</string>
-    <string name="vision_captured">%1$d चिह्नित जगहों के साथ फ़ोटो सहेजी गई</string>
+    <plurals name="vision_captured">
+        <item quantity="one">%1$d चिह्नित जगह के साथ फ़ोटो सहेजी गई</item>
+        <item quantity="other">%1$d चिह्नित जगहों के साथ फ़ोटो सहेजी गई</item>
+    </plurals>
     <string name="vision_label_crack">दरार</string>
     <string name="vision_label_damp">संभावित सीलन</string>
     <string name="vision_label_flaking">संभावित उखड़ा पेंट या टूटा प्लास्टर</string>

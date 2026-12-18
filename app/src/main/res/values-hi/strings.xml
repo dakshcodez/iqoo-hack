@@ -4,13 +4,11 @@
     <string name="back">वापस</string>
 
     <!-- Home -->
-    <string name="home_tagline">ऑफ़लाइन घर निरीक्षक</string>
     <string name="action_new_inspection">नया निरीक्षण</string>
     <string name="action_verify_report">रिपोर्ट सत्यापित करें</string>
     <string name="action_device_audit">डिवाइस ऑडिट</string>
     <string name="action_about">जानकारी और सीमाएँ</string>
     <string name="home_recent">हाल के निरीक्षण</string>
-    <string name="home_recent_empty">अभी तक कोई निरीक्षण नहीं।</string>
     <string name="status_draft">जारी है</string>
     <string name="status_signed">हस्ताक्षरित</string>
 
@@ -32,7 +30,6 @@
     <string name="room_balcony">बालकनी</string>
 
     <!-- Room hub -->
-    <string name="hub_current_room">मौजूदा कमरा</string>
     <string name="hub_scan_room_tag">कमरे का QR स्कैन करें</string>
     <string name="tool_tap">टैप जाँच</string>
     <string name="tool_vision">कैमरा स्कैन</string>
@@ -49,7 +46,6 @@
     <string name="title_measure">जियोमेज़र</string>
     <string name="title_voice">वॉइसगाइड</string>
     <string name="title_live">लाइव स्कैन</string>
-    <string name="title_room_tag">कमरे का टैग</string>
     <string name="title_sign">हस्ताक्षर करें और भेजें</string>
     <string name="title_verify">रिपोर्ट सत्यापित करें</string>
     <string name="title_audit">डिवाइस ऑडिट</string>
@@ -332,7 +328,10 @@
     <string name="plan_open_hint">हर नंबर वाली पिन एक खामी है। खोलने के लिए पिन पर टैप करें।</string>
     <string name="plan_place_hint">%2$s में जहाँ %1$s है, वहाँ टैप करें।</string>
     <string name="plan_done">हो गया</string>
-    <string name="plan_unplaced">%1$d खोखली पिन सिर्फ़ कमरा दिखाती हैं। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</string>
+    <plurals name="plan_unplaced">
+        <item quantity="one">%1$d खोखली पिन सिर्फ़ कमरा दिखाती है। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</item>
+        <item quantity="other">%1$d खोखली पिन सिर्फ़ कमरा दिखाती हैं। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</item>
+    </plurals>
     <string name="plan_schematic_note">यह नक्शे जैसा ढाँचा है, नाप के हिसाब से नहीं: कमरों की सूची के क्रम में हर कमरे का एक डिब्बा। भरी पिन आपने लगाईं; खोखली पिन सिर्फ़ कमरा दिखाती हैं।</string>
     <string name="plan_no_rooms">इस निरीक्षण में कोई कमरा नहीं है।</string>
     <string name="plan_signed_notice">यह निरीक्षण हस्ताक्षरित है, इसलिए पिन नहीं हिल सकतीं।</string>

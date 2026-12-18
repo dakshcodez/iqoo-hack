@@ -28,6 +28,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.biometric.BiometricManager
 import com.gharparakh.BuildConfig
 import com.gharparakh.ml.Backend
@@ -344,7 +345,7 @@ class DeviceAuditor(
         items += AuditItem("vibrator", "present")
         items += AuditItem("amplitude control", vibrator.hasAmplitudeControl().toString())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            for ((primitive, name) in PRIMITIVES) {
+            for ((primitive, name) in primitives()) {
                 items += AuditItem("primitive $name", vibrator.areAllPrimitivesSupported(primitive).toString())
             }
             val effects = vibrator.areEffectsSupported(*EFFECTS.map { it.first }.toIntArray())
@@ -548,11 +549,15 @@ class DeviceAuditor(
             Sensor.TYPE_GYROSCOPE to "gyroscope",
             Sensor.TYPE_ROTATION_VECTOR to "rotation vector",
         )
-        val PRIMITIVES = listOf(
-            VibrationEffect.Composition.PRIMITIVE_CLICK to "CLICK",
-            VibrationEffect.Composition.PRIMITIVE_TICK to "TICK",
-            VibrationEffect.Composition.PRIMITIVE_THUD to "THUD",
-        )
+
+        /** VibrationEffect.Composition is API 30 (THUD is API 31); only read it behind the SDK check. */
+        @RequiresApi(Build.VERSION_CODES.R)
+        fun primitives() = buildList {
+            add(VibrationEffect.Composition.PRIMITIVE_CLICK to "CLICK")
+            add(VibrationEffect.Composition.PRIMITIVE_TICK to "TICK")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(VibrationEffect.Composition.PRIMITIVE_THUD to "THUD")
+        }
+
         val EFFECTS = listOf(
             VibrationEffect.EFFECT_CLICK to "EFFECT_CLICK",
             VibrationEffect.EFFECT_TICK to "EFFECT_TICK",

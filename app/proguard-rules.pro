@@ -3,7 +3,14 @@
 # checked on a shrunk build: inspection, VisionInspect, TapSound, review, signing and the Verifier.
 # Add keep rules here only for a crash or missing class seen in a release build, with the reason.
 
-# LiteRT-LM 0.20.1 ships no consumer rules, and its native library calls Kotlin getters and
-# constructors by name over JNI (seen: NoSuchMethodError SamplerConfig.getTopK() in
-# nativeCreateConversation, a native abort on the first VoiceGuide LLM call in a release build).
+# LiteRT-LM (VoiceGuide LLM) ships no consumer rules. Its JNI library looks up Kotlin members by
+# name: SamplerConfig.getTopK/getTopP/getTemperature/getSeed (R8 removed these getters and read
+# the fields directly), the onMessage/onDone/onError callbacks, InputData$Text.getText, and the
+# LiteRtLmJniException constructor it throws with (R8 removed the whole class). Without this rule
+# every LLM request in a release build fails inside native code.
 -keep class com.google.ai.edge.litertlm.** { *; }
+
+# LiteRT CompiledModel (crack classifier, GPU with CPU fallback). liblitert_jni.so constructs
+# LiteRtException(int, String), TensorBufferRequirements and TensorType through JNI; R8 removed
+# those constructors, so a GPU failure could not be thrown back to Kotlin for the CPU fallback.
+-keep class com.google.ai.edge.litert.** { *; }
