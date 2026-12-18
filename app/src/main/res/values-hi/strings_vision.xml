@@ -28,7 +28,7 @@
     <string name="vision_save_failed">फ़ोटो को समस्या के रूप में सेव नहीं किया जा सका। फिर से कोशिश करें।</string>
     <string name="vision_damp_whole_view">लगभग पूरा दृश्य सीलन जैसे रंग का दिख रहा है, इसलिए कुछ चिह्नित नहीं किया गया: यह आमतौर पर दीवार का रंग या रोशनी होती है, कोई धब्बा नहीं। इतना पीछे हटें कि संदिग्ध धब्बा और साफ़ दीवार दोनों दिखें, और दीवार को छूकर देखें।</string>
     <string name="vision_busy_texture">यहाँ बहुत सारी रेखाएँ हैं (लकड़ी, टाइल का पैटर्न, अलमारी), दरार मॉडल इन्हें नहीं परख सकता। सादी दीवार या छत की ओर कैमरा करें।</string>
-    <string name="vision_seeing">सामने:</string>
+    <string name="vision_seeing">शायद:</string>
     <string name="vision_scene_ms">दृश्य %1$.0f ms</string>
     <string name="vision_on_surface">%1$s पर</string>
     <string name="scene_item_wall">दीवार</string>
@@ -36,7 +36,7 @@
     <string name="scene_item_ceiling">छत</string>
     <string name="scene_item_door">दरवाज़ा</string>
     <string name="scene_item_window">खिड़की</string>
-    <string name="scene_item_cabinet">अलमारी</string>
+    <string name="scene_item_cabinet">कैबिनेट या अलमारी</string>
     <string name="scene_item_mirror">आईना</string>
     <string name="scene_item_curtain">पर्दा</string>
     <string name="scene_item_shelf">शेल्फ़</string>
@@ -47,7 +47,11 @@
     <string name="scene_item_oven">ओवन</string>
     <string name="scene_item_microwave">माइक्रोवेव</string>
     <string name="scene_item_tv">टीवी</string>
-    <string name="scene_item_furniture">फ़र्नीचर</string>
+    <string name="scene_item_chair">कुर्सी</string>
+    <string name="scene_item_table">मेज़</string>
+    <string name="scene_item_bed">पलंग</string>
+    <string name="scene_item_sofa">सोफ़ा</string>
+    <string name="scene_item_bag">बैग</string>
     <string name="scene_item_plant">पौधा</string>
     <string name="scene_check_wall">दीवार पर दरार और सीलन के धब्बे देखें, ख़ासकर खिड़की, बाथरूम और फ़र्श के पास। खोखले प्लास्टर के लिए TapSound से थपथपाएँ।</string>
     <string name="scene_check_floor">कोनों और बीच की टाइलें TapSound से थपथपाकर खोखली टाइल ढूँढें। जोड़ों में दरार या टूट देखें, और समतल के लिए Measure इस्तेमाल करें।</string>
@@ -65,6 +69,15 @@
     <string name="scene_check_oven">सॉकेट की क्षमता, स्विच और गैस या बिजली पॉइंट जाँचें। दीवार पर गर्मी के निशान देखें।</string>
     <string name="scene_check_microwave">सॉकेट और उसका स्विच काम करें, और सॉकेट दीवार में ढीला न हो।</string>
     <string name="scene_check_tv">वॉल माउंट मज़बूत हो, और पीछे की केबल नली व सॉकेट काम करें।</string>
-    <string name="scene_check_furniture">यह फ़्लैट का हिस्सा नहीं। हो सके तो हटाकर पीछे का फ़र्श और स्कर्टिंग देखें।</string>
+    <string name="scene_check_chair">यह फ़्लैट का हिस्सा नहीं। इसे हटाकर नीचे के फ़र्श में टूटी या ढीली टाइल देखें।</string>
+    <string name="scene_check_table">यह फ़्लैट का हिस्सा नहीं, जब तक दीवार में लगी न हो। लगी हो तो मज़बूती जाँचें; नहीं तो हटाकर पीछे का फ़र्श और स्कर्टिंग देखें।</string>
+    <string name="scene_check_bed">यह फ़्लैट का हिस्सा नहीं। टॉर्च से इसके नीचे और पीछे का फ़र्श और स्कर्टिंग देखें, जहाँ सीलन और दीमक के निशान छिपते हैं।</string>
+    <string name="scene_check_sofa">यह फ़्लैट का हिस्सा नहीं। हो सके तो हटाकर पीछे की दीवार और स्कर्टिंग में सीलन देखें।</string>
+    <string name="scene_check_bag">यह फ़्लैट का हिस्सा नहीं। इसे हटाएँ ताकि पीछे का फ़र्श या दीवार जाँची जा सके।</string>
     <string name="scene_check_plant">गमले के नीचे फ़र्श पर पानी के निशान देखें।</string>
+    <string name="room_checks_living">बैठक: मुख्य दरवाज़ा और ताला, खिड़की की सील और उसके नीचे की दीवार, कोनों और दरवाज़ों के ऊपर दरारें, TapSound से फ़र्श की टाइलें, और हर सॉकेट जाँचें।</string>
+    <string name="room_checks_kitchen">रसोई: सिंक के नीचे और पीछे सीलन, नल और नाली में रिसाव, काउंटर और डैडो पर खोखली या टूटी टाइलें, चूल्हे का गैस या बिजली पॉइंट, चिमनी का छेद और एग्ज़ॉस्ट फ़ैन की जगह जाँचें।</string>
+    <string name="room_checks_bedroom">शयनकक्ष: अलमारी के अंदर और पीछे सीलन, खिड़की की सील और उसके नीचे की दीवार, कोनों में दरारें, और हर सॉकेट व स्विच जाँचें।</string>
+    <string name="room_checks_bathroom">बाथरूम: टॉयलेट, वॉशबेसिन और शावर के आसपास सीलन और रिसाव, नाली की ओर फ़र्श का ढलान, दीवार और फ़र्श की खोखली टाइलें, खुले जोड़, और हर नल का रिसाव जाँचें।</string>
+    <string name="room_checks_balcony">बालकनी: नाली की ओर फ़र्श का ढलान, फ़र्श-दीवार के जोड़ पर और नीचे की छत पर रिसाव, रेलिंग की मज़बूती, और TapSound से खोखली टाइलें जाँचें।</string>
 </resources>

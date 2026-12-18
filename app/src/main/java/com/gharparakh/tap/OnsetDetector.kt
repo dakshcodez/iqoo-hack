@@ -58,6 +58,16 @@ data class OnsetConfig(
      */
     val overrideDb: Double = 10.0,
     val overrideAfterMs: Double = 20.0,
+    /**
+     * No onset fires until this much live (not digitally silent) audio has been seen. Live capture
+     * needs it: on the iQOO Z10 the UNPROCESSED source starts with about 285 ms of digital zeros
+     * (device audit), and the first live frames after them (the mic powering up and settling) read
+     * as an onset against a floor that has seen almost nothing. Measured on the iQOO Z10: with no
+     * hold, opening the Tap screen gave a "tap" on 2 of 3 opens with nobody touching the phone.
+     * 0 for offline WAVs, which start in the middle of real audio. 1000 ms in the app is UNVERIFIED
+     * beyond that check.
+     */
+    val startupHoldMs: Double = 0.0,
 ) {
     val frameSize: Int get() = (sampleRate * frameMs / 1000.0).roundToInt()
     val floorFrames: Int get() = max(1, (floorWindowMs / frameMs).roundToInt())
@@ -66,6 +76,7 @@ data class OnsetConfig(
     val rearmFrames: Int get() = max(1, (rearmMs / frameMs).roundToInt())
     val eventHoldFrames: Int get() = (eventHoldMs / frameMs).roundToInt()
     val overrideAfterFrames: Int get() = (overrideAfterMs / frameMs).roundToInt()
+    val startupHoldFrames: Int get() = (startupHoldMs / frameMs).roundToInt()
 }
 
 /**
@@ -91,6 +102,8 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
     private var historyPos = 0
     private val sortScratch = DoubleArray(config.floorFrames)
     private var framesSinceOnset = Int.MAX_VALUE
+    /** Complete frames that were not digital silence. */
+    private var liveFrames = 0
 
     private var lastOnset = Long.MIN_VALUE / 2
     /** Complete frames below the threshold since the last frame above it. */
@@ -148,6 +161,7 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
         lastOnset = Long.MIN_VALUE / 2
         quietFrames = Int.MAX_VALUE
         framesSinceOnset = Int.MAX_VALUE
+        liveFrames = 0
         eventPeak = Double.POSITIVE_INFINITY
         noiseFloorDbfs = Double.NEGATIVE_INFINITY
         busyLevelDbfs = Double.NEGATIVE_INFINITY
@@ -159,6 +173,10 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
         for (s in frame) sum += s.toDouble() * s
         val energy = sum / frameSize
         lastFrameDbfs = toDb(energy)
+        // Digital silence (capture start-up, a muted mic) is not room noise: keep it out of the
+        // floor, or the floor learns "silence is zero" and the first live frame becomes an onset.
+        if (energy == 0.0) return null
+        liveFrames++
 
         var result: Long? = null
         if (historyCount >= config.warmupFrames) {
@@ -167,7 +185,10 @@ class OnsetDetector(val config: OnsetConfig = OnsetConfig()) {
             val busy = busyLevel()
             busyLevelDbfs = toDb(busy)
             val threshold = maxOf(floor * thresholdRatio, busy * busyRatio, minEnergy)
-            if (energy > threshold) {
+            if (energy > threshold && liveFrames <= config.startupHoldFrames) {
+                // Still settling after start-up: count the frame as loud so no onset fires on its tail.
+                quietFrames = 0
+            } else if (energy > threshold) {
                 val ready = quietFrames >= config.rearmFrames && frameStart - lastOnset >= config.debounceSamples
                 val louder = framesSinceOnset >= config.overrideAfterFrames && energy > eventPeak * overrideRatio
                 if (ready || louder) {

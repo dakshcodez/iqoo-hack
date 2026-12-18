@@ -29,7 +29,7 @@
     <string name="vision_save_failed">Could not save the photo as a finding. Try again.</string>
     <string name="vision_damp_whole_view">Most of the view reads as damp-coloured, so nothing is marked: that is usually the wall\'s colour or the light, not a patch. Step back until a suspected patch and clean wall are both in view, and feel the wall.</string>
     <string name="vision_busy_texture">Too many lines here (wood, tile pattern, shelves) for the crack model to judge. Point at a plain wall or ceiling.</string>
-    <string name="vision_seeing">In view:</string>
+    <string name="vision_seeing">Looks like:</string>
     <string name="vision_scene_ms">scene %1$.0f ms</string>
     <string name="vision_on_surface">on %1$s</string>
     <string name="scene_item_wall">Wall</string>
@@ -37,7 +37,7 @@
     <string name="scene_item_ceiling">Ceiling</string>
     <string name="scene_item_door">Door</string>
     <string name="scene_item_window">Window</string>
-    <string name="scene_item_cabinet">Cabinet</string>
+    <string name="scene_item_cabinet">Cabinet or wardrobe</string>
     <string name="scene_item_mirror">Mirror</string>
     <string name="scene_item_curtain">Curtain</string>
     <string name="scene_item_shelf">Shelf</string>
@@ -48,8 +48,12 @@
     <string name="scene_item_oven">Oven</string>
     <string name="scene_item_microwave">Microwave</string>
     <string name="scene_item_tv">TV</string>
-    <string name="scene_item_furniture">Furniture</string>
     <string name="scene_item_plant">Plant</string>
+    <string name="scene_item_chair">Chair</string>
+    <string name="scene_item_table">Table</string>
+    <string name="scene_item_bed">Bed</string>
+    <string name="scene_item_sofa">Sofa</string>
+    <string name="scene_item_bag">Bag</string>
     <string name="scene_check_wall">Look along the wall for cracks and damp patches, most of all near windows, bathrooms and the floor. Tap the plaster with TapSound to find hollow spots.</string>
     <string name="scene_check_floor">Tap tiles near the corners and centre with TapSound to find hollow ones. Check the joints for gaps and chips, and use Measure for level.</string>
     <string name="scene_check_ceiling">Look for damp stains and cracks, most of all under bathrooms and the terrace. Peeling paint often means water above.</string>
@@ -66,6 +70,15 @@
     <string name="scene_check_oven">Check the socket rating, the switch and the gas or power point. Look for heat marks on the wall.</string>
     <string name="scene_check_microwave">Check the socket and its switch work, and that the socket is not loose in the wall.</string>
     <string name="scene_check_tv">Check the wall mount is firm and the cable conduit and socket behind it work.</string>
-    <string name="scene_check_furniture">Not part of the flat. If you can, move it to inspect the floor and skirting behind it.</string>
+    <string name="scene_check_chair">Not part of the flat. Move it and check the floor under it for chipped or loose tiles.</string>
+    <string name="scene_check_table">Not part of the flat unless built in. If built in, check it is firmly fixed; otherwise move it and check the floor and skirting behind it.</string>
+    <string name="scene_check_bed">Not part of the flat. Use the torch to check the floor and skirting under and behind it, where damp and termite marks hide.</string>
+    <string name="scene_check_sofa">Not part of the flat. If you can, move it and check the wall and skirting behind it for damp.</string>
+    <string name="scene_check_bag">Not part of the flat. Move it out of view so the floor or wall behind it can be checked.</string>
     <string name="scene_check_plant">Check the floor under the pot for water marks.</string>
+    <string name="room_checks_living">Living room: check the main door and lock, window seals and the wall below them, cracks at corners and above doors, floor tiles with TapSound, and every socket.</string>
+    <string name="room_checks_kitchen">Kitchen: check for damp under and behind the sink, leaks at the tap and drain, hollow or cracked tiles on the counter and dado, the hob gas or power point, the chimney opening, and the exhaust fan cut-out.</string>
+    <string name="room_checks_bedroom">Bedroom: check inside and behind the wardrobe for damp, the window seal and the wall below it, cracks at corners, and every socket and switch.</string>
+    <string name="room_checks_bathroom">Bathroom: check for damp and seepage around the toilet, washbasin and shower, the floor slope to the drain, hollow wall and floor tiles, open tile joints, and leaks at every tap.</string>
+    <string name="room_checks_balcony">Balcony: check the floor slope to the drain, seepage at the floor-wall joint and on the ceiling below, that the railing is firm, and hollow tiles with TapSound.</string>
 </resources>
