@@ -6,6 +6,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CompletableDeferred
 import android.app.Application
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import com.gharparakh.vision.RoomKind
+import com.gharparakh.vision.TiltPrior
 import com.gharparakh.App
 import com.gharparakh.telemetry.LOG_TAG
 import androidx.lifecycle.viewModelScope
@@ -75,6 +81,29 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val settings = VisionSettings()
+
+    private val _roomKind = MutableStateFlow<RoomKind?>(null)
+    /** The room being inspected, for the room checklist and the scene prior. */
+    val roomKind: StateFlow<RoomKind?> = _roomKind.asStateFlow()
+
+    fun setRoom(kind: RoomKind?) {
+        settings.roomKind = kind
+        _roomKind.value = kind
+    }
+
+    /** Feeds the camera's tilt to the scene pass (TiltPrior), from the gravity sensor. */
+    private val sensors = app.getSystemService(SensorManager::class.java)
+    private val gravityListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            settings.cameraDownDeg = TiltPrior.downDegrees(e.values[0], e.values[1], e.values[2])
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    init {
+        val gravity = sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (gravity != null) sensors?.registerListener(gravityListener, gravity, SensorManager.SENSOR_DELAY_UI)
+    }
     val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "vision-analysis") }
     private val classifier: CrackClassifier? = CrackClassifier.load((app as App).container.models)
     private val segmenter: SurfaceSegmenter? = SurfaceSegmenter.load((app as App).container.models)
@@ -216,6 +245,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        sensors?.unregisterListener(gravityListener)
         // Close on the analysis thread so an in-flight frame never sees a closed model.
         analysisExecutor.execute {
             classifier?.close()

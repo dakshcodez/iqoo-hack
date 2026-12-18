@@ -13,6 +13,13 @@ Notes / failures: ...
 
 ## TapSound
 
+### TapSound: false taps with nobody knocking (2026-12-18, iQOO Z10 I2407, Android 16, release build, Prakartii)
+
+- Setup: Tap screen opened three times over adb with the phone lying still, nobody touching it and no knocking, about 6 s each.
+- Result before the fix: a verdict on 2 of 3 opens ("Solid, 71%" and "Hollow, 80%"), plus "Uncertain, 61% (1 tap)" on an earlier open. The device audit shows the UNPROCESSED mic starts with 285 ms of digital zeros, so the noise floor warmed up on silence and the first live frames read as an onset. The app also vibrated for every detected sound, a sharp transient a few cm from the mic.
+- Fix: digital-silence frames are kept out of the floor; no onset for the first 1 s of live audio; a knock must peak above -40 dBFS and 30 dB over the floor; onsets within 400 ms after the app vibrates are dropped; rejected sounds never vibrate. JVM tests cover a synthetic start-up pop, ambient bursts and the mute.
+- Not yet measured on the phone: the 60 s no-knock check and real knocks after the fix (the USB link dropped during the check). Until then TapSound has no on-phone accuracy figure.
+
 ### TapSound: microphone path on the phone (2026-12-17, iQOO Z10 I2407, Android 16, Prakartii)
 Setup: Tap test screen over adb, phone lying on a desk, no deliberate taps; room noise only.
 Result: capture opens on `UNPROCESSED` at 48 000 Hz; noise floor -65 to -63 dBFS. Result shown 222 to 342 ms after an onset (processing 17 to 142 ms). Vibration pulses fired through the vibrator service while listening (40 ms, 80 ms and 12 ms, all confirmed in `dumpsys vibrator_manager`) produced no tap detections.
@@ -44,6 +51,12 @@ Result, features (120 spots, 60 per class, 804 taps after the gates, 48 and 44.1
 Notes / failures: these numbers describe our sketch, not tiles. They show where the pipeline breaks and whether a change helps on identical signals; they are not, and must never be quoted as, TapSound accuracy. The generator's class ranges were set by us, so separability depends on our own choices. What it does show: (1) taps less than about 18 dB above the noise are mostly missed by design (the 15 dB threshold on 5 ms frames), before and after. (2) Speech-like babble is the worst case. It still produces 32 to 38 counted false knocks a minute, because fast-rising syllables pass the knock gate. The app now warns about bursty noise, and the spot disagreement check turns mixed taps into Uncertain. (3) Whole-window cues (ring ratio, centroid, Schroeder decay) lose to reverb, so v3 measures in the first 20 ms. (4) The dominant frequency changes direction between tools (a knuckle's flesh thud is low), so a rule fitted with one tool should not be used with another. In the bench a 300 Hz detection high-pass and a 12 dB jump re-arm did not help, and both were dropped. `pull_and_fit.py --from-dir` ran end to end on 6 synthetic spots in the app's export layout. Its outputs (feature table, models, and the two asset files it installed) were deleted, and no model was kept.
 
 ## VisionInspect
+
+### VisionInspect: scene labels on a real room (2026-12-18, iQOO Z10 I2407, Android 16, release build, Prakartii)
+
+- Setup: camera scan in a lived-in room, the app's scene log read over adb (one line every 2 s, about 50 s).
+- What the log showed: the segmenter named wall in every frame (20 to 80% of the frame), with floor, ceiling, window and door where they were in view; the COCO detector returned no box in that stretch. Earlier the user saw a plain wall listed as "Furniture" and a floor listed as "Wall"; no per-frame log existed then, so which model caused it is not known.
+- Changes, not yet checked on the phone: Furniture split into Chair, Table, Bed, Sofa and Bag; detector boxes below 0.55 dropped; a large weak box on a mostly-wall mask overruled; non-structural segmenter classes listed only from 6% of the frame; the phone's tilt relabels wall and ceiling as floor when the camera points more than 55 degrees down (ceiling when up); the room being inspected drops unlikely items. Hit and miss counts per item are still to be logged.
 
 ### VisionInspect: crack patch classifier on held-out METU crops (2026-12-17, dev laptop CPU, Prakartii)
 Setup: `ml/vision/train_crack_classifier.py --per-class 6000 --head-epochs 2 --fine-epochs 2 --batch 64`. 12,000 crops from the METU set, random split 9600 train / 1200 val / 1200 test, seed 1234. MobileNetV3-Small, 2 epochs head only, then 2 epochs with the top 40% of the backbone unfrozen. The run was cut off during evaluation; `--eval-only` reloaded the saved model and split and finished it.

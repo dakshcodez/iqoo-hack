@@ -59,100 +59,109 @@ private val AppTypography = Typography(
 )
 
 // ---- Colour -----------------------------------------------------------------------------------
-// Deep green for trust, saffron for action. High contrast on purpose: the app is used in bright,
-// dusty, unfinished flats. No dynamic colour, so every phone shows the same thing in the demo.
+// Deep teal for trust, warm terracotta for action, on sand-coloured paper: a home, not a lab.
+// High contrast on purpose (every on-colour pair is at least WCAG AA 4.5:1): the app is used in
+// bright, dusty, unfinished flats. No dynamic colour, so every phone shows the same brand.
 
 private object Palette {
-    val Green900 = Color(0xFF07352A)
-    val Green800 = Color(0xFF0B4A3A)
-    val Green700 = Color(0xFF0F5D4A)
-    val Green300 = Color(0xFF7FD9B9)
-    val Green100 = Color(0xFFD3F1E5)
-    val Saffron600 = Color(0xFFD9761A)
-    val Saffron300 = Color(0xFFFFB866)
-    val Saffron100 = Color(0xFFFFE6CC)
-    val Indigo600 = Color(0xFF4053C9)
-    val Indigo300 = Color(0xFFA9B5FF)
-    val Indigo100 = Color(0xFFE1E5FF)
-    val Paper = Color(0xFFF6F4EE)
-    val Ink = Color(0xFF14201B)
+    val Teal900 = Color(0xFF00302D)
+    val Teal800 = Color(0xFF004843)
+    val Teal700 = Color(0xFF0B5F59)
+    val Teal300 = Color(0xFF7DD5CB)
+    val Teal100 = Color(0xFFCDEEE9)
+    val Terracotta700 = Color(0xFFA4472A)
+    val Terracotta300 = Color(0xFFFFB59C)
+    val Terracotta100 = Color(0xFFFFE2D6)
+    val Slate600 = Color(0xFF4A5C7A)
+    val Slate300 = Color(0xFFB4C5E6)
+    val Slate100 = Color(0xFFDCE4F4)
+    val Sand = Color(0xFFF8F4EC)
+    val Ink = Color(0xFF1A1F1D)
 }
 
 private val LightColors = lightColorScheme(
-    primary = Palette.Green700,
+    primary = Palette.Teal700,
     onPrimary = Color.White,
-    primaryContainer = Palette.Green100,
-    onPrimaryContainer = Palette.Green900,
-    secondary = Palette.Saffron600,
+    primaryContainer = Palette.Teal100,
+    onPrimaryContainer = Palette.Teal900,
+    secondary = Palette.Terracotta700,
     onSecondary = Color.White,
-    secondaryContainer = Palette.Saffron100,
-    onSecondaryContainer = Color(0xFF4A2500),
-    tertiary = Palette.Indigo600,
+    secondaryContainer = Palette.Terracotta100,
+    onSecondaryContainer = Color(0xFF3F1203),
+    tertiary = Palette.Slate600,
     onTertiary = Color.White,
-    tertiaryContainer = Palette.Indigo100,
-    onTertiaryContainer = Color(0xFF101B66),
-    error = Color(0xFFC62E2E),
+    tertiaryContainer = Palette.Slate100,
+    onTertiaryContainer = Color(0xFF13213A),
+    error = Color(0xFFB3261E),
     errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF5C0E0E),
-    background = Palette.Paper,
+    onErrorContainer = Color(0xFF410E0B),
+    background = Palette.Sand,
     onBackground = Palette.Ink,
-    surface = Palette.Paper,
+    surface = Palette.Sand,
     onSurface = Palette.Ink,
-    surfaceVariant = Color(0xFFE6E2D8),
-    onSurfaceVariant = Color(0xFF4E5852),
+    surfaceVariant = Color(0xFFEAE3D6),
+    onSurfaceVariant = Color(0xFF4B524F),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFCFBF7),
+    surfaceContainerLow = Color(0xFFFDFAF5),
     surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFEFECE4),
-    surfaceContainerHighest = Color(0xFFE6E2D8),
-    outline = Color(0xFFC9C3B6),
-    outlineVariant = Color(0xFFE3DED3),
+    surfaceContainerHigh = Color(0xFFF1ECE2),
+    surfaceContainerHighest = Color(0xFFEAE3D6),
+    outline = Color(0xFF7A807C),
+    outlineVariant = Color(0xFFE2DBCD),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Palette.Green300,
-    onPrimary = Palette.Green900,
-    primaryContainer = Palette.Green800,
-    onPrimaryContainer = Palette.Green100,
-    secondary = Palette.Saffron300,
-    onSecondary = Color(0xFF3D1F00),
-    secondaryContainer = Color(0xFF5A3200),
-    onSecondaryContainer = Palette.Saffron100,
-    tertiary = Palette.Indigo300,
-    onTertiary = Color(0xFF0D1660),
-    tertiaryContainer = Color(0xFF26338F),
-    onTertiaryContainer = Palette.Indigo100,
-    error = Color(0xFFFF8A80),
-    errorContainer = Color(0xFF7A1A1A),
+    primary = Palette.Teal300,
+    onPrimary = Color(0xFF003733),
+    primaryContainer = Palette.Teal800,
+    onPrimaryContainer = Palette.Teal100,
+    secondary = Palette.Terracotta300,
+    onSecondary = Color(0xFF561F0B),
+    secondaryContainer = Color(0xFF7A3018),
+    onSecondaryContainer = Palette.Terracotta100,
+    tertiary = Palette.Slate300,
+    onTertiary = Color(0xFF1D2F4B),
+    tertiaryContainer = Color(0xFF334563),
+    onTertiaryContainer = Palette.Slate100,
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0D1311),
-    onBackground = Color(0xFFEAF0EC),
-    surface = Color(0xFF0D1311),
-    onSurface = Color(0xFFEAF0EC),
-    surfaceVariant = Color(0xFF26302B),
-    onSurfaceVariant = Color(0xFFB9C4BE),
-    surfaceContainerLowest = Color(0xFF090E0C),
-    surfaceContainerLow = Color(0xFF121916),
-    surfaceContainer = Color(0xFF17201C),
-    surfaceContainerHigh = Color(0xFF1E2824),
-    surfaceContainerHighest = Color(0xFF26302B),
-    outline = Color(0xFF3F4A45),
-    outlineVariant = Color(0xFF2C3632),
+    background = Color(0xFF101413),
+    onBackground = Color(0xFFE6ECE9),
+    surface = Color(0xFF101413),
+    onSurface = Color(0xFFE6ECE9),
+    surfaceVariant = Color(0xFF2A322F),
+    onSurfaceVariant = Color(0xFFBEC8C4),
+    surfaceContainerLowest = Color(0xFF0B0F0E),
+    surfaceContainerLow = Color(0xFF181D1B),
+    surfaceContainer = Color(0xFF1C2220),
+    surfaceContainerHigh = Color(0xFF232A27),
+    surfaceContainerHighest = Color(0xFF2A322F),
+    outline = Color(0xFF889290),
+    outlineVariant = Color(0xFF353D3A),
 )
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Result colours shared by every module: solid/ok, uncertain, defect. Same in both themes. */
+/**
+ * Result colours shared by every module: solid/ok, uncertain, defect. Same in both themes, used as
+ * solid fills with their own on-colour (each pair is at least 4.5:1). Never the only signal: every
+ * result also carries an icon and a word.
+ */
 object ResultColors {
-    val Ok = Color(0xFF1F9D6B)
+    val Ok = Color(0xFF17805A)
     val Uncertain = Color(0xFFE5A100)
-    val Defect = Color(0xFFD64545)
+    val Defect = Color(0xFFC23B3B)
+    val OnOk = Color.White
+    val OnUncertain = Color(0xFF231A00)
+    val OnDefect = Color.White
 }
 
 /** Brand extras that Material's ColorScheme has no slot for. */
@@ -165,17 +174,17 @@ data class BrandColors(
 )
 
 private val LightBrand = BrandColors(
-    hero = Brush.linearGradient(listOf(Palette.Green700, Palette.Green900)),
+    hero = Brush.linearGradient(listOf(Palette.Teal700, Palette.Teal900)),
     onHero = Color.White,
     onHeroMuted = Color(0xCCFFFFFF),
-    live = Brush.linearGradient(listOf(Color(0xFF1F2A6B), Palette.Indigo600)),
+    live = Brush.linearGradient(listOf(Color(0xFF1D2F4B), Palette.Slate600)),
 )
 
 private val DarkBrand = BrandColors(
-    hero = Brush.linearGradient(listOf(Color(0xFF14624D), Color(0xFF0A3127))),
+    hero = Brush.linearGradient(listOf(Color(0xFF0D5C56), Color(0xFF062B28))),
     onHero = Color.White,
     onHeroMuted = Color(0xCCFFFFFF),
-    live = Brush.linearGradient(listOf(Color(0xFF1B2357), Color(0xFF34449F))),
+    live = Brush.linearGradient(listOf(Color(0xFF17243B), Color(0xFF3A4E70))),
 )
 
 val LocalBrandColors = staticCompositionLocalOf { LightBrand }

@@ -145,4 +145,27 @@ class OnsetDetectorTest {
         listOf(sr / 2, sr * 3 / 2).forEach { Synth.mix(signal, tap, it) }
         assertTrue(detectAll(signal).isEmpty())
     }
+
+    /** iQOO Z10 capture start: ~285 ms of digital zeros, then live noise that begins with a pop. */
+    private fun startUp(): FloatArray {
+        val zeros = FloatArray((sr * 0.285).toInt())
+        val live = Synth.noise(sr, 2.5, 0.0006)
+        for (i in 0 until 480) live[i] += (0.05 * kotlin.math.exp(-i / 120.0)).toFloat()
+        return zeros + live
+    }
+
+    @Test
+    fun captureStartPopIsNotAnOnsetWithTheStartupHold() {
+        val held = detectAll(startUp(), config = OnsetConfig(sampleRate = sr, startupHoldMs = 1_000.0))
+        assertTrue("onsets $held", held.isEmpty())
+    }
+
+    @Test
+    fun aKnockAfterTheStartupHoldIsStillFound() {
+        val (taps, truth) = Synth.tapSequence(sr, count = 3, freqHz = 2000.0, tauMs = 8.0)
+        val lead = startUp()
+        val found = detectAll(lead + taps, config = OnsetConfig(sampleRate = sr, startupHoldMs = 1_000.0))
+        assertEquals(truth.size, found.size)
+        truth.zip(found).forEach { (t, f) -> assertTrue("onset $f vs ${t + lead.size}", abs(f - (t + lead.size)) <= sr * 0.002) }
+    }
 }

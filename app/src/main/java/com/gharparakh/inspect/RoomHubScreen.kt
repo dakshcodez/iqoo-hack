@@ -1,10 +1,8 @@
 package com.gharparakh.inspect
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,20 +16,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.ViewInAr
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,9 +58,9 @@ import com.gharparakh.ui.components.BottomActionBar
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
 import com.gharparakh.ui.components.PagePadding
+import com.gharparakh.ui.components.RoomCard
 import com.gharparakh.ui.components.Pill
 import com.gharparakh.ui.components.SectionHeader
-import com.gharparakh.ui.roomIcon
 import com.gharparakh.ui.theme.GharParakhTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -172,9 +165,11 @@ fun RoomHubScreen(
                 ) {
                     items(state.rooms, key = { it.id }) { r ->
                         RoomCard(
-                            room = r,
+                            name = r.name,
+                            code = r.code,
                             findingCount = state.findingsByRoom[r.id]?.size ?: 0,
                             selected = r.id == room?.id,
+                            taggedWithQr = r.tagSource == TagSource.QR,
                             onClick = { vm.selectRoom(r.id) },
                         )
                     }
@@ -294,55 +289,6 @@ private fun Stat(value: String, label: String) {
     Column {
         Text(value, style = MaterialTheme.typography.headlineLarge, color = brand.onHero)
         Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted)
-    }
-}
-
-@Composable
-private fun RoomCard(room: FlatRoom, findingCount: Int, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Card(
-        onClick = onClick,
-        modifier = Modifier.width(132.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (selected) colors.primary else colors.surfaceContainerLowest),
-        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                IconBadge(
-                    roomIcon(room.code),
-                    if (selected) Color.White.copy(alpha = 0.2f) else colors.primaryContainer,
-                    if (selected) colors.onPrimary else colors.onPrimaryContainer,
-                    size = 38.dp,
-                    iconSize = 20.dp,
-                )
-                Spacer(Modifier.weight(1f))
-                if (room.tagSource == TagSource.QR) {
-                    Icon(
-                        Icons.Outlined.QrCode2,
-                        contentDescription = stringResource(R.string.room_tagged_qr),
-                        tint = if (selected) colors.onPrimary else colors.primary,
-                        modifier = Modifier.padding(end = 6.dp).size(20.dp),
-                    )
-                }
-                if (findingCount > 0) {
-                    Box(
-                        Modifier.size(24.dp).clip(CircleShape).background(colors.secondary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(findingCount.toString(), style = MaterialTheme.typography.labelMedium, color = colors.onSecondary)
-                    }
-                }
-            }
-            Spacer(Modifier.size(12.dp))
-            Text(
-                room.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (selected) colors.onPrimary else colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.gharparakh.livescan
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.repeatOnLifecycle
@@ -97,6 +98,8 @@ fun LiveScanScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
     LaunchedEffect(inspectionId, roomId) {
         vision.findingSink = VisionFindingWriter(container.findings, container.mediaStore, inspectionId, roomId)
         tap.findingSink = TapFindingWriter(container.findings, container.mediaStore, inspectionId, roomId)
+        val room = container.inspections.observeRooms(inspectionId).first().firstOrNull { it.id == roomId }
+        vision.setRoom(com.gharparakh.vision.RoomKind.fromCode(room?.code))
     }
 
     fun has(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED

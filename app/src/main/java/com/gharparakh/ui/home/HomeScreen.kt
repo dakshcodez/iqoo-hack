@@ -45,6 +45,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
+import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
 import com.gharparakh.data.InspectionSummary
@@ -52,6 +53,8 @@ import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
 import com.gharparakh.ui.components.PagePadding
+import com.gharparakh.ui.components.PreviewSurface
+import com.gharparakh.ui.components.ThemePreviews
 import com.gharparakh.ui.components.Pill
 import com.gharparakh.ui.components.SectionHeader
 import com.gharparakh.ui.theme.GharParakhTheme
@@ -176,7 +179,7 @@ private fun HeroCard(onStart: () -> Unit) {
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
                 shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B4A3A)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B5F59)),
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
@@ -236,5 +239,24 @@ private fun RecentInspectionRow(summary: InspectionSummary, onClick: () -> Unit)
                 Pill(stringResource(R.string.status_draft), colors.secondaryContainer, colors.onSecondaryContainer)
             }
         },
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun HomeTopPreview() = PreviewSurface {
+    BrandHeader()
+    HeroCard(onStart = {})
+    RecentInspectionRow(
+        InspectionSummary(Inspection("p", "Flat 4B, Tower 2", 0L, language = "en", appVersion = "preview", deviceModel = "preview"), 5, 3),
+        onClick = {},
+    )
+    RecentInspectionRow(
+        InspectionSummary(
+            Inspection("q", "Villa 12", 0L, language = "en", appVersion = "preview", deviceModel = "preview", status = InspectionStatus.SIGNED),
+            4,
+            1,
+        ),
+        onClick = {},
     )
 }

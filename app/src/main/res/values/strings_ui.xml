@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Room cards in the inspection hub. -->
+    <string name="room_status_none">Nothing logged yet</string>
+    <string name="room_status_review">Needs review</string>
+    <!-- Review summary: findings counted by severity. -->
+    <string name="review_by_severity">By severity</string>
+    <string name="severity_unset_short">Not set</string>
+    <!-- VisionInspect: the strongest result in the current camera frame. -->
+    <string name="vision_in_view">In view now</string>
+</resources>
