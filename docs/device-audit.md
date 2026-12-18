@@ -189,3 +189,13 @@ Source: `adb shell dumpsys biometric`, `adb shell pm list features`, and a real 
 ## iQOO Z10 5G (I2407)
 
 Audited in the app on 2026-12-17 by Prakartii; the summary is in `docs/validation.md` (Device audit). The raw file is still to be pasted here.
+
+## ARCore support
+
+For the Final-round 3D room capture (`room3d/`, behind a flag). Not measured yet: every value is UNVERIFIED until it is read on the phone, for example with `adb shell pm list packages com.google.ar.core`, `adb shell dumpsys package com.google.ar.core | grep versionName`, and the capture screen's own availability check (`ArSupport.check`, logged as `ARCore availability: ...`). The app installs and runs without ARCore: it falls back to typed room sizes.
+
+| Phone | On Google's ARCore supported-device list | `checkAvailability` result | Google Play Services for AR installed (version) | Depth API | Floor plane found / corner taps work | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| iQOO Z10 5G (I2407) | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Main demo phone |
+| Samsung Galaxy F34 5G (SM-E346B) | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Verifier phone |
+| iQOO 16 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Final phone, day-zero audit |
