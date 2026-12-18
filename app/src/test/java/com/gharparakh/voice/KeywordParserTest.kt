@@ -292,4 +292,57 @@ class KeywordParserTest {
         assertTrue(parse("split AC not cooling").intent !is VoiceIntent.AddFinding || (parse("split AC not cooling").intent as VoiceIntent.AddFinding).type != FindingType.CRACK)
         assertFinding("split in the wall", FindingType.CRACK)
     }
+
+    @Test fun undoNeverAddsAFinding() {
+        assertNone("galti ho gayi crack wala hata do", NoIntentReason.UNDO)
+        assertNone("delete the last finding", NoIntentReason.UNDO)
+        assertNone("पिछला वाला हटाओ", NoIntentReason.UNDO)
+    }
+
+    @Test fun knockingIsAFindingWhenADefectIsNamed() {
+        assertFinding("tile thokne pe khali awaz aati hai", FindingType.HOLLOW_TILE, surface = "tile")
+        assertIntent("kitchen ki tile thok ke dekho", VoiceIntent.StartTapMode)
+        assertIntent("let me tap the tiles", VoiceIntent.StartTapMode)
+    }
+
+    @Test fun commandsWithWordsInBetween() {
+        assertIntent("inspection ko khatam kar do", VoiceIntent.FinishInspection)
+        assertIntent("complete the inspection please", VoiceIntent.FinishInspection)
+        assertIntent("how many defects did we find", VoiceIntent.ReadSummary)
+        assertIntent("कितनी समस्याएं मिलीं", VoiceIntent.ReadSummary)
+    }
+
+    @Test fun aRoomBeingLeftIsNotTheTarget() {
+        assertIntent("kitchen is done, let's go to the bathroom", VoiceIntent.SetRoom("BA1"))
+        assertIntent("balcony ho gayi ab bedroom 1", VoiceIntent.SetRoom("BR1"))
+        assertIntent("kitchen ho gaya", VoiceIntent.SetRoom("KIT"))
+    }
+
+    @Test fun moreRoomNamesAndNumbers() {
+        assertIntent("ek number bedroom mein chalo", VoiceIntent.SetRoom("BR1"))
+        assertFinding("seepage in bedroom too", FindingType.DAMP_PATCH, room = "BR2")
+        assertFinding("crack in the passage wall", FindingType.CRACK, room = "LIV", surface = "wall")
+        assertFinding("utility balcony mein seelan", FindingType.DAMP_PATCH, room = "BAL")
+        assertNone("the kids room wall has a crack", NoIntentReason.AMBIGUOUS_ROOM)
+        assertNone("damp in the puja room", NoIntentReason.UNKNOWN_ROOM)
+        assertNone("तीन नंबर बेडरूम में चलो", NoIntentReason.UNKNOWN_ROOM)
+    }
+
+    @Test fun aRoomTheUserCreatedStillMatchesByName() {
+        val withPooja = ctx.copy(rooms = ctx.rooms + RoomRef("PUJ1", "Pooja room"))
+        assertFinding("damp in the pooja room", FindingType.DAMP_PATCH, room = "PUJ1", c = withPooja)
+    }
+
+    @Test fun speechSlipsAndNegationReach() {
+        assertFinding("hollo tiles near the door", FindingType.HOLLOW_TILE, surface = "tile")
+        assertFinding("dump wall in the kitchen", FindingType.DAMP_PATCH, room = "KIT", surface = "wall")
+        assertNone("I don't see any crack here", NoIntentReason.NEGATED)
+        assertFinding("no no there's a crack here", FindingType.CRACK)
+        assertFinding("pankha nahi chal raha", FindingType.OTHER)
+    }
+
+    @Test fun aGenericWordAddsNothingNextToASpecificDefect() {
+        val r = parse("the tiles are hollow and the grout is missing")
+        assertEquals(setOf(FindingType.HOLLOW_TILE, FindingType.FINISH_DEFECT), (listOf((r.intent as VoiceIntent.AddFinding).type) + r.alsoHeard).toSet())
+    }
 }

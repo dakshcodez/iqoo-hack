@@ -46,6 +46,6 @@ class VoiceHeldOutTest {
     }
 
     companion object {
-        const val KEYWORD_BASELINE = 35
+        const val KEYWORD_BASELINE = 38
     }
 }

@@ -1,0 +1,218 @@
+# VoiceGuide dev set v1 (2026-12-18). Written by the team, not by users. This is the set the
+# parser is tuned on, so its score is NOT a held-out measure. Same format and labelling rules
+# as blind_v1.tsv; same context (default rooms, current room LIV).
+id	lang	utterance	intent	type	room	surface	reason
+d001	en	I can see a long crack running along the bedroom 1 ceiling	add_finding	crack	BR1	ceiling	-
+d002	en	this whole patch of floor tiles is hollow	add_finding	hollow_tile	-	floor	-
+d003	en	there are damp spots under the kitchen window	add_finding	damp_patch	KIT	window	-
+d004	en	so umm the paint has bubbles on this wall	add_finding	finish_defect	-	wall	-
+d005	en	living room floor isn't flat near the sofa area	add_finding	uneven_surface	LIV	floor	-
+d006	en	water doesn't drain from the balcony it just stands there	add_finding	uneven_surface	BAL	-	-
+d007	en	the shower mixer is leaking in bathroom one	add_finding	other	BA1	-	-
+d008	en	the commode keeps running after flushing	add_finding	other	-	-	-
+d009	en	front door handle is broken	add_finding	other	-	door	-
+d010	en	gaps around the door frame in bedroom 2	add_finding	finish_defect	BR2	door	-
+d011	en	tile joints are open in the kitchen	add_finding	finish_defect	KIT	tile	-
+d012	en	wet marks on the bathroom ceiling	add_finding	damp_patch	BA1	ceiling	-
+d013	en	salt deposits are forming on the balcony wall	add_finding	damp_patch	BAL	wall	-
+d014	en	the guest room wall has a crack	none	-	-	-	AMBIGUOUS_ROOM
+d015	en	let's go to the balcony	set_room	-	BAL	-	-
+d016	en	now the second bedroom	set_room	-	BR2	-	-
+d017	en	switch to bedroom number one	set_room	-	BR1	-	-
+d018	en	capture this	capture_photo	-	-	-	-
+d019	en	snap a picture of the damp patch	capture_photo	-	-	-	-
+d020	en	let me tap the tiles	start_tap_mode	-	-	-	-
+d021	en	start knocking test	start_tap_mode	-	-	-	-
+d022	en	give me the summary	read_summary	-	-	-	-
+d023	en	how many defects did we find	read_summary	-	-	-	-
+d024	en	okay end the inspection now	finish_inspection	-	-	-	-
+d025	en	complete the inspection please	finish_inspection	-	-	-	-
+d026	en	cancel the last finding	none	-	-	-	UNDO
+d027	en	remove the previous crack I added	none	-	-	-	UNDO
+d028	en	I don't see any crack here	none	-	-	-	NEGATED
+d029	en	this tile is not hollow it's fine	none	-	-	-	NEGATED
+d030	en	no dampness on this wall	none	-	-	-	NEGATED
+d031	en	the plaster is cracked and also damp	add_finding	crack+damp_patch	-	*	-
+d032	en	skirting tiles have come off near the door	add_finding	finish_defect	-	skirting	-
+d033	en	brown stains on the kitchen ceiling	add_finding	damp_patch	KIT	ceiling	-
+d034	en	the switch near the bed sparks	add_finding	other	-	-	-
+d035	en	kitchen plug point has no earthing	add_finding	other	KIT	-	-
+d036	en	the tube light in the hall flickers	add_finding	other	LIV	-	-
+d037	en	grill on the balcony is shaking	add_finding	other	BAL	railing	-
+d038	en	the bathroom floor slopes away from the drain	add_finding	uneven_surface	BA1	floor	-
+d039	en	tiles have lippage in bedroom 2	add_finding	uneven_surface	BR2	tile	-
+d040	en	one floor tile sits higher than the others	add_finding	uneven_surface	-	floor	-
+d041	en	this wall bulges out in the middle	add_finding	uneven_surface	-	wall	-
+d042	en	chipped edge on the kitchen platform	add_finding	finish_defect	KIT	platform	-
+d043	en	cracked tile by the washbasin	add_finding	crack	-	tile	-
+d044	en	the wardrobe door is jammed	add_finding	other	-	door	-
+d045	en	bedroom 2 window won't lock	add_finding	other	BR2	window	-
+d046	en	exhaust in the kitchen is dead	add_finding	other	KIT	-	-
+d047	en	fungus growing in the balcony corner	add_finding	damp_patch	BAL	-	-
+d048	en	big crack on the kitchen floor	add_finding	crack	KIT	floor	-
+d049	en	toilet flush leaks	add_finding	other	BA1	-	-
+d050	en	the sink outlet is clogged	add_finding	other	-	-	-
+d051	en	the living room wall is wavy	add_finding	uneven_surface	LIV	wall	-
+d052	en	scratch marks on the window glass	add_finding	finish_defect	-	window	-
+d053	en	crack in the countertop near the stove	add_finding	crack	-	platform	-
+d054	en	bedroom 3 has seepage	none	-	-	-	UNKNOWN_ROOM
+d055	en	damp in the puja room	none	-	-	-	UNKNOWN_ROOM
+d056	en	crack on the servant room wall	none	-	-	-	UNKNOWN_ROOM
+d057	en	there's a crack in the study room	none	-	-	-	UNKNOWN_ROOM
+d058	en	crack in the drawing room ceiling	add_finding	crack	LIV	ceiling	-
+d059	en	uh okay so like there's seepage here	add_finding	damp_patch	-	-	-
+d060	en	when I knock this floor tile it sounds hollow	add_finding	hollow_tile	-	floor	-
+d061	en	paint shade doesn't match on this wall	add_finding	finish_defect	-	wall	-
+d062	en	moisture behind the bed	add_finding	damp_patch	-	-	-
+d063	en	kitchen tap water pressure is very weak	add_finding	other	KIT	-	-
+d064	en	the AC point has no power	add_finding	other	-	-	-
+d065	en	the main switch trips again and again	add_finding	other	-	-	-
+d066	en	door hinge is rusted and broken	add_finding	other	-	door	-
+d067	en	window handle is loose in bedroom one	add_finding	other	BR1	window	-
+d068	en	seepage in bedroom too	add_finding	damp_patch	BR2	-	-
+d069	en	dump wall in the kitchen	add_finding	damp_patch	KIT	wall	-
+d070	en	hollo tiles near the door	add_finding	hollow_tile	-	tile	-
+d071	en	water is leaking from the bedroom 1 ceiling	add_finding	damp_patch	BR1	ceiling	-
+d072	en	the tiles are hollow and the grout is missing	add_finding	hollow_tile+finish_defect	-	*	-
+d073	en	kitchen has a crack and a damp patch	add_finding	crack+damp_patch	KIT	*	-
+d074	en	bathroom basin wobbles and the tap drips	add_finding	other	BA1	-	-
+d075	en	bedroom number 2 please	set_room	-	BR2	-	-
+d076	en	balcony	set_room	-	BAL	-	-
+d077	en	the kids bedroom has a damp patch	none	-	-	-	AMBIGUOUS_ROOM
+d078	en	craks all over the ceiling	add_finding	crack	-	ceiling	-
+d079	en	efflorescense on the wall	add_finding	damp_patch	-	wall	-
+d080	en	the bathroom door's frame is cracked	add_finding	crack	BA1	door	-
+d081	en	wash basin is loose	add_finding	other	-	-	-
+d082	en	kitchen is done let's go to the bathroom	set_room	-	BA1	-	-
+d083	en	poor finish on the balcony railing	add_finding	finish_defect	BAL	railing	-
+d084	en	list all the findings	read_summary	-	-	-	-
+d085	en	everything looks fine in here	none	-	-	-	*
+d086	en	all good	none	-	-	-	*
+d087	en	the foyer floor has a hollow tile	add_finding	hollow_tile	LIV	floor	-
+d088	en	crack in the passage wall	add_finding	crack	LIV	wall	-
+d089	en	dining area ceiling has a damp patch	add_finding	damp_patch	LIV	ceiling	-
+d090	en	master bedroom	none	-	-	-	AMBIGUOUS_ROOM
+d091	en	the light in bathroom isn't working	add_finding	other	BA1	-	-
+d092	hinglish	kitchen ki deewar mein bada crack hai	add_finding	crack	KIT	wall	-
+d093	hinglish	is deewar pe seelan hai	add_finding	damp_patch	-	wall	-
+d094	hinglish	seal aa rahi hai yahan	add_finding	damp_patch	-	-	-
+d095	hinglish	seelan wali chhat hai bedroom 2 mein	add_finding	damp_patch	BR2	ceiling	-
+d096	hinglish	farsh ki tile khokhli hai	add_finding	hollow_tile	-	floor	-
+d097	hinglish	ye tile thokne par khali awaz deti hai	add_finding	hollow_tile	-	tile	-
+d098	hinglish	deewar ka plaster ukhad raha hai	add_finding	finish_defect	-	wall	-
+d099	hinglish	bathroom mein shower se paani tapak raha hai	add_finding	other	BA1	-	-
+d100	hinglish	balcony mein paani jama ho jata hai	add_finding	uneven_surface	BAL	-	-
+d101	hinglish	kitchen ka farsh barabar nahi hai	add_finding	uneven_surface	KIT	floor	-
+d102	hinglish	khidki band nahi hoti	add_finding	other	-	window	-
+d103	hinglish	kaanch mein darar hai khidki ke	add_finding	crack	-	window	-
+d104	hinglish	chhat se seepage ho rahi hai	add_finding	damp_patch	-	ceiling	-
+d105	hinglish	socket dheela hai bedroom 1 mein	add_finding	other	BR1	-	-
+d106	hinglish	pankha nahi chal raha	add_finding	other	-	-	-
+d107	hinglish	chalo balcony mein	set_room	-	BAL	-	-
+d108	hinglish	ab doosra bedroom	set_room	-	BR2	-	-
+d109	hinglish	ek number bedroom mein chalo	set_room	-	BR1	-	-
+d110	hinglish	toilet mein chalte hain	set_room	-	BA1	-	-
+d111	hinglish	hall mein wapas chalo	set_room	-	LIV	-	-
+d112	hinglish	photo khinch lo	capture_photo	-	-	-	-
+d113	hinglish	ek pic lo iski	capture_photo	-	-	-	-
+d114	hinglish	thak thak test shuru karo	start_tap_mode	-	-	-	-
+d115	hinglish	tiles ko thok ke dekhte hain	start_tap_mode	-	-	-	-
+d116	hinglish	ab tak ka summary sunao	read_summary	-	-	-	-
+d117	hinglish	kitne defects mile ab tak	read_summary	-	-	-	-
+d118	hinglish	inspection ko khatam kar do	finish_inspection	-	-	-	-
+d119	hinglish	jaanch poori ho gayi	finish_inspection	-	-	-	-
+d120	hinglish	last wala delete karo	none	-	-	-	UNDO
+d121	hinglish	galti ho gayi crack wala hata do	none	-	-	-	UNDO
+d122	hinglish	koi darar nahi dikh rahi	none	-	-	-	NEGATED
+d123	hinglish	sab theek hai yahan	none	-	-	-	*
+d124	hinglish	ye tile khokhli nahi hai	none	-	-	-	NEGATED
+d125	hinglish	is kamre mein koi seelan nahi	none	-	-	-	NEGATED
+d126	hinglish	chhat mein darar bhi hai aur seelan bhi	add_finding	crack+damp_patch	-	*	-
+d127	hinglish	bachon ke kamre mein crack hai	none	-	-	-	AMBIGUOUS_ROOM
+d128	hinglish	mandir wale kamre mein seelan	none	-	-	-	UNKNOWN_ROOM
+d129	hinglish	store mein tile khokhli hai	none	-	-	-	UNKNOWN_ROOM
+d130	hinglish	platform ke granite mein darar	add_finding	crack	-	platform	-
+d131	hinglish	pipe se paani chu raha hai sink ke neeche	add_finding	other	-	-	-
+d132	hinglish	tiles ke joint khule hain	add_finding	finish_defect	-	tile	-
+d133	hinglish	balcony ki grill dheeli hai	add_finding	other	BAL	railing	-
+d134	hinglish	teesre kamre mein seelan	none	-	-	-	UNKNOWN_ROOM
+d135	hinglish	deewar ubad khabad hai	add_finding	uneven_surface	-	wall	-
+d136	hinglish	farsh tedha hai bedroom 2 ka	add_finding	uneven_surface	BR2	floor	-
+d137	hinglish	deewar pe fungus aa gaya	add_finding	damp_patch	-	wall	-
+d138	hinglish	geyser nahi chal raha bathroom ka	add_finding	other	BA1	-	-
+d139	hinglish	light nahi jal rahi kitchen mein	add_finding	other	KIT	-	-
+d140	hinglish	fan ka switch kaam nahi karta	add_finding	other	-	-	-
+d141	hinglish	achha dekho idhar seelan hai	add_finding	damp_patch	-	-	-
+d142	hinglish	tile ka edge toot gaya hai thoda	add_finding	finish_defect	-	tile	-
+d143	hinglish	bedroom do ki khidki mein gap hai	add_finding	finish_defect	BR2	window	-
+d144	hinglish	rasoi ki chhat pe pani ke daag	add_finding	damp_patch	KIT	ceiling	-
+d145	hinglish	balcony mein dhalan galat hai	add_finding	uneven_surface	BAL	-	-
+d146	hinglish	utility balcony mein seelan	add_finding	damp_patch	BAL	-	-
+d147	hinglish	guest room ki khidki tooti hai	none	-	-	-	AMBIGUOUS_ROOM
+d148	hinglish	kitchen ki tiles hollow lag rahi hain	add_finding	hollow_tile	KIT	tile	-
+d149	hinglish	hall ki deewar pe paint kharab hai	add_finding	finish_defect	LIV	wall	-
+d150	hinglish	chaukhat aur deewar ke beech daraar	add_finding	crack	-	door	-
+d151	hinglish	darwaze ka lock kaam nahi karta	add_finding	other	-	door	-
+d152	hinglish	do jagah crack hai yahan	add_finding	crack	-	-	-
+d153	hinglish	char tiles khokhli hain bathroom mein	add_finding	hollow_tile	BA1	tile	-
+d154	hinglish	nal se paani kam aata hai aur nali bhi band hai	add_finding	other	-	-	-
+d155	hinglish	matlab yahan nami hai	add_finding	damp_patch	-	-	-
+d156	hinglish	deewar pe baal jaisa crack hai	add_finding	crack	-	wall	-
+d157	hinglish	bathroom ki chhat se leakage ho rahi hai	add_finding	damp_patch	BA1	ceiling	-
+d158	hinglish	seelan ki photo lo	capture_photo	-	-	-	-
+d159	hinglish	theek hai ab kitchen	set_room	-	KIT	-	-
+d160	hinglish	deewar mein dararein aa gayi hain	add_finding	crack	-	wall	-
+d161	hinglish	seelun hai deewar pe	add_finding	damp_patch	-	wall	-
+d162	hinglish	balcony ho gayi ab bedroom 1	set_room	-	BR1	-	-
+d163	hinglish	bathroom mein kya kya mila	read_summary	-	-	-	-
+d164	hinglish	ok next	none	-	-	-	*
+d165	hinglish	dampness hai bedroom too mein	add_finding	damp_patch	BR2	-	-
+d166	hi	छत में दरार है	add_finding	crack	-	ceiling	-
+d167	hi	किचन की दीवार में सीलन है	add_finding	damp_patch	KIT	wall	-
+d168	hi	फर्श की टाइल खोखली लग रही है	add_finding	hollow_tile	-	floor	-
+d169	hi	दीवार का पेंट छिल रहा है	add_finding	finish_defect	-	wall	-
+d170	hi	बाथरूम में शावर से पानी टपकता है	add_finding	other	BA1	-	-
+d171	hi	बालकनी में पानी रुक जाता है	add_finding	uneven_surface	BAL	-	-
+d172	hi	फर्श सीधा नहीं है	add_finding	uneven_surface	-	floor	-
+d173	hi	खिड़की ठीक से बंद नहीं होती	add_finding	other	-	window	-
+d174	hi	छत से रिसाव हो रहा है	add_finding	damp_patch	-	ceiling	-
+d175	hi	सॉकेट ढीला है	add_finding	other	-	-	-
+d176	hi	बालकनी में चलो	set_room	-	BAL	-	-
+d177	hi	पहले बेडरूम में चलो	set_room	-	BR1	-	-
+d178	hi	फोटो खींचो	capture_photo	-	-	-	-
+d179	hi	टाइल ठोक कर देखते हैं	start_tap_mode	-	-	-	-
+d180	hi	रिपोर्ट सुनाओ	read_summary	-	-	-	-
+d181	hi	कितनी समस्याएं मिलीं	read_summary	-	-	-	-
+d182	hi	जांच पूरी करो	finish_inspection	-	-	-	-
+d183	hi	आखिरी वाला हटाओ	none	-	-	-	UNDO
+d184	hi	यहाँ कोई सीलन नहीं है	none	-	-	-	NEGATED
+d185	hi	टाइल खोखली नहीं है	none	-	-	-	NEGATED
+d186	hi	छत में दरार भी है और सीलन भी	add_finding	crack+damp_patch	-	*	-
+d187	hi	स्टोर रूम में सीलन है	none	-	-	-	UNKNOWN_ROOM
+d188	hi	प्लेटफॉर्म में दरार है	add_finding	crack	-	platform	-
+d189	hi	पाइप से पानी लीक हो रहा है	add_finding	other	-	-	-
+d190	hi	ग्रिल हिल रही है	add_finding	other	-	railing	-
+d191	hi	टाइलों के जोड़ खुले हैं	add_finding	finish_defect	-	tile	-
+d192	hi	दीवार पर फंगस लगा है	add_finding	damp_patch	-	wall	-
+d193	hi	पंखा नहीं चल रहा	add_finding	other	-	-	-
+d194	hi	बैठक की दीवार में डेम्प है	add_finding	damp_patch	LIV	wall	-
+d195	hi	बेडरूम दो में फर्श ऊबड़ खाबड़ है	add_finding	uneven_surface	BR2	floor	-
+d196	hi	देखिए यहाँ बाल जैसी दरार है	add_finding	crack	-	-	-
+d197	hi	बाथरूम की टाइल्स हॉलो हैं	add_finding	hollow_tile	BA1	tile	-
+d198	hi	रसोई में चलो	set_room	-	KIT	-	-
+d199	hi	किचन की छत पर पानी के धब्बे	add_finding	damp_patch	KIT	ceiling	-
+d200	hi	खिड़की का हैंडल टूटा है	add_finding	other	-	window	-
+d201	hi	बच्चों के कमरे में दरार	none	-	-	-	AMBIGUOUS_ROOM
+d202	hi	दीवार पर पेंट खराब है	add_finding	finish_defect	-	wall	-
+d203	hi	नल काम नहीं कर रहा	add_finding	other	-	-	-
+d204	hi	मास्टर बेडरूम में चलो	none	-	-	-	AMBIGUOUS_ROOM
+d205	hi	सब सही है	none	-	-	-	*
+d206	hi	तीन नंबर बेडरूम में चलो	none	-	-	-	UNKNOWN_ROOM
+d207	hi	पूजा कमरे में सीलन	none	-	-	-	UNKNOWN_ROOM
+d208	hi	हेयरलाइन क्रैक दीवार पर	add_finding	crack	-	wall	-
+d209	en	no no there's a crack here	add_finding	crack	-	-	-
+d210	en	there aren't any cracks here	none	-	-	-	NEGATED
+d211	en	umm ok so the paint isn't peeling	none	-	-	-	NEGATED
+d212	hinglish	nahi nahi yahan seelan hai	add_finding	damp_patch	-	-	-
+d213	en	the tap does not leak	none	-	-	-	NEGATED
+d214	hinglish	haan haan dekho na yahan khokhli tile hai	add_finding	hollow_tile	-	tile	-

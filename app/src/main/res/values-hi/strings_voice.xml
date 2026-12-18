@@ -41,6 +41,7 @@
     <string name="voice_none_negated">यह “कोई खामी नहीं” जैसा लगा, इसलिए कुछ सेव नहीं होगा।</string>
     <string name="voice_none_ambiguous">कौन सा कमरा? %1$s</string>
     <string name="voice_none_unknown_room">यह कमरा इस जांच में नहीं है।</string>
+    <string name="voice_none_undo">आवाज़ से खामी वापस नहीं ली जा सकती। खामियों की सूची में उसे खोलकर हटाएँ।</string>
 
     <string name="voice_saved">सेव हुआ: %2$s में %1$s</string>
     <string name="voice_signed">यह जांच साइन हो चुकी है और बदली नहीं जा सकती। खामी जोड़ने के लिए नई जांच शुरू करें।</string>
