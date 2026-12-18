@@ -220,40 +220,72 @@ class GeoTest {
         bad(0.0, 0.0, 0.0, 0.0, 400.0, 250.0, 0.0, 250.0) // two taps on the same corner
     }
 
-    @Test
-    fun maskWidthOfAStripe() {
-        // A 7 px wide vertical stripe at 10 px/mm is 0.7 mm wide.
-        val w = 60; val h = 80
-        val mask = BooleanArray(w * h) { (it % w) in 27..33 }
-        val r = CrackWidth.fromMask(mask, w, h, pxPerMm = 10.0)
-        assertNotNull(r)
-        assertEquals(0.7, r!!.max.valueMm, 1e-9)
-        assertEquals(0.7, r.median.valueMm, 0.11)
-        assertTrue(r.max.lowMm < 0.7 && r.max.highMm > 0.7)
-        assertNull(CrackWidth.fromMask(BooleanArray(w * h), w, h, 10.0))
-    }
-
-    @Test
-    fun adaptiveMaskFindsADarkLine() {
-        val w = 80; val h = 60
-        val grey = FloatArray(w * h) { if ((it % w) in 38..41) 60f else 200f }
-        grey[5 * w + 5] = 120f // speckle
-        val mask = CrackMask.largestComponent(CrackMask.adaptive(grey, w, h), w, h)
-        assertEquals(4 * h, mask.count { it })
-    }
-
-    @Test
-    fun autoWidthOnASyntheticPhoto() {
-        // Photo at 8 px/mm, head-on: a card in the corner and a 1.5 mm (12 px) dark vertical line.
-        val k = 8.0
+    /** Head-on photo at [k] px per mm: a card in the corner and a dark vertical crack [crackMm] wide at x = 900 px, blurred. */
+    private fun cardAndCrack(k: Double, crackMm: Double, blur: Double): Triple<FloatArray, List<Pt>, Int> {
         val w = 1200; val h = 900
         val corners = listOf(Pt(50.0, 50.0), Pt(50 + 85.6 * k, 50.0), Pt(50 + 85.6 * k, 50 + 53.98 * k), Pt(50.0, 50 + 53.98 * k))
-        val scale = PlaneScale(corners, ScaleReference.CARD_ID1)
-        val luma = { x: Int, _: Int -> if (x in 900 until 912) 50f else 210f }
-        val r = AutoCrackWidth.measure(scale, Pt(906.0, 600.0), luma, w, h)
-        assertNotNull(r)
-        assertEquals(1.5, r!!.max.valueMm, 0.15)
-        assertTrue(r.max.lowMm < 1.5 && r.max.highMm > 1.5)
+        val img = FloatArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            // Coverage of the pixel [x, x+1) by the crack and by the card, for exact edges.
+            fun cover(a: Double, b: Double, p: Int) = (kotlin.math.min(b, p + 1.0) - kotlin.math.max(a, p.toDouble())).coerceIn(0.0, 1.0)
+            val crack = cover(900.0, 900 + crackMm * k, x)
+            val card = cover(50.0, 50 + 85.6 * k, x) * cover(50.0, 50 + 53.98 * k, y)
+            img[y * w + x] = (200 - 150 * crack - 120 * card).toFloat()
+        }
+        return Triple(CrackScene.gaussianBlur(img, w, h, blur), corners, w)
+    }
+
+    @Test
+    fun profileWidthOnASyntheticPhoto() {
+        for (crackMm in listOf(0.6, 1.5, 3.0)) {
+            val (luma, corners, w) = cardAndCrack(8.0, crackMm, 1.0)
+            val refined = EdgeRefine.refine(luma, w, 900, corners.map { Pt(it.x + 5, it.y - 4) })
+            assertNotNull(refined)
+            refined!!.corners.zip(corners).forEach { (c, t) -> assertTrue("corner $c vs $t", c.dist(t) < 0.3) }
+            assertEquals(1.0, refined.blurPx, 0.2)
+            val scale = PlaneScale(refined.corners, ScaleReference.CARD_ID1)
+            val mid = 900 + crackMm * 4
+            val r = CrackProfile.measure(scale, Pt(mid - 6, 600.0), Pt(mid + 6, 603.0), luma, w, 900, refined.blurPx)
+            assertNotNull(r)
+            assertEquals(crackMm, r!!.estimate.valueMm, 0.06 * crackMm)
+            assertTrue(r.estimate.lowMm < crackMm && r.estimate.highMm > crackMm)
+            assertTrue(r.sections >= 3)
+        }
+    }
+
+    @Test
+    fun profileFindsNothingOnABlankWall() {
+        val (_, corners, _) = cardAndCrack(8.0, 1.0, 1.0)
+        val w = 1200; val h = 900
+        val rnd = java.util.Random(3)
+        val blank = FloatArray(w * h) { 190f + rnd.nextGaussian().toFloat() * 2f }
+        assertNull(CrackProfile.measure(PlaneScale(corners, ScaleReference.CARD_ID1), Pt(900.0, 600.0), Pt(910.0, 600.0), blank, w, h, 1.0))
+    }
+
+    @Test
+    fun blurCorrectionInvertsTheBlurredWidth() {
+        assertEquals(2.3548, CrackProfile.fwhmOf(0.0, 1.0), 1e-3)
+        for (wd in listOf(0.3, 1.0, 2.0, 5.0)) assertEquals(wd, CrackProfile.deblur(CrackProfile.fwhmOf(wd, 0.8), 0.8), 1e-6)
+        // Much wider than the blur: the FWHM is the width.
+        assertEquals(10.0, CrackProfile.fwhmOf(10.0, 0.5), 1e-3)
+        // No wider than the blur alone: nothing left to measure.
+        assertEquals(0.0, CrackProfile.deblur(2.0, 1.0), 0.0)
+    }
+
+    @Test
+    fun rangeWidensNearTheResolutionLimit() {
+        val wide = CrackProfile.range(3.0, CrackProfile.fwhmOf(3.0, 0.2), 0.2, 0.1, 0.01)
+        val thin = CrackProfile.range(0.15, CrackProfile.fwhmOf(0.15, 0.2), 0.2, 0.1, 0.01)
+        assertTrue((wide.highMm - wide.lowMm) / 3.0 < 0.3)
+        assertTrue((thin.highMm - thin.lowMm) / 0.15 > 1.0)
+        assertTrue(thin.lowMm <= 0.15 && thin.highMm >= 0.15)
+    }
+
+    @Test
+    fun edgeRefineRejectsAnOutlineWithNoEdgesUnderIt() {
+        val w = 600; val h = 400
+        val flat = FloatArray(w * h) { 150f }
+        assertNull(EdgeRefine.refine(flat, w, h, listOf(Pt(100.0, 100.0), Pt(400.0, 100.0), Pt(400.0, 300.0), Pt(100.0, 300.0))))
     }
 
     @Test

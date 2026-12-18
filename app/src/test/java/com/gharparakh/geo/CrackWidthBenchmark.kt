@@ -28,6 +28,8 @@ object CrackWidthBenchmark {
         val app: WidthEstimate?,
         /** Photo pixels across the crack at the measured spot. */
         val crackPx: Double,
+        /** The profile measurement's details, for calibrating its range without re-rendering. */
+        val profile: CrackProfile.Result? = null,
     )
 
     /** The user's taps: true point plus an error of 3 to 8 px in a random direction. */
@@ -37,12 +39,19 @@ object CrackWidthBenchmark {
         return Pt(p.x + r * cos(a), p.y + r * sin(a))
     }
 
-    fun run(n: Int, seed: Long = 20261218L, pipeline: (CrackScene, Random) -> Trial): List<Trial> =
-        (0 until n).toList().parallelStream().map { i ->
-            val rnd = Random(seed + i * 7919L)
+    /**
+     * Renders [n] scenes (half card, half marker) and runs every pipeline on each. Each pipeline
+     * gets its own Random with the same seed, so all of them see the same simulated taps.
+     */
+    fun run(n: Int, pipelines: Map<String, (CrackScene, Random) -> Trial>, seed: Long = 20261218L): Map<String, List<Trial>> {
+        val rows = (0 until n).toList().parallelStream().map { i ->
             val ref = if (i % 2 == 0) ScaleReference.CARD_ID1 else ScaleReference.MARKER_50
-            pipeline(CrackScene.render(rnd, ref), rnd).let { it.copy(scene = it.scene.withoutPixels()) }
+            val scene = CrackScene.render(Random(seed + i * 7919L), ref)
+            val meta = scene.withoutPixels()
+            pipelines.mapValues { (_, p) -> p(scene, Random(seed * 31 + i)).copy(scene = meta) }
         }.toList()
+        return pipelines.keys.associateWith { k -> rows.map { it.getValue(k) } }
+    }
 
     data class Stats(val n: Int, val failed: Int, val medAbs: Double, val medRel: Double, val p90Rel: Double, val bias: Double, val coverage: Double, val medRangeRel: Double)
 
@@ -74,6 +83,9 @@ object CrackWidthBenchmark {
         if (found.isNotEmpty()) sb.append("marker detected: ${found.count { it.found == true }} / ${found.size}\n")
         val ce = trials.mapNotNull { it.cornerErrPx }.sorted()
         if (ce.isNotEmpty()) sb.append(String.format(Locale.ROOT, "reference corner error px: median %.2f, p90 %.2f\n", ce[ce.size / 2], ce[ce.size * 9 / 10]))
+        val below = trials.filter { it.profile?.belowResolution == true }
+        if (below.isNotEmpty()) sb.append(String.format(Locale.ROOT, "flagged below resolution: %d; true width under the range's high end in %.1f%%\n",
+            below.size, 100.0 * below.count { it.scene.widthMm <= it.profile!!.estimate.highMm } / below.size))
         for ((name, pick) in listOf<Pair<String, (Trial) -> WidthEstimate?>>("app (saved)" to { it.app }, "auto" to { it.auto }, "tapped" to { it.manual })) {
             header("-- $name --")
             line("all", trials, pick)
