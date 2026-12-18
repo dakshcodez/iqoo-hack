@@ -8,8 +8,8 @@ import kotlin.math.abs
 class OnsetDetectorTest {
     private val sr = 48_000
 
-    private fun detectAll(signal: FloatArray, block: Int = 960): List<Long> {
-        val d = OnsetDetector(OnsetConfig(sampleRate = sr))
+    private fun detectAll(signal: FloatArray, block: Int = 960, config: OnsetConfig = OnsetConfig(sampleRate = sr)): List<Long> {
+        val d = OnsetDetector(config)
         val out = mutableListOf<Long>()
         var i = 0
         while (i < signal.size) {
@@ -62,6 +62,79 @@ class OnsetDetectorTest {
         }
         Synth.mix(signal, ring, sr / 2)
         assertEquals(1, detectAll(signal).size)
+    }
+
+    /** Quiet room hiss with loud 40 to 120 ms bursts of noise, like syllables of nearby speech. */
+    private fun burstyNoise(seconds: Double, seed: Int = 3): FloatArray {
+        val x = Synth.noise(sr, seconds, 0.0005, seed)
+        val r = kotlin.random.Random(seed)
+        var i = sr / 2
+        while (i < x.size) {
+            val len = (sr * (0.04 + 0.08 * r.nextDouble())).toInt()
+            val rise = (sr * 0.004).toInt() // fast enough to pass the knock gate, like a plosive
+            val amp = 0.01 + 0.02 * r.nextDouble()
+            for (j in 0 until len) {
+                if (i + j >= x.size) break
+                val env = minOf(1.0, j.toDouble() / rise) * kotlin.math.exp(-j.toDouble() / len)
+                x[i + j] += (amp * env * (r.nextDouble() * 2 - 1) * kotlin.math.sqrt(3.0)).toFloat()
+            }
+            i += len + (sr * (0.03 + 0.12 * r.nextDouble())).toInt()
+        }
+        return x
+    }
+
+    @Test
+    fun busyRoomThresholdCutsOnsetsFromBurstyNoise() {
+        val noise = burstyNoise(20.0)
+        val plain = detectAll(noise, config = OnsetConfig(sampleRate = sr, busyMarginDb = -1000.0)).size
+        val busy = detectAll(noise).size
+        assertTrue("busy=$busy plain=$plain", busy * 2 < plain)
+    }
+
+    @Test
+    fun knocksStillCountInBurstyNoise() {
+        // Taps 30 dB over the bursts are still found with the busy-room threshold.
+        val signal = burstyNoise(10.0, seed = 5)
+        val truth = (0 until 8).map { (sr * (1.0 + it * 1.1)).toInt() }
+        truth.forEach { Synth.mix(signal, Synth.tap(sr, 2000.0, 8.0, amplitude = 0.6), it) }
+        val found = detectAll(signal)
+        truth.forEach { t -> assertTrue("tap at $t", found.any { abs(it - t) <= sr * 0.02 }) }
+    }
+
+    @Test
+    fun fastTapsOfVaryingLevelAreAllFound() {
+        // Knock frames are left out of the busy percentile, so a run of loud ringing taps does not
+        // raise the bar above a quieter one that follows.
+        val signal = Synth.noise(sr, 6.0, 0.0005)
+        val truth = (0 until 10).map { (sr * (0.5 + it * 0.45)).toInt() }
+        truth.forEachIndexed { k, t ->
+            Synth.mix(signal, Synth.tap(sr, 700.0, 40.0, amplitude = if (k % 3 == 2) 0.05 else 0.6), t)
+        }
+        val found = detectAll(signal)
+        assertEquals(truth.size, found.size)
+        val noHold = detectAll(signal, config = OnsetConfig(sampleRate = sr, eventHoldMs = 0.0))
+        assertTrue("without the hold: ${noHold.size}", noHold.size < truth.size)
+    }
+
+    @Test
+    fun aKnockRightAfterAWeakFalseTriggerStillCounts() {
+        val signal = Synth.noise(sr, 2.0, 0.0005)
+        Synth.mix(signal, Synth.tap(sr, 3000.0, 2.0, amplitude = 0.02), sr / 2) // a click
+        Synth.mix(signal, Synth.tap(sr, 2000.0, 8.0, amplitude = 0.6), sr / 2 + sr / 10) // 100 ms later
+        assertEquals(2, detectAll(signal).size)
+        val withoutOverride = detectAll(signal, config = OnsetConfig(sampleRate = sr, overrideDb = 1000.0))
+        assertEquals(1, withoutOverride.size)
+    }
+
+    @Test
+    fun aTapStartingAtTheEndOfAFrameCountsOnce() {
+        // The onset frame holds only the first samples of the knock; its later frames are far
+        // louder but must not count as a second knock.
+        for (shift in listOf(230, 235, 238)) {
+            val signal = Synth.noise(sr, 2.0, 0.0005)
+            Synth.mix(signal, Synth.tap(sr, 2000.0, 8.0, amplitude = 0.6), sr / 2 + shift)
+            assertEquals("shift $shift", 1, detectAll(signal).size)
+        }
     }
 
     @Test
