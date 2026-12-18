@@ -79,4 +79,7 @@
     <string name="voice_err_other">पहचान में गड़बड़ी</string>
     <string name="voice_stt_pack_hint">फ़ोन की सेटिंग में इस भाषा का ऑफ़लाइन वाक् पैक डाउनलोड करें (आमतौर पर भाषाएँ, वाक् या Google voice typing में)। यह एक बार की तैयारी है; उसके बाद पहचान हवाई जहाज़ मोड में भी चलती है।</string>
     <string name="voice_no_room">सहेजा नहीं गया: कोई कमरा चुना नहीं है। कमरे का नाम बोलें ("रसोई में सीलन") या पहले कमरा चुनें।</string>
+    <string name="voice_llm_importing">मॉडल फ़ाइल कॉपी हो रही है… %1$d%%</string>
+    <string name="voice_llm_import">मॉडल फ़ाइल इम्पोर्ट करें</string>
+    <string name="voice_llm_import_hint">या इसी फ़ोन पर huggingface.co/litert-community/Qwen3-0.6B से %1$s डाउनलोड करें (लगभग 340 MB, एक बार), फिर यहाँ इम्पोर्ट करें। ऐप इस्तेमाल से पहले फ़ाइल जाँचता है।</string>
 </resources>

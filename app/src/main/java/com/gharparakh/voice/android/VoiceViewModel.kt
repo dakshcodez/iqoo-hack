@@ -1,6 +1,7 @@
 package com.gharparakh.voice.android
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -40,6 +41,8 @@ sealed interface LlmStatus {
     /** Pack present and hash checked; [loadMs] is set once it has loaded in this session. */
     data class Ready(val hashMs: Long, val loadMs: Long? = null, val loading: Boolean = false) : LlmStatus
     data class Failed(val message: String) : LlmStatus
+    /** Copying a picked model file into the app's model folder; [percent] of the bytes so far. */
+    data class Importing(val percent: Int) : LlmStatus
 }
 
 enum class SaveOutcome { SAVED, SIGNED, FAILED }
@@ -100,6 +103,10 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
     private var inspectionId: String? = null
 
     init {
+        refreshPack()
+    }
+
+    private fun refreshPack() {
         viewModelScope.launch {
             val status = withContext(Dispatchers.IO) {
                 runCatching { ModelPackChecker.check(app) }.getOrElse { ModelPackStatus.Missing(it.message ?: "?") }
@@ -115,6 +122,51 @@ class VoiceViewModel(private val app: Application, private val container: AppCon
                     ModelPackStatus.Checking -> it
                 }
             }
+        }
+    }
+
+    /**
+     * Setup step, not part of the inspection: copies a model file the user downloaded on the phone
+     * into the model folder, then checks its SHA-256 like a pushed pack. A wrong file is deleted.
+     */
+    fun importPack(uri: Uri) {
+        if (_state.value.llm is LlmStatus.Importing) return
+        _state.update { it.copy(llm = LlmStatus.Importing(0), useLlm = false) }
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val target = VoiceLlmModel.packFile(app) ?: error("no external storage")
+                    target.parentFile?.mkdirs()
+                    val tmp = java.io.File(target.parentFile, target.name + ".part")
+                    val total = app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.takeIf { it > 0 }
+                    app.contentResolver.openInputStream(uri)!!.use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(1 shl 20)
+                            var copied = 0L
+                            var lastPct = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                copied += n
+                                val pct = total?.let { (copied * 100 / it).toInt().coerceIn(0, 99) } ?: 0
+                                if (pct != lastPct) { lastPct = pct; _state.update { it.copy(llm = LlmStatus.Importing(pct)) } }
+                            }
+                        }
+                    }
+                    if (target.exists()) target.delete()
+                    check(tmp.renameTo(target)) { "could not move the model file into place" }
+                    Log.i(LOG_TAG, "voice llm pack imported: ${target.length()} bytes")
+                    true
+                }.getOrElse { e ->
+                    Log.w(LOG_TAG, "voice llm pack import failed", e)
+                    _state.update { it.copy(llm = LlmStatus.Failed(e.message ?: e.javaClass.simpleName)) }
+                    false
+                }
+            }
+            if (!ok) return@launch
+            _state.update { it.copy(llm = LlmStatus.Checking) }
+            refreshPack()
         }
     }
 

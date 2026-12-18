@@ -80,4 +80,7 @@
     <string name="voice_err_other">recogniser error</string>
     <string name="voice_stt_pack_hint">Download the offline speech pack for this language in the phone\'s settings (usually under Languages, Speech or Google voice typing). That is a one-time setup; after it, recognition works in airplane mode.</string>
     <string name="voice_no_room">Not saved: no room is chosen. Name the room ("kitchen mein seelan") or pick one first.</string>
+    <string name="voice_llm_importing">Copying the model file… %1$d%%</string>
+    <string name="voice_llm_import">Import model file</string>
+    <string name="voice_llm_import_hint">Or download %1$s from huggingface.co/litert-community/Qwen3-0.6B on this phone (about 340 MB, one time), then import it here. The app checks the file before using it.</string>
 </resources>
