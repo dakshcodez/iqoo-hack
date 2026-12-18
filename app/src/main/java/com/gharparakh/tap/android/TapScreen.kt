@@ -99,6 +99,12 @@ fun TapPanel(
             Text(stringResource(R.string.tap_mic_silenced), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
         VerdictCard(state.spot, state.running)
+        if (state.spot?.inconsistent == true) {
+            Text(stringResource(R.string.tap_inconsistent), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        }
+        if (state.noisyRoom) {
+            Text(stringResource(R.string.tap_noisy_room), color = MaterialTheme.colorScheme.error)
+        }
         if (state.lastNotKnock) {
             Text(stringResource(R.string.tap_not_knock), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
