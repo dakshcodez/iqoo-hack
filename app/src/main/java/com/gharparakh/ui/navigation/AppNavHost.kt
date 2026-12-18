@@ -19,6 +19,8 @@ import com.gharparakh.inspect.ReviewScreen
 import com.gharparakh.inspect.RoomHubScreen
 import com.gharparakh.report.SignShareScreen
 import com.gharparakh.report.VerifierScreen
+import com.gharparakh.room3d.Room3dFeature
+import com.gharparakh.room3d.android.Room3dScreen
 import com.gharparakh.roomtag.RoomTagScanScreen
 import com.gharparakh.roomtag.RoomTagSheetScreen
 import com.gharparakh.tap.TapScreen
@@ -43,6 +45,8 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 @Serializable data class MeasureRoute(val inspectionId: String, val roomId: String)
 @Serializable data class VoiceRoute(val inspectionId: String, val roomId: String)
 @Serializable data class LiveScanRoute(val inspectionId: String, val roomId: String)
+/** Final-round 3D room capture (preview, behind [Room3dFeature]). */
+@Serializable data class Room3dRoute(val inspectionId: String, val roomId: String)
 @Serializable data class FindingRoute(val inspectionId: String, val findingId: String)
 /** [placeFindingId]: open to place that finding's pin; null to view the plan. */
 @Serializable data class FloorPlanRoute(val inspectionId: String, val placeFindingId: String? = null)
@@ -103,6 +107,7 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onOpenFinding = { findingId -> nav.navigate(FindingRoute(inspectionId, findingId)) },
                 onFloorPlan = { nav.navigate(FloorPlanRoute(inspectionId)) },
                 onFinish = { nav.navigate(ReviewRoute(inspectionId)) },
+                onRoom3d = if (Room3dFeature.enabled) { roomId -> nav.navigate(Room3dRoute(inspectionId, roomId)) } else null,
             )
         }
         composable<RoomTagScanRoute> { e ->
@@ -123,6 +128,11 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
         composable<MeasureRoute> { e -> e.toRoute<MeasureRoute>().let { MeasureScreen(it.inspectionId, it.roomId, back) } }
         composable<VoiceRoute> { e -> e.toRoute<VoiceRoute>().let { VoiceScreen(it.inspectionId, it.roomId, back) } }
         composable<LiveScanRoute> { e -> e.toRoute<LiveScanRoute>().let { LiveScanScreen(it.inspectionId, it.roomId, back) } }
+        composable<Room3dRoute> { e ->
+            e.toRoute<Room3dRoute>().let { r ->
+                Room3dScreen(r.inspectionId, r.roomId, back, onOpenFinding = { id -> nav.navigate(FindingRoute(r.inspectionId, id)) })
+            }
+        }
         composable<FindingRoute> { e ->
             e.toRoute<FindingRoute>().let { r ->
                 FindingScreen(r.inspectionId, r.findingId, back, onPlaceOnPlan = { nav.navigate(FloorPlanRoute(r.inspectionId, r.findingId)) })

@@ -7,6 +7,7 @@ import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.MediaFileStore
 import com.gharparakh.ml.ModelRegistry
 import com.gharparakh.report.ReportService
+import com.gharparakh.room3d.RoomGeometryStore
 import com.gharparakh.telemetry.Telemetry
 
 class App : Application() {
@@ -29,4 +30,6 @@ class AppContainer(app: Application) {
     val models = ModelRegistry(app)
     val telemetry = Telemetry(app)
     val reports = ReportService(app, inspections, mediaStore)
+    /** Final-round 3D room shapes, one JSON file per room. */
+    val roomGeometry = RoomGeometryStore(app.filesDir)
 }
