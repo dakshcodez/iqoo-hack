@@ -3,7 +3,7 @@
     <string name="photo_room_title">Room from a 360° photo</string>
     <string name="photo_room_concept">Built for the Final. Concept feature.</string>
     <string name="photo_room_pick">Pick a 360° photo</string>
-    <string name="photo_room_sample">Use sample room</string>
+    <string name="photo_room_sample">Or try a sample room:</string>
     <string name="photo_room_intro">Take a 360° photo from the middle of the room with the phone\'s panorama or a 360 camera. You tap a few points so the app learns the room\'s shape. It then checks the walls, floor and ceiling for cracks, damp and flaking paint and puts them on a 3D model.</string>
     <string name="photo_room_not_360">This photo is not 2:1, so it may not be a full 360° photo. The room shape will be wrong.</string>
     <string name="photo_room_ref_height">Height of the marked object (m)</string>
@@ -36,4 +36,7 @@
     <string name="photo_room_defect_row">%1$s %2$s · model score %3$d%%</string>
     <string name="photo_room_open">Room from a 360° photo (Final)</string>
     <string name="photo_room_open_desc">Make a 3D room from one 360° photo and mark defects on it</string>
+    <string name="photo_room_sample_en_suite">Clean bathroom (en suite)</string>
+    <string name="photo_room_sample_damp_bathroom">Damp, stripped bathroom</string>
+    <string name="photo_room_sample_old_room">Old room with cracked, flaking plaster</string>
 </resources>

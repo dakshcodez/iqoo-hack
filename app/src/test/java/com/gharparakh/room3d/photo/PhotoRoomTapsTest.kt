@@ -41,5 +41,21 @@ class PhotoRoomTapsTest {
         assertTrue(r.area in 2.0..8.0)
     }
 
+    @Test
+    fun theDampBathroomSampleBuilds() {
+        val r = PhotoRoomTaps.DAMP_BATHROOM.build().getOrThrow()
+        println("damp bathroom: ceiling %.2f m, camera %.2f m, area %.1f m2, walls %.1f m".format(r.ceilingHeight, r.cameraHeight, r.area, r.perimeter))
+        assertTrue(r.ceilingHeight in 2.4..3.8)
+        assertTrue(r.area in 4.0..25.0)
+    }
+
+    @Test
+    fun theOldRoomSampleBuilds() {
+        val r = PhotoRoomTaps.OLD_ROOM.build().getOrThrow()
+        println("old room: ceiling %.2f m, camera %.2f m, area %.1f m2, walls %.1f m".format(r.ceilingHeight, r.cameraHeight, r.area, r.perimeter))
+        assertTrue(r.ceilingHeight in 2.8..5.0)
+        assertTrue(r.area in 15.0..90.0)
+    }
+
     private fun PhotoRoomTaps.tap(p: Pair<Float, Float>) = tap(p.first, p.second)
 }

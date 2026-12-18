@@ -111,9 +111,9 @@ class PhotoRoomViewModel(app: Application) : AndroidViewModel(app) {
         setPhoto(bmp, PhotoRoomTaps())
     }
 
-    fun loadSample() = viewModelScope.launch {
-        val bmp = withContext(Dispatchers.IO) { decode { getApplication<Application>().assets.open(SAMPLE_ASSET) } }
-        setPhoto(bmp, PhotoRoomTaps.SAMPLE)
+    fun loadSample(sample: PhotoRoomSample) = viewModelScope.launch {
+        val bmp = withContext(Dispatchers.IO) { decode { getApplication<Application>().assets.open(sample.asset) } }
+        setPhoto(bmp, sample.taps)
     }
 
     private fun setPhoto(bmp: Bitmap?, taps: PhotoRoomTaps) {
@@ -179,9 +179,13 @@ class PhotoRoomViewModel(app: Application) : AndroidViewModel(app) {
         open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
     }.getOrNull()
 
-    companion object {
-        const val SAMPLE_ASSET = "samples/en_suite_360.jpg"
-    }
+}
+
+/** Bundled CC0 360 photos (Poly Haven) with their taps already placed, so a demo builds in one tap. */
+enum class PhotoRoomSample(val asset: String, val label: Int, val taps: PhotoRoomTaps) {
+    EN_SUITE("samples/en_suite_360.jpg", R.string.photo_room_sample_en_suite, PhotoRoomTaps.SAMPLE),
+    DAMP_BATHROOM("samples/damp_bathroom_360.jpg", R.string.photo_room_sample_damp_bathroom, PhotoRoomTaps.DAMP_BATHROOM),
+    OLD_ROOM("samples/old_room_360.jpg", R.string.photo_room_sample_old_room, PhotoRoomTaps.OLD_ROOM),
 }
 
 /** Colour per defect class, the same hues as the floor plan pins. */
@@ -202,11 +206,12 @@ fun PhotoRoomScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.photo_room_concept), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.weight(1f).heightIn(min = 56.dp)) {
-                    Text(stringResource(R.string.photo_room_pick))
-                }
-                OutlinedButton(vm::loadSample, Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.photo_room_sample)) }
+            Button({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.photo_room_pick))
+            }
+            Text(stringResource(R.string.photo_room_sample), style = MaterialTheme.typography.labelLarge)
+            PhotoRoomSample.entries.forEach { sample ->
+                OutlinedButton({ vm.loadSample(sample) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(sample.label)) }
             }
             val photo = s.photo
             if (photo == null) {

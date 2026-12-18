@@ -3,7 +3,7 @@
     <string name="photo_room_title">360° फ़ोटो से कमरा</string>
     <string name="photo_room_concept">फ़ाइनल के लिए बनाया गया। कॉन्सेप्ट फ़ीचर।</string>
     <string name="photo_room_pick">360° फ़ोटो चुनें</string>
-    <string name="photo_room_sample">नमूना कमरा इस्तेमाल करें</string>
+    <string name="photo_room_sample">या कोई नमूना कमरा आज़माएँ:</string>
     <string name="photo_room_intro">कमरे के बीच से फ़ोन के पैनोरमा या 360 कैमरे से 360° फ़ोटो लें। आप कुछ बिंदुओं पर टैप करते हैं ताकि ऐप कमरे का आकार समझ सके। फिर यह दीवारों, फ़र्श और छत पर दरारें, सीलन और उखड़ता पेंट जाँचकर उन्हें 3D मॉडल पर दिखाता है।</string>
     <string name="photo_room_not_360">यह फ़ोटो 2:1 नहीं है, इसलिए शायद पूरी 360° फ़ोटो नहीं है। कमरे का आकार गलत आएगा।</string>
     <string name="photo_room_ref_height">चिह्नित चीज़ की ऊँचाई (मी)</string>
@@ -36,4 +36,7 @@
     <string name="photo_room_defect_row">%1$s %2$s · मॉडल स्कोर %3$d%%</string>
     <string name="photo_room_open">360° फ़ोटो से कमरा (फ़ाइनल)</string>
     <string name="photo_room_open_desc">एक 360° फ़ोटो से 3D कमरा बनाएँ और उस पर खराबियाँ दिखाएँ</string>
+    <string name="photo_room_sample_en_suite">साफ़ बाथरूम (एन-सुइट)</string>
+    <string name="photo_room_sample_damp_bathroom">सीलन वाला, उखड़ा बाथरूम</string>
+    <string name="photo_room_sample_old_room">दरार और उखड़े प्लास्टर वाला पुराना कमरा</string>
 </resources>
