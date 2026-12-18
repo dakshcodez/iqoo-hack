@@ -281,6 +281,21 @@ Setup: release arm64 APK from `main` after PRs #16 to #18, installed with `adb i
 Result: the screen showed the on-device recogniser as available. The pack check passed and the model loaded in 3,767 ms on the CPU. "big crack on the kitchen wall near the window": generation 25,800 ms, 29,597 ms from Understand to the result, parsed as Crack in the Kitchen on the wall with the full sentence as the note; saved. "bathroom ka nal tapak raha hai" with the model already loaded: generation 22,527 ms, 22,543 ms in all, parsed as Other in Bathroom 1, note "nal tapak raha hai"; saved.
 Notes / failures: two runs, not an average. The second sentence is one of the prompt's own examples, so it shows the path works, not that the model understands Hinglish. 22 to 30 s per command is too slow to use while walking a flat; the keyword parser (14 ms on the emulator) stays the default answer and the LLM is the slower second opinion. The iQOO Z10 (Snapdragon 7s Gen 3) is still to measure.
 
+### VoiceGuide: keyword parser on a blind set written before the tuning (2026-12-18, laptop, Prakartii)
+Setup: two sets of typed utterances **that we wrote ourselves**, not recorded from users and not passed through a speech recogniser. Both imitate a buyer walking a new flat: English, Hinglish in Latin script and Devanagari Hindi, with filler ("umm", "haan", "dekho"), speech-engine slips we expect ("seal in" for seelan, "dump" for damp, "too" for two, numbers as words), commands (room changes, photo, tap mode, summary, finish, undo), negations, rooms the flat does not have, and sentences with two or three defects. Context: the app's six default rooms, current room Living room. A row passes only if the intent, finding type(s), room and surface all match (`VoiceEvalSet`; for a sentence with several defects, the set of types heard must match and the surface is not scored).
+- `app/src/test/resources/voice/blind_v1.tsv`, 217 rows (91 English, 78 Hinglish, 48 Devanagari), frozen and committed (d78abd4) before any parser change. `BlindEvalTest` prints totals only, so its failing rows were not seen while tuning. It was measured twice: the baseline, and once at the end.
+- `app/src/test/resources/voice/dev_v1.tsv`, 214 rows written separately with different wording. All tuning was done against its failures (`DevEvalTest` prints them).
+`./gradlew testDebugUnitTest`, JVM only.
+Result:
+| Set | Before | After |
+| --- | --- | --- |
+| blind_v1, exact | 175 / 217 (80.6%) | 208 / 217 (95.9%) |
+| blind_v1, intent only | 179 / 217 | 210 / 217 |
+| dev_v1, exact (tuned on) | 145 / 208 | 214 / 214 (6 rows added during tuning) |
+
+Blind after, by language: English 85 / 91, Hinglish 77 / 78, Devanagari 46 / 48. By intent: add_finding 133 / 142; none (negated, undo, unknown or ambiguous room) 30 / 30; set_room 18 / 18; every command 27 / 27. All 223 JVM tests pass.
+Notes / failures: 95.9% is an upper bound, not an accuracy figure for real use. The same two people wrote the blind set, the dev set and the fixes, so the blind set is held out from tuning but not independent of us: our phrasing habits are in both. Real speech through the on-device recogniser, and other people's wording, are still to measure on the phones. The 9 blind failures after the change, listed once after the final measurement and not fixed: water "collecting in the corner of the balcony" read as a room change; "edges ... don't match, one is higher", "the door rubs against the floor", "the finish on the door is bad" (five words between finish and bad, above the 3-word gap), "darwaza theek se band nahi ho raha", "फर्श समतल नहीं है" and "टाइल्स के बीच ग्राउट नहीं है" not understood; "the toilet is leaking from the bottom" read as damp (toilet is a room word, not a fixture, in the glossary); "broken tile near the shower" read as Other. That last row's label (crack) contradicts the team's existing rule that a broken tile is a finish defect (`KeywordParserTest`), so it would fail either way; the rule was kept and the frozen file was not edited. The LLM path was changed (see DECISIONS.md) but its accuracy was not measured: it can only be measured on a phone.
+
 ## Live Scan
 
 ### Live Scan: first run (2026-12-17, Android emulator sdk_gphone64_x86_64, Prakartii)
