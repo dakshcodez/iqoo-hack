@@ -43,7 +43,7 @@ object Plan3DColors {
     val Floor = Color(0xFFE6D8C3)
     val FloorFindings = Color(0xFFF1C9B4)
     val FloorHighlight = Color(0xFFBFE0DA)
-    val Glass = Color(0x40FFFFFF)
+    val Glass = Color(0x66FFFFFF)
     val Edge = Color(0xFF8A5A44)
     val Label = Color(0xFF3B2A20)
 }

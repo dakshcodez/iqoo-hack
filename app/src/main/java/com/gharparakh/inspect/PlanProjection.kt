@@ -33,7 +33,7 @@ class PlanProjection(
     private val centreZ = 0.5f
     /** Camera distance in plan units: enough for mild perspective without distortion. */
     private val distance = 2.6f * maxOf(aspect, 1f)
-    private val scale = minOf(viewWidth, viewHeight * 1.25f) * 0.95f * zoom / maxOf(aspect, 1f)
+    private val scale = minOf(viewWidth, viewHeight * 1.25f) * 0.78f * zoom / maxOf(aspect, 1f)
 
     /** World point to screen. */
     fun project(x: Float, y: Float, z: Float): P {
