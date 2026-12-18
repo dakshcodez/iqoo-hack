@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- TapSound strings. Kept in their own file so the shared strings.xml stays conflict-free. -->
 <resources>
-    <string name="tap_hint">Tap the tile or wall with a coin about once a second. Three taps on one spot give a steadier result.</string>
+    <string name="tap_hint">Tap the tile or wall with a coin about once a second. Three to five taps on one spot give a steadier result.</string>
     <string name="tap_new_spot">New spot</string>
     <string name="tap_save_finding">Save as finding</string>
     <string name="tap_saved">Saved</string>
@@ -38,4 +38,6 @@
     <string name="tap_mic_silenced">The microphone is being used by another app (a call or voice note?). Tap results are paused until it is free.</string>
     <string name="tap_clipped">That tap was too loud and the microphone clipped, so it was not counted. Tap more gently or hold the phone a little further away.</string>
     <string name="tap_not_knock">That did not sound like a knock (the sound rose slowly, like a hand moving on the phone), so it was not counted. Hold the phone still and knock once, sharply.</string>
+    <string name="tap_inconsistent">The taps at this spot disagree (some sound hollow, some solid), so there is no verdict yet. Tap the same spot a few more times. If you moved, press New spot.</string>
+    <string name="tap_noisy_room">The room is noisy in bursts (talking, traffic?). Knocks can be missed or miscounted; tap when it is quieter.</string>
 </resources>

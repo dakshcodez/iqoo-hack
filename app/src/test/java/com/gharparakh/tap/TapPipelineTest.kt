@@ -32,7 +32,7 @@ class TapPipelineTest {
             assertEquals((sr * 0.010).toInt() + (sr * 0.200).toInt(), it.window.samples.size)
             assertEquals(TapVerdict.HOLLOW, it.tap.verdict)
         }
-        assertEquals(3, events.last().spot.tapCount)
+        assertEquals(4, events.last().spot.tapCount)
     }
 
     @Test

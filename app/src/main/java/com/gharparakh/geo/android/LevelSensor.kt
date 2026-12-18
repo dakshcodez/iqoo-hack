@@ -8,9 +8,16 @@ import android.hardware.SensorManager
 import com.gharparakh.geo.Level
 import com.gharparakh.geo.LowPass3
 import com.gharparakh.geo.RateMeter
+import com.gharparakh.geo.SteadyGravity
 
-/** Filtered gravity in the sensor frame plus what the phone gave us. */
-data class GravityReading(val x: Double, val y: Double, val z: Double, val sensor: String, val rateHz: Double)
+/**
+ * Filtered gravity in the sensor frame plus what the phone gave us. [steady] is the mean over
+ * the last second when the phone was held still (null while it moves); recorded values use it.
+ */
+data class GravityReading(
+    val x: Double, val y: Double, val z: Double, val sensor: String, val rateHz: Double,
+    val steady: DoubleArray? = null,
+)
 
 /**
  * Gravity for the bubble level (ARCHITECTURE.md 5.6): from TYPE_ROTATION_VECTOR (fused
@@ -30,12 +37,14 @@ class LevelSensor(context: Context, private val onReading: (GravityReading) -> U
         else -> "accelerometer"
     }
     private val rate = RateMeter()
+    private val steady = SteadyGravity()
 
     val available: Boolean get() = sensor != null
 
     fun start() {
         filter.reset()
         rate.reset()
+        steady.reset()
         sensor?.let { sm?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
@@ -51,8 +60,9 @@ class LevelSensor(context: Context, private val onReading: (GravityReading) -> U
             doubleArrayOf(e.values[0].toDouble(), e.values[1].toDouble(), e.values[2].toDouble())
         }
         val v = filter.update(g[0], g[1], g[2], e.timestamp)
+        steady.add(g[0], g[1], g[2], e.timestamp)
         rate.onEvent(e.timestamp)
-        onReading(GravityReading(v[0], v[1], v[2], sourceName, rate.rateHz))
+        onReading(GravityReading(v[0], v[1], v[2], sourceName, rate.rateHz, steady.steady()))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

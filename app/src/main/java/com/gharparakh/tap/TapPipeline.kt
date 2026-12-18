@@ -82,7 +82,7 @@ object TapKnockGate {
 class TapPipeline(
     var classifier: TapClassifier,
     onsetConfig: OnsetConfig = OnsetConfig(),
-    tapsPerSpot: Int = 3,
+    tapsPerSpot: Int = SpotAccumulator.DEFAULT_TAPS,
 ) {
     val segmenter = TapSegmenter(onsetConfig)
     private val extractor = TapFeatureExtractor(onsetConfig.sampleRate)

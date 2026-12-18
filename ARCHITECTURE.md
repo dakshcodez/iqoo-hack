@@ -104,20 +104,21 @@ Sensor and audio sessions are tied to the screen lifecycle, started in `onResume
 Pure logic lives in `tap/` and `tap/dsp/` (JVM-tested); Android parts (capture, haptics, view model, screen) live in `tap/android/`.
 
 1. **Capture** (`AudioCapture`): `AudioRecord` at 48 kHz mono PCM16 (falling back to 44.1 kHz), from `UNPROCESSED` when the phone reports support, else `VOICE_RECOGNITION`, else `MIC`. It runs on its own thread at `THREAD_PRIORITY_URGENT_AUDIO` and hands 10 ms blocks to one coroutine on `Dispatchers.Default`. Blocks are dropped rather than queued if processing falls behind.
-2. **Onset** (`OnsetDetector`, `TapSegmenter`): RMS energy in 5 ms frames against a running-median noise floor over the last second. An onset needs 15 dB above the floor and -55 dBFS absolute, with a 250 ms debounce and a 50 ms re-arm (the energy must stay below the threshold that long before another onset, so the beat of a ringing hollow tile cannot count one knock twice), refined to the first sample at 30% of the frame peak. A 2 s ring buffer gives a window from 10 ms before the onset to 200 ms after. Thresholds are UNVERIFIED until tuned on iQOO recordings.
-3. **Features** (`tapfeat-v2`, 42 values, `TapFeatures`):
+2. **Onset** (`OnsetDetector`, `TapSegmenter`): RMS energy in 5 ms frames against a running-median noise floor over the last second. An onset needs 15 dB above the floor, 6 dB above the 90th percentile of the background (the 300 ms after each onset left out), and -55 dBFS absolute, with a 250 ms debounce and a 50 ms re-arm (the energy must stay below the threshold that long before another onset, so the beat of a ringing hollow tile cannot count one knock twice), refined to the first sample at 30% of the frame peak. A frame 10 dB above every frame since the last onset (from 20 ms after it) starts a new onset even inside the debounce, so a weak false trigger cannot hide a knock. A 2 s ring buffer gives a window from 10 ms before the onset to 200 ms after. Thresholds are UNVERIFIED until tuned on iQOO recordings.
+3. **Features** (`tapfeat-v3`, 46 values, `TapFeatures`):
    - level: peak and RMS in dBFS
    - ringing: `decay_ms` (envelope peak to 20 dB below, 2 ms hops) and `ring_ratio_db` (energy in 50–200 ms over 0–50 ms)
    - spectrum: centroid, 85% rolloff, dominant frequency, zero crossings per second, 8 log-spaced band shares (100 Hz to 16 kHz)
    - 13 MFCCs of the first 50 ms (mel bands 20 Hz to 16 kHz, energy normalised by sample rate), and 13 deltas (later part minus early part)
+   - attack (first 20 ms): share of energy from 50 Hz to 1 kHz and the spectral centroid; the Q of the dominant peak; the centroid shift from the first 50 ms to the rest, in octaves (DECISIONS.md, 2026-12-18)
 
    Every feature is defined in Hz, ms or dB, never per sample, so 44.1 kHz and 48 kHz audio give the same values (`TapFeaturesTest`).
 
    The same features are implemented in Python in `ml/tap/features.py`. A parity test on a shared WAV fixture keeps the two within 1e-6, so a model trained in Python reads the same numbers on the phone.
 4. **Classifier, in two tiers** (`TapModelStore` picks one at start):
    - `RuleClassifier` (fallback, built first): log-odds from decay time and dominant frequency. Its default thresholds are a physical guess, shown in the app as "uncalibrated"; `assets/models/tap-rule.txt` replaces them once fitted on our recordings.
-   - `LogisticTapClassifier`: logistic regression on the standardised features, trained by `ml/tap/train.py` with splits grouped by spot, and shipped as a plain-text file (`assets/models/tap-logreg.txt`). It refuses a file trained on a different feature version. Used whenever the file exists.
-5. **Decision:** `p >= 0.70` gives Hollow, `p <= 0.30` gives Solid, anything else is Uncertain. The spot result is the median of the last 3 taps; "New spot" clears it. A tap with 3 or more samples at |x| >= 0.99 has clipped the microphone: it is shown as Uncertain with a "tap more gently" message, left out of the spot median, and not saved in collection mode (`dataset.py` skips it too).
+   - `LogisticTapClassifier`: logistic regression on the standardised features (all of them, or only the 6 physics cues, whichever did better on held-out spots), trained by `ml/tap/train.py` with splits grouped by spot, and shipped as a plain-text file (`assets/models/tap-logreg.txt`). It refuses a file trained on a different feature version. Used whenever the file exists.
+5. **Decision:** `p >= 0.70` gives Hollow, `p <= 0.30` gives Solid, anything else is Uncertain. The spot result is the median of the last 5 taps; "New spot" clears it. If some of those taps say hollow and some solid, with the smaller side more than a quarter of them, the spot is Uncertain and the screen asks for more taps. When the background is bursty (90th percentile 6 dB or more over the median), the screen warns that knocks may be missed or miscounted. A tap with 3 or more samples at |x| >= 0.99 has clipped the microphone: it is shown as Uncertain with a "tap more gently" message, left out of the spot median, and not saved in collection mode (`dataset.py` skips it too).
 6. **Feedback:** a short tick on each detected tap and a double pulse for a hollow spot (composition primitives where supported).
 7. **Saving:** a hollow or uncertain spot becomes a `HOLLOW_TILE` finding with confidence p(hollow), the model name and version, and the last tap's 210 ms window as WAV evidence. Solid spots are not saved.
 
@@ -260,8 +261,9 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
   - whisper.cpp tiny or base multilingual via JNI
   - Android's on-device `SpeechRecognizer` where offline packs exist
 - **Intent parsing:**
-  - `KeywordParser`, built first: a glossary of rooms, surfaces, defect types and commands in English, Hindi and Hinglish.
-  - `LlmParser`: a small instruction model (~0.5–1.5B, 4-bit) via LiteRT-LM/MediaPipe or llama.cpp, prompted to output **JSON only**. It is validated against the schema, retried once, then falls back to `KeywordParser`. It may only use values present in the transcript or app state.
+  - `KeywordParser`, built first: a glossary of rooms, surfaces, defect types and commands in English, Hindi and Hinglish. Phrases may have a short gap ("inspection .. khatam"), and longer Latin-script words match a near spelling. When it cannot act it says why: nothing heard, not understood, negated ("no crack"), an undo request (voice cannot take a finding back), a room this flat does not have, or a room that could be either of two.
+  - `LlmParser`: a small instruction model (~0.5–1.5B, 4-bit) via LiteRT-LM/MediaPipe or llama.cpp, prompted to output **JSON only**. It is validated against the schema, retried once, then falls back to `KeywordParser`. It may only use values present in the transcript or app state. It is not asked at all when the keyword parser has already settled that nothing should happen (negated, undo, unknown or ambiguous room).
+  - Accuracy is measured on the JVM against two sets we wrote: `dev_v1.tsv` (tuned on) and `blind_v1.tsv` (frozen before the tuning). See `docs/validation.md`.
 - **Intents:** `add_finding`, `set_room`, `start_tap_mode`, `capture_photo`, `finish_inspection`, `read_summary`.
 - **Report summary:** drafted from structured findings, never raw transcripts, in Hindi or English. A template is the fallback. The user confirms the draft before it goes into `report.json`.
 - **Latency budget:** speech-to-text under 2 s and parsing under 3 s for a short utterance. Measured results go in `docs/validation.md`.
@@ -270,14 +272,15 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
 
 In review in PR #3; this describes that branch. Pure maths in `geo/` (JVM-tested), sensors and screens in `geo/android/`. No OpenCV: the homography, marker detector, distance transform and thinning are our own Kotlin.
 
-- **Level:** gravity from `TYPE_ROTATION_VECTOR`, falling back to `TYPE_GRAVITY` and then the raw accelerometer, low-pass filtered and drawn as a bubble level. The measured sensor rate is shown, never assumed. Wall mode (phone back flat on the wall) and floor mode.
+- **Level:** gravity from `TYPE_ROTATION_VECTOR`, falling back to `TYPE_GRAVITY` and then the raw accelerometer, low-pass filtered and drawn as a bubble level. The numbers, wall points and saves use the mean gravity of the last second, and only when the phone was still for it (`SteadyGravity`). The measured sensor rate is shown, never assumed. Wall mode (phone back flat on the wall) and floor mode.
 - **Flatness (screening):** in wall mode the user adds the wall's lean at several points; the app reports the spread in degrees and approximate mm per metre.
 - **Findings:** tilt and flatness save as `UNEVEN_SURFACE` with a `TILT` or `FLATNESS` measurement. Their range is not calibrated yet, so low equals high and the method says so.
 - **Crack width** on a still photo from the camera app or the photo picker:
   1. **Scale reference** in the same plane as the crack: a bank card (ID-1, 85.60 × 53.98 mm) or our printed 50 mm square (`docs/print/geo-marker-50mm.svg`). The printed square is found automatically (Otsu threshold and corner search in `MarkerDetector`); otherwise the user taps the four corners.
-  2. A 4-point homography rectifies the plane at 10 px per mm.
-  3. **Width:** the user taps the two edges of the crack (`two-point-v1`). The app also measures automatically around that spot on the rectified patch: threshold, Euclidean distance transform and Zhang-Suen thinning give max and median width (`mask-edt-v1`).
-  4. **Range:** tap or ±1 px error in mm, plus a corner-error term over the reference's size in the photo, plus a 5% non-planarity allowance (UNVERIFIED).
+  2. **Corner snapping** (`EdgeRefine`): along the middle 70% of each side the strongest edge step is found to sub-pixel precision, a robust line is fitted per side, and the corners are where the lines meet. The edge steps also give the photo's blur. If the edges are unclear, the raw taps are used with a larger corner error.
+  3. A 4-point homography maps the photo to the wall plane in mm.
+  4. **Width** (`crack-profile-v1`, `CrackProfile`): the user taps the two edges of the crack. Around that spot a patch of the wall is resampled in true mm; a black top-hat finds the crack; at up to 15 points along its centreline the luma profile perpendicular to the local direction gives the full width at half depth, corrected for the blur measured on the card's edges. The width is the median over the sections. The tapped width (`two-point-v2`) is the fallback.
+  5. **Range:** the FWHM's and the blur's uncertainty carried through the blur correction (so a hairline near the photo's resolution gets a wide range), plus the reference's corner error over its size in the photo, plus a 5% non-planarity allowance (UNVERIFIED). Constants calibrated on synthetic photos (docs/validation.md). A crack thinner than one photo pixel is flagged, and the app says to treat it as under the range's upper end.
   - The result saves as a `CRACK` finding with a `CRACK_WIDTH` measurement and the original photo as evidence.
   - The minimum reliable width is found by testing printed lines.
 
@@ -364,7 +367,7 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | --- | --- |
 | DSP, features, classifiers | JVM unit tests on synthetic taps, plus a Kotlin/Python feature parity test on a shared WAV fixture in `app/src/test/resources/tap/`. Recorded taps are added as fixtures once collected |
 | Vision logic | JVM tests: tile grid and merging, busy-texture rule, smoothing, damp rule, surface / glass / exposure gates, scene summary |
-| GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, crack width on a drawn card and crack |
+| GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, corner snapping, crack width on a drawn card and crack; a crack-width benchmark that renders card or marker photos at random poses (`CrackWidthBenchmarkTest`); level readings under simulated sensor noise (`LevelNoiseTest`) |
 | QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching; wrong-room safety (foreign, damaged and other-flat codes, a neighbouring tag in view); `QrDecodeBenchmark` on synthetic camera frames, run on demand |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |

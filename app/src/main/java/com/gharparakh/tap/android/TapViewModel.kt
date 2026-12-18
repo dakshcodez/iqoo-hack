@@ -60,6 +60,8 @@ data class TapUiState(
     val capture: CaptureInfo? = null,
     val levelDbfs: Double = Double.NEGATIVE_INFINITY,
     val noiseFloorDbfs: Double = Double.NEGATIVE_INFINITY,
+    /** The background is loud in bursts (see [NOISY_SPREAD_DB]): knocks may be missed or miscounted. */
+    val noisyRoom: Boolean = false,
     val lastTap: TapResult? = null,
     /** The last tap clipped the microphone and was not counted. */
     val lastClipped: Boolean = false,
@@ -84,6 +86,13 @@ data class TapUiState(
     /** Result of the last save; cleared when a new tap arrives or a new spot starts. */
     val saveOutcome: SaveOutcome? = null,
 )
+
+/**
+ * The busy level sits this many dB over the noise floor in a noisy-in-bursts room. On synthetic
+ * noise (ml/tap/synth_physics.py) a fan or traffic gave 1 to 3 dB and speech-like babble 7 to 41,
+ * median 11 to 13. UNVERIFIED on a real room.
+ */
+const val NOISY_SPREAD_DB = 6.0
 
 /** What happened to a save. SIGNED: the inspection is already signed and cannot take findings. */
 enum class SaveOutcome { SAVED, SIGNED, FAILED }
@@ -222,6 +231,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             var next = st.copy(
                 levelDbfs = det.lastFrameDbfs,
                 noiseFloorDbfs = det.noiseFloorDbfs,
+                noisyRoom = det.noiseSpreadDb >= NOISY_SPREAD_DB,
                 spectrogramVersion = spectrogram.written,
             )
             if (latest != null) {

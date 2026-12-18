@@ -71,10 +71,16 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
     WhileResumed(Unit, start = sensor::start, stop = sensor::stop)
 
     val g = reading
-    val tilt: Tilt? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z) else Level.flat(it.x, it.y, it.z) }
+    // The bubble follows the low-passed value; the numbers, points and saves use the mean of the
+    // last still second when there is one, which is steadier (docs/validation.md).
+    val still = g?.steady
+    val v = still ?: g?.let { doubleArrayOf(it.x, it.y, it.z) }
+    val bubbleTilt: Tilt? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z) else Level.flat(it.x, it.y, it.z) }
+    val tilt: Tilt? = v?.let { if (wallMode) Level.onWall(it[0], it[1], it[2]) else Level.flat(it[0], it[1], it[2]) }
     // Wall: how far the wall leans out of plumb. Floor: the full slope, combining both axes.
-    val main: Double? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z).pitchDeg else Level.floorSlopeDeg(it.x, it.y, it.z) }
+    val main: Double? = v?.let { if (wallMode) Level.onWall(it[0], it[1], it[2]).pitchDeg else Level.floorSlopeDeg(it[0], it[1], it[2]) }
     val onSurface = main != null && abs(main) <= MAX_ON_SURFACE_DEG
+    val canRecord = onSurface && still != null
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.geo_level_title), style = MaterialTheme.typography.headlineMedium)
@@ -88,7 +94,7 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
         }
         Text(stringResource(if (wallMode) R.string.geo_wall_hint else R.string.geo_floor_hint), style = MaterialTheme.typography.bodyMedium)
 
-        Bubble(tilt, Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
+        Bubble(bubbleTilt, Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
 
         if (tilt != null && main != null) {
             val t = tilt
@@ -99,12 +105,13 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
                 Text(stringResource(R.string.geo_not_on_surface, abs(main)), fontSize = 22.sp, color = MaterialTheme.colorScheme.error)
             }
             Text(stringResource(R.string.geo_tilt_axes, t.pitchDeg, t.rollDeg), style = MaterialTheme.typography.bodySmall)
+            if (onSurface && still == null) Text(stringResource(R.string.geo_hold_still), style = MaterialTheme.typography.bodySmall)
         }
 
         if (wallMode) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { tilt?.let { flatness.add(it.pitchDeg); points = flatness.points.size } },
-                    enabled = onSurface, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text(stringResource(R.string.geo_add_point), fontSize = 18.sp) }
+                    enabled = canRecord, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text(stringResource(R.string.geo_add_point), fontSize = 18.sp) }
                 OutlinedButton(onClick = { flatness.clear(); points = 0; savedAtPoints = -1 }, Modifier.weight(1f).heightIn(min = 64.dp)) {
                     Text(stringResource(R.string.geo_clear_points))
                 }
@@ -124,9 +131,9 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastTiltSaveMs < 1500) return@Button
                 lastTiltSaveMs = now
-                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g.sensor))
+                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: ""))
             },
-                enabled = onSurface, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
+                enabled = canRecord, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
         }
         g?.let { Text(stringResource(R.string.geo_sensor_info, it.sensor, it.rateHz), style = MaterialTheme.typography.bodySmall) }
         Text(stringResource(R.string.geo_level_limits), style = MaterialTheme.typography.bodySmall)

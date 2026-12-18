@@ -32,12 +32,16 @@ class TapFeatures(val values: DoubleArray) {
     val rolloffHz get() = values[5]
     val dominantHz get() = values[6]
     val zeroCrossingsPerSecond get() = values[7]
+    val attackLowDb get() = values[index("attack_low_db")]
+    val attackCentroidHz get() = values[index("attack_centroid_hz")]
+    val peakQ get() = values[index("peak_q")]
+    val centroidShiftOct get() = values[index("centroid_shift_oct")]
 
     override fun toString(): String =
         NAMES.zip(values.toList()).joinToString(prefix = "TapFeatures(", postfix = ")") { (n, v) -> "$n=${"%.3f".format(v)}" }
 
     companion object {
-        const val VERSION = "tapfeat-v2"
+        const val VERSION = "tapfeat-v3"
         const val BAND_COUNT = 8
         const val MFCC_COUNT = 13
 
@@ -46,6 +50,7 @@ class TapFeatures(val values: DoubleArray) {
             for (i in 0 until BAND_COUNT) add("band$i")
             for (i in 0 until MFCC_COUNT) add("mfcc$i")
             for (i in 0 until MFCC_COUNT) add("dmfcc$i")
+            addAll(listOf("attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"))
         }
 
         private val indexByName = NAMES.withIndex().associate { (i, n) -> n to i }
@@ -69,6 +74,14 @@ class TapFeatures(val values: DoubleArray) {
  * - mfcc0..12: MFCCs (40 HTK mel bands from 20 Hz to min(16 kHz, Nyquist), band energy divided by
  *   sampleRate * nfft so it does not depend on the sample rate, natural log, orthonormal DCT-II)
  *   of the early part (0..50 ms). dmfcc0..12: MFCCs of the late part (50..200 ms) minus the early ones.
+ * - Added in tapfeat-v3, from the tap-test literature (DECISIONS.md, 2026-12-18):
+ *   - attack_low_db: share of the power from 50 Hz to 1 kHz in the first 20 ms, in dB. A void
+ *     softens the contact and lowers the plate modes, so more of the attack sits below 1 kHz. The
+ *     first 20 ms, not the whole window, because later the room's reverb and noise take over.
+ *   - attack_centroid_hz: spectral centroid (magnitudes) of the first 20 ms.
+ *   - peak_q: dominant frequency over the half-power bandwidth of its peak (interpolated between
+ *     bins, at least one bin wide). A lightly damped plate over a void rings with a sharp peak.
+ *   - centroid_shift_oct: log2((centroid of 50..200 ms + 1) / (centroid of 0..50 ms + 1)).
  */
 class TapFeatureExtractor(val sampleRate: Int) {
     private val ffts = HashMap<Int, Fft>()
@@ -145,6 +158,23 @@ class TapFeatureExtractor(val sampleRate: Int) {
             v[base + i] = mEarly[i]
             v[base + TapFeatures.MFCC_COUNT + i] = mLate[i] - mEarly[i]
         }
+
+        val i = base + 2 * TapFeatures.MFCC_COUNT
+        val attack = postOnset.copyOfRange(0, min(postOnset.size, samplesFor(ATTACK_MS)))
+        val (pa, binA) = spectrum(attack)
+        var low = 0.0
+        var all = 0.0
+        for (k in pa.indices) {
+            val f = k * binA
+            if (f >= DOMINANT_MIN_HZ && f < LOW_HZ) low += pa[k]
+            all += pa[k]
+        }
+        v[i] = db10(low / (all + EPS) + EPS)
+        v[i + 1] = centroid(pa, binA)
+        v[i + 2] = peakQ(power, binHz)
+        val cEarly = spectrum(early).let { (p, b) -> centroid(p, b) }
+        val cLate = if (late.isNotEmpty()) spectrum(late).let { (p, b) -> centroid(p, b) } else cEarly
+        v[i + 3] = ln((cLate + 1.0) / (cEarly + 1.0)) / ln(2.0)
         return TapFeatures(v)
     }
 
@@ -163,6 +193,40 @@ class TapFeatureExtractor(val sampleRate: Int) {
         var end = hops
         for (h in peakIdx + 1 until hops) if (env[h] <= target) { end = h; break }
         return (end - peakIdx) * hop * 1000.0 / sampleRate
+    }
+
+    /** Hann-windowed power spectrum of [x], zero-padded to a power of two, and its bin width in Hz. */
+    private fun spectrum(x: FloatArray): Pair<DoubleArray, Double> {
+        val nfft = Fft.nextPowerOfTwo(max(x.size, 2))
+        return fft(nfft).powerSpectrum(x, window(x.size)) to sampleRate.toDouble() / nfft
+    }
+
+    private fun centroid(p: DoubleArray, binHz: Double): Double {
+        var magSum = 0.0
+        var weighted = 0.0
+        for (k in p.indices) {
+            val m = sqrt(p[k])
+            magSum += m
+            weighted += m * k * binHz
+        }
+        return if (magSum > 0) weighted / magSum else 0.0
+    }
+
+    /** Dominant peak frequency over its half-power bandwidth, as features.peak_q in Python. */
+    internal fun peakQ(p: DoubleArray, binHz: Double): Double {
+        val minK = kotlin.math.ceil(DOMINANT_MIN_HZ / binHz).toInt()
+        var k0 = minK
+        for (k in minK until p.size) if (p[k] > p[k0]) k0 = k
+        val half = p[k0] / 2.0
+        if (half <= 0.0) return 0.0
+        var k = k0
+        while (k > minK && p[k - 1] > half) k--
+        val left = if (k > minK) (k - 1) + (half - p[k - 1]) / (p[k] - p[k - 1]) else minK.toDouble()
+        k = k0
+        while (k < p.size - 1 && p[k + 1] > half) k++
+        val right = if (k < p.size - 1) k + (p[k] - half) / (p[k] - p[k + 1]) else (p.size - 1).toDouble()
+        val bw = max(right - left, 1.0) * binHz
+        return k0 * binHz / bw
     }
 
     internal fun mfcc(x: FloatArray): DoubleArray {
@@ -208,6 +272,8 @@ class TapFeatureExtractor(val sampleRate: Int) {
 
     companion object {
         const val EARLY_MS = 50.0
+        const val ATTACK_MS = 20.0
+        const val LOW_HZ = 1_000.0
         const val ENVELOPE_HOP_MS = 2.0
         const val DECAY_DB = 20.0
         const val ROLLOFF = 0.85

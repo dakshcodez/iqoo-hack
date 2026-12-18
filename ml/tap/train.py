@@ -3,13 +3,16 @@
 Evaluation is always split BY SPOT (StratifiedGroupKFold, or leave one spot out with --split
 loso), never by tap, so taps from one spot never sit on both sides of a split (CLAUDE.md, ARCHITECTURE.md 5.1).
 
-It evaluates three models on the same folds:
+It evaluates four models on the same folds:
   * rule-default:    RuleClassifier with its uncalibrated default thresholds (what the app ships first)
   * rule-calibrated: the same rule with thresholds fitted on the training folds
-  * logreg:          L2 logistic regression on all tapfeat-v2 features
+  * logreg-physics:  L2 logistic regression on the few features the tap-test literature ties to
+                     debonding (features.PHYSICS_FEATURES); with few spots it overfits far less
+  * logreg:          L2 logistic regression on all features
 
 and writes:
   * <out>/tap-logreg.txt  model file the app loads (LogisticTapClassifier.parse)
+  * <out>/tap-logreg-physics.txt  the same format, physics features only
   * <out>/tap-rule.txt    calibrated rule thresholds (RuleClassifier.Params.parse)
   * <out>/report.md       metrics to copy into docs/validation.md, with the data summary
   * <out>/metrics.json    the out-of-fold metrics per model, for pull_and_fit.py
@@ -113,7 +116,8 @@ def main() -> None:
         splits = list(StratifiedGroupKFold(n_splits=folds, shuffle=True, random_state=0).split(X, y, groups))
         split_text = f"{folds}-fold StratifiedGroupKFold by spot (no spot in both train and test)"
 
-    oof = {k: np.zeros(len(y)) for k in ("rule-default", "rule-calibrated", "logreg")}
+    oof = {k: np.zeros(len(y)) for k in ("rule-default", "rule-calibrated", "logreg-physics", "logreg")}
+    phys = [features.NAMES.index(n) for n in features.PHYSICS_FEATURES]
     rule_notes = []
     for tr, te in splits:
         oof["rule-default"][te] = rule_p(df.iloc[te], RULE_DEFAULT)
@@ -124,19 +128,24 @@ def main() -> None:
         sc = StandardScaler().fit(X[tr])
         lr = LogisticRegression(C=args.C, class_weight="balanced", max_iter=2000).fit(sc.transform(X[tr]), y[tr])
         oof["logreg"][te] = lr.predict_proba(sc.transform(X[te]))[:, 1]
+        scp = StandardScaler().fit(X[tr][:, phys])
+        lrp = LogisticRegression(C=args.C, class_weight="balanced", max_iter=2000).fit(scp.transform(X[tr][:, phys]), y[tr])
+        oof["logreg-physics"][te] = lrp.predict_proba(scp.transform(X[te][:, phys]))[:, 1]
 
     args.out.mkdir(parents=True, exist_ok=True)
 
     # Final models on all data.
-    sc = StandardScaler().fit(X)
-    lr = LogisticRegression(C=args.C, class_weight="balanced", max_iter=2000).fit(sc.transform(X), y)
-    with open(args.out / "tap-logreg.txt", "w", encoding="utf-8") as f:
-        f.write(f"# trained {dt.datetime.now().isoformat(timespec='seconds')} on {len(y)} taps, "
-                f"{n_spots['solid']} solid spots, {n_spots['hollow']} hollow spots\n")
-        f.write(f"model tap-logreg\nversion {args.version}\nfeatures {features.VERSION}\n")
-        f.write(f"bias {lr.intercept_[0]:.9g}\n")
-        for name, mean, std, wgt in zip(features.NAMES, sc.mean_, sc.scale_, lr.coef_[0]):
-            f.write(f"feature {name} {mean:.9g} {std:.9g} {wgt:.9g}\n")
+    for file, model, cols in (("tap-logreg.txt", "tap-logreg", list(range(len(features.NAMES)))),
+                              ("tap-logreg-physics.txt", "tap-logreg-physics", phys)):
+        sc = StandardScaler().fit(X[:, cols])
+        lr = LogisticRegression(C=args.C, class_weight="balanced", max_iter=2000).fit(sc.transform(X[:, cols]), y)
+        with open(args.out / file, "w", encoding="utf-8") as f:
+            f.write(f"# trained {dt.datetime.now().isoformat(timespec='seconds')} on {len(y)} taps, "
+                    f"{n_spots['solid']} solid spots, {n_spots['hollow']} hollow spots\n")
+            f.write(f"model {model}\nversion {args.version}\nfeatures {features.VERSION}\n")
+            f.write(f"bias {lr.intercept_[0]:.9g}\n")
+            for c, mean, std, wgt in zip(cols, sc.mean_, sc.scale_, lr.coef_[0]):
+                f.write(f"feature {features.NAMES[c]} {mean:.9g} {std:.9g} {wgt:.9g}\n")
     rule = fit_rule(df, y)
     with open(args.out / "tap-rule.txt", "w", encoding="utf-8") as f:
         if rule is None:

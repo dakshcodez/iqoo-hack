@@ -76,10 +76,43 @@ class TapClassifierTest {
         val r = spot.add(0.8)
         assertEquals(0.8, r.pHollow, 1e-12)
         assertEquals(3, r.tapCount)
+        assertTrue("2 hollow and 1 solid of 3 disagree", r.inconsistent)
+        assertEquals(TapVerdict.UNCERTAIN, r.verdict)
         val r2 = spot.add(0.2) // window is now 0.1, 0.8, 0.2
         assertEquals(0.2, r2.pHollow, 1e-12)
         spot.newSpot()
         assertEquals(0, spot.count)
+    }
+
+    @Test
+    fun spotDisagreementNeedsBothSidesAndNoClearMajority() {
+        assertTrue(!TapDecision.disagree(listOf(0.9, 0.8, 0.75)))
+        assertTrue("uncertain taps are not a disagreement", !TapDecision.disagree(listOf(0.9, 0.5, 0.45)))
+        assertTrue(TapDecision.disagree(listOf(0.9, 0.1)))
+        assertTrue(TapDecision.disagree(listOf(0.9, 0.85, 0.1)))
+        assertTrue("one outlier in four is outvoted", !TapDecision.disagree(listOf(0.9, 0.85, 0.8, 0.1)))
+        assertTrue(TapDecision.disagree(listOf(0.9, 0.85, 0.8, 0.1, 0.2)))
+
+        val one = TapDecision.decideSpot(listOf(0.9, 0.85, 0.8, 0.1))
+        assertEquals(TapVerdict.HOLLOW, one.verdict)
+        assertTrue(!one.inconsistent)
+        val split = TapDecision.decideSpot(listOf(0.9, 0.2, 0.1, 0.85))
+        assertEquals(TapVerdict.UNCERTAIN, split.verdict)
+        assertTrue(split.inconsistent)
+        assertEquals(4, split.tapCount)
+    }
+
+    @Test
+    fun consistentTapsClearADisagreement() {
+        val spot = SpotAccumulator()
+        spot.add(0.1)
+        assertTrue(spot.add(0.9).inconsistent)
+        spot.add(0.1)
+        spot.add(0.15)
+        val r = spot.add(0.2) // 0.1, 0.9, 0.1, 0.15, 0.2: one hollow in five
+        assertTrue(!r.inconsistent)
+        assertEquals(TapVerdict.SOLID, r.verdict)
+        assertEquals(5, r.tapCount)
     }
 
     @Test

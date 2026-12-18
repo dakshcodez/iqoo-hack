@@ -23,7 +23,7 @@
     <string name="geo_tap_crack">अब दरार के दोनों किनारों पर, उसके आर-पार टैप करें</string>
     <string name="geo_measured">माप हो गया। पॉइंट बदलने के लिए \"फिर से\" दबाएँ।</string>
     <string name="geo_width_manual">टैप से चौड़ाई: %1$.2f mm (%2$.2f से %3$.2f mm)</string>
-    <string name="geo_width_auto">अपने-आप चौड़ाई: अधिकतम %1$.2f mm (%2$.2f से %3$.2f mm), माध्य %4$.2f mm</string>
+    <string name="geo_width_auto">इस जगह अपने-आप चौड़ाई: %1$.2f mm (%2$.2f से %3$.2f mm), %4$d जगह आर-पार नापकर बीच का मान</string>
     <string name="geo_auto_failed">यहाँ अपने-आप दरार नहीं मिली; टैप वाली चौड़ाई ली गई है।</string>
     <string name="geo_redo">फिर से</string>
     <string name="geo_width_limits">अनुमानित माप, ढाँचे से जुड़े फ़ैसलों के लिए नहीं। कार्ड दरार के पास दीवार पर सीधा रखा होना चाहिए। फ़ोटो की क्षमता से पतली बाल जैसी दरारें नापी नहीं जा सकतीं।</string>
@@ -41,8 +41,13 @@
     <string name="geo_marker_searching">छपा हुआ मार्कर ढूँढ रहे हैं…</string>
     <string name="geo_marker_found">छपा हुआ मार्कर अपने-आप मिल गया। देखें कि पीली रेखा उसके कोनों पर है; खुद कोने चुनने के लिए "फिर से" दबाएँ।</string>
     <string name="geo_marker_not_found">छपा हुआ मार्कर नहीं मिला। कार्ड या मार्कर के चारों कोनों पर टैप करें।</string>
-    <string name="geo_saves_auto">सहेजने पर अपने-आप मापी चौड़ाई (अधिकतम और दायरा) सहेजी जाती है।</string>
+    <string name="geo_saves_auto">सहेजने पर अपने-आप मापी चौड़ाई और उसका दायरा सहेजा जाता है।</string>
     <string name="geo_saves_tapped">सहेजने पर टैप से मापी चौड़ाई सहेजी जाती है, क्योंकि अपने-आप माप नहीं हो पाया।</string>
     <string name="geo_saved_note">सहेज लिया। फिर से मापने के लिए "फिर से" दबाएँ।</string>
     <string name="geo_bad_outline">ये चार बिंदु किसी कार्ड या मार्कर की रूपरेखा नहीं बनाते (आपस में क्रॉस, लगभग एक सीध में, या फ़ोटो में बहुत छोटे)। फिर से करें दबाएँ और चारों कोनों पर दोबारा टैप करें।</string>
+    <string name="geo_below_resolution">यहाँ यह दरार फ़ोटो के एक पिक्सेल (%1$.2f mm) से भी पतली है, इसलिए फ़ोटो इसे ठीक से नहीं दिखा सकती। इसे %2$.2f mm से कम मानें, या पास से फ़ोटो लें।</string>
+    <string name="geo_auto_measuring">दरार नाप रहे हैं…</string>
+    <string name="geo_corners_snapped">कोने कार्ड के किनारों पर ठीक बैठा दिए गए।</string>
+    <string name="geo_corners_not_snapped">आपके टैप के पास कार्ड के किनारे नहीं मिले, इसलिए आपके टैप ही लिए गए हैं और दायरा बड़ा है।</string>
+    <string name="geo_hold_still">रीडिंग लेने के लिए फ़ोन को एक सेकंड स्थिर रखें।</string>
 </resources>

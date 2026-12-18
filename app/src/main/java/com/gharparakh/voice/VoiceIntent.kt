@@ -43,7 +43,11 @@ data class VoiceContext(
 }
 
 /** Why no intent came out, so the UI can say something useful. */
-enum class NoIntentReason { EMPTY, NOT_UNDERSTOOD, NEGATED, AMBIGUOUS_ROOM, UNKNOWN_ROOM }
+enum class NoIntentReason {
+    EMPTY, NOT_UNDERSTOOD, NEGATED, AMBIGUOUS_ROOM, UNKNOWN_ROOM,
+    /** The user asked to take a finding back, which voice does not do. */
+    UNDO,
+}
 
 /** Outcome of one parse. Exactly one of [intent] and [reason] is set. */
 data class ParseResult(

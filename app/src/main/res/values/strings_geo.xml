@@ -24,7 +24,7 @@
     <string name="geo_tap_crack">Now tap the two edges of the crack, straight across it</string>
     <string name="geo_measured">Measured. Tap Redo to change the points.</string>
     <string name="geo_width_manual">Tapped width: %1$.2f mm (range %2$.2f to %3$.2f mm)</string>
-    <string name="geo_width_auto">Auto width: max %1$.2f mm (range %2$.2f to %3$.2f mm), median %4$.2f mm</string>
+    <string name="geo_width_auto">Auto width at this spot: %1$.2f mm (range %2$.2f to %3$.2f mm), median of %4$d cross-sections</string>
     <string name="geo_auto_failed">Auto width could not find the crack here; the tapped width is used.</string>
     <string name="geo_redo">Redo</string>
     <string name="geo_width_limits">Approximate, not for structural decisions. The card must lie flat on the wall next to the crack. Hairline cracks below the photo\'s resolution cannot be measured.</string>
@@ -42,8 +42,13 @@
     <string name="geo_marker_searching">Looking for the printed marker…</string>
     <string name="geo_marker_found">Printed marker found automatically. Check that the yellow outline sits on its corners; tap Redo to tap them yourself.</string>
     <string name="geo_marker_not_found">No printed marker found. Tap the four corners of the card or marker.</string>
-    <string name="geo_saves_auto">Save stores the automatic width (its maximum and range).</string>
+    <string name="geo_saves_auto">Save stores the automatic width and its range.</string>
     <string name="geo_saves_tapped">Save stores the tapped width, because the automatic one failed.</string>
     <string name="geo_saved_note">Saved. Tap Redo to measure again.</string>
     <string name="geo_bad_outline">Those four points do not outline a card or marker (crossed, nearly in a line, or too small in the photo). Tap Redo and tap the four corners again.</string>
+    <string name="geo_below_resolution">Thinner than one photo pixel here (%1$.2f mm), so the photo cannot resolve it. Treat it as under %2$.2f mm, or take a closer photo.</string>
+    <string name="geo_auto_measuring">Measuring the crack…</string>
+    <string name="geo_corners_snapped">Corners snapped to the card\'s edges.</string>
+    <string name="geo_corners_not_snapped">Could not find the card\'s edges near your taps, so your taps are used and the range is wider.</string>
+    <string name="geo_hold_still">Hold the phone still for a second to record a reading.</string>
 </resources>
