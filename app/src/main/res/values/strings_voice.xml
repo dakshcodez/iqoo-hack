@@ -42,6 +42,7 @@
     <string name="voice_none_negated">That sounded like “no defect”, so nothing will be saved.</string>
     <string name="voice_none_ambiguous">Which room? %1$s</string>
     <string name="voice_none_unknown_room">That room is not in this inspection.</string>
+    <string name="voice_none_undo">Voice cannot take a finding back. Open it from the list of findings and delete it there.</string>
 
     <string name="voice_saved">Saved: %1$s in %2$s</string>
     <string name="voice_signed">This inspection is signed and read-only. Start a new inspection to add findings.</string>

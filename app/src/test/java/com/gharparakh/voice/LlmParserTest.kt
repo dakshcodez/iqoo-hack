@@ -122,6 +122,22 @@ class LlmParserTest {
         assertEquals(NoIntentReason.UNKNOWN_ROOM, r.reason)
     }
 
+    @Test fun settledAnswersNeverCallTheModel() = runTest {
+        for ((said, reason) in listOf(
+            "no crack in the kitchen" to NoIntentReason.NEGATED,
+            "galti ho gayi crack wala hata do" to NoIntentReason.UNDO,
+            "seelan in the pooja room" to NoIntentReason.UNKNOWN_ROOM,
+            "crack in the guest room" to NoIntentReason.AMBIGUOUS_ROOM,
+        )) {
+            val llm = FakeLlm("""{"intent":"add_finding","type":"crack","note":"crack"}""")
+            val r = LlmParser(llm).parse(said, ctx.copy(currentRoomCode = "KIT"))
+            assertTrue("'$said' asked the model", llm.prompts.isEmpty())
+            assertNull(r.intent)
+            assertEquals("'$said'", reason, r.reason)
+            assertEquals(ParserKind.KEYWORD, r.parser)
+        }
+    }
+
     @Test fun emptyTranscriptNeverCallsTheModel() = runTest {
         val llm = FakeLlm()
         val r = LlmParser(llm).parse("   ", ctx)

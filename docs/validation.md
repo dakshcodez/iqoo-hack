@@ -273,6 +273,64 @@ Setup: new JVM tests on synthetic signals and vectors, each written to fail on t
 Result: before the fixes, a two-mode ring (1000 and 1002 Hz, tau 120 ms) gave 2 onsets 275 ms apart. The same tap at 44.1 and 48 kHz gave MFCCs up to 2 units apart (zero-crossing rate 0.062 against 0.068 per sample). A clipped tap measured a decay of 62 ms against 36 ms unclipped, and a centroid of 3125 Hz against 1500 Hz. A 3° + 3° floor tilt read 3.0° against 4.24°. A concave outline and a near-collinear outline were both accepted. After the fixes: 1 onset; MFCCs within 0.25 (Python port: within 0.08 over three synthetic taps); clipped taps Uncertain and kept out of the spot; slope 4.24°; bad outlines rejected. Full `testDebugUnitTest` passes.
 Notes / failures: synthetic only, and **no accuracy claim**. The 50 ms re-arm, the 0.99 clip level and the outline limits are not yet checked against real taps or photos. The floor reading logged above (pitch -2.25°, roll 3.0°, shown as 3.0°) would show about 3.7° with the combined slope; that figure is computed from the logged angles, not re-measured. The lifecycle change (mic and sensors stop on pause) is tested on the JVM through `ForegroundOnly` only. It has not yet been checked on a phone, for example with `dumpsys media.audio_policy` after pressing Home.
 
+### GeoMeasure: crack-width benchmark on synthetic photos, before and after (2026-12-18, JVM on the dev laptop, Prakartii)
+Setup: `CrackWidthBenchmarkTest` with `GEO_BENCH_N=600` (seed 20261218). Each scene is a 1280 × 960 photo through a pinhole camera (focal 1000 px):
+- plaster value-noise texture, a lighting gradient and vignetting;
+- a bank card (rounded corners, chip, stripe) or the 50 mm printed marker, alternately, tilted 0 to 45° about a random axis and rotated at random, at a distance giving 150 to 600 px across its long side;
+- a crack polyline 40 mm long in the same plane, 45 to 80 mm from the reference, true width log-uniform 0.2 to 5 mm, 12 to 50% as bright as the wall;
+- 4 × 4 supersampling near the crack and reference, Gaussian blur sigma 0.6 to 1.6 px, noise 1.5 to 5 grey levels, JPEG quality 70 to 92.
+
+The app's pipeline runs on the decoded luma: `MarkerDetector` for the marker (the user's taps if it fails), the user's corner taps for the card, and two taps on the crack's edges. Each simulated tap is off by 3 to 8 photo pixels in a random direction. "Covered" means the true width lay inside the range the app shows. "Before" is commit 69e223c (mask and distance transform, maximum saved); "after" is this branch. Both use the same 600 scenes, with taps drawn independently from the same distribution.
+
+Result, the width the app saves:
+
+| | Before (`mask-edt-v1`) | After (`crack-profile-v1`) |
+| --- | --- | --- |
+| Failed (no width) | 0% (auto failed 2.3%, tapped used) | 0% |
+| Median absolute error | 0.227 mm | 0.020 mm |
+| Median relative error | 40.4% | 1.6% |
+| 90th percentile relative error | 89.9% | 79.8% |
+| True width inside the range | 65.8% | 95.5% (92.2% without the 5% non-planar allowance) |
+| Median range width / true width | 0.63 | 0.29 |
+| Reference corner error (median, 90th pct) | 4.11 px, 6.25 px | 0.08 px, 0.20 px |
+
+By true width, median relative error and coverage, before → after:
+- 0.2 to 0.5 mm: 68.0%, 78.5% → 49.8%, 88.3%;
+- 0.5 to 1 mm: 16.0%, 99.2% → 5.9%, 93.6%;
+- 1 to 2 mm: 11.2%, 90.2% → 0.8%, 100%;
+- 2 to 5 mm: 72.8%, 12.8% → 0.3%, 100%. Before, wide cracks were underestimated by about 73%, because the adaptive threshold's window was narrower than the crack.
+
+By how many photo pixels the crack spans (after): under 1 px, 130.9% median error, 72.7% covered (44 scenes); 1 to 2 px, 46.7%, 92.0%; 2 to 4 px, 8.1%, 95.6%; over 4 px, 0.4%, 99.7%. Of the 21 scenes flagged as thinner than one photo pixel, the true width was under the range's upper end (the figure the app tells the user to use) in 90.5%.
+
+By tilt (after, coverage): 0 to 15°, 93.0%; 15 to 30°, 95.3%; 30 to 45°, 97.7%. By reference size: 150 to 300 px, 93.2%; 300 to 450 px, 96.9%; 450 to 650 px, 99.0%. The marker was detected in 297 of 300 scenes.
+
+The tapped width (the fallback) covered the truth in 38.5% of scenes before, with a 2 px tap error assumed. It now uses a 6 px tap error at the crack's own scale, and covers it in 87.5%. Its median error is 72%, which is why the automatic width is preferred.
+
+Range calibration (`calibrateRange`, `GEO_CALIBRATE=1 GEO_BENCH_N=500`): we grid-searched the constants on 500 scenes from a different seed (777), then checked them on the 500 benchmark scenes. Without the non-planar allowance, the chosen setting (FWHM ±0.2 photo px, blur ±10%, no extra relative term) covered 94.2% of the fitting scenes and 92.2% of the held-out ones. Held-out coverage by crack size: under 1 px, 75.0%; 1 to 2 px, 90.4%; 2 to 4 px, 91.2%; over 4 px, 95.5%.
+
+What helped:
+- snapping corners to fitted edge lines: corner error went from 4.1 px to 0.08 px;
+- the top-hat and cross-section FWHM in place of a fixed-window threshold: this fixed the wide cracks;
+- correcting for blur measured on the card's edges;
+- the median over sections.
+
+Notes / failures:
+- **Synthetic only; the phone check is still to do.** Our renderer has clean straight card edges, a uniform crack and Gaussian blur. Real cards have printed borders and glare, real cracks vary in width and depth and are not exactly in the card's plane, and phone photos have lens distortion and sharpening. None of this is modelled, so the real error will be larger.
+- The taps are simulated in photo pixels as if the photo filled the screen. On the phone, the app scales the snap search and the tap error by the photo-to-screen ratio; this is UNVERIFIED.
+- Cracks under about 2 photo pixels are not resolved: the width there is mostly an upper bound, and the app says so.
+- To reach this check on a phone: a printed line set of known widths (0.2, 0.5, 1, 2 and 4 mm, checked with a ruler) on a wall, photographed with the card at several angles and distances.
+
+### GeoMeasure: level readings of a stationary phone under simulated sensor noise (2026-12-18, JVM, Prakartii)
+Setup: `LevelNoiseTest`. A stationary phone, either flat with a true slope of 0° or on a wall leaning 0.5°. White Gaussian noise on each axis of 0.02 m/s² (an assumed figure for a phone accelerometer) or 0.05 m/s² (pessimistic); neither is measured on our phones. Sampled at 50 Hz (the rotation-vector rate measured on the iQOO Z10 at `SENSOR_DELAY_GAME`) or 200 Hz. 20 runs of 30 s, scored after 2 s. "lp" is the low-pass value the screen used before (tau 0.12 s for rotation vector and gravity, 0.25 s for the raw accelerometer). "steady" is the mean of the last still second (`SteadyGravity`), which the numbers, wall points and saves now use.
+Result:
+- At 50 Hz, sigma 0.02, tau 0.12, floor: lp worst error 0.153°, outside ±0.1° for 1.4% of the time, mean bias +0.042°. Steady: worst 0.078°, never outside, bias +0.021°.
+- The same on a wall: lp worst 0.141°, outside 0.3% of the time. Steady: worst 0.065°.
+- At sigma 0.05 and 50 Hz, steady's worst error is 0.196° (floor) and 0.163° (wall), outside ±0.1° for 5.8% and 1.4% of readings. At 200 Hz it stays under 0.11°.
+- The floor slope's bias comes from the slope being a magnitude, which cannot go below 0, so noise only adds to it. Averaging halves it but does not remove it.
+- mm per metre is tan(angle) × 1000. It was checked again and is correct: 1 in 100 gives 10 mm per metre.
+
+Notes / failures: simulated noise only. The still limit (0.08 m/s² standard deviation per axis), the 1 s window and the noise figures are UNVERIFIED. Next: log a still phone's raw sensor for a minute on both phones to get the real noise, then compare against a spirit level. Sensor offset and the camera bump are not reduced by averaging; a reading taken twice with the phone turned 180° would cancel them, and is not built.
+
 ## VoiceGuide
 
 ### VoiceGuide: JVM tests of the parsers and the summary check (2026-12-17, laptop, Daksh)
@@ -294,6 +352,32 @@ Notes / failures: 110 / 110 means the glossary covers the sentences we thought o
 Setup: release arm64 APK from `main` after PRs #16 to #18, installed with `adb install -r`; the Qwen3-0.6B pack pushed with `adb push` (343,490,560 bytes, 7.2 s over USB). VoiceGuide, typed commands, LLM switch on, current room Living room. Times from the app's `GharParakh` log lines.
 Result: the screen showed the on-device recogniser as available. The pack check passed and the model loaded in 3,767 ms on the CPU. "big crack on the kitchen wall near the window": generation 25,800 ms, 29,597 ms from Understand to the result, parsed as Crack in the Kitchen on the wall with the full sentence as the note; saved. "bathroom ka nal tapak raha hai" with the model already loaded: generation 22,527 ms, 22,543 ms in all, parsed as Other in Bathroom 1, note "nal tapak raha hai"; saved.
 Notes / failures: two runs, not an average. The second sentence is one of the prompt's own examples, so it shows the path works, not that the model understands Hinglish. 22 to 30 s per command is too slow to use while walking a flat; the keyword parser (14 ms on the emulator) stays the default answer and the LLM is the slower second opinion. The iQOO Z10 (Snapdragon 7s Gen 3) is still to measure.
+
+### VoiceGuide: keyword parser on 46 held-out sentences (2026-12-18, laptop, Daksh)
+Setup: `app/src/androidTest/assets/voice/heldout.tsv`, 46 sentences (22 English, 13 Hinglish, 11 Devanagari Hindi) **that we wrote ourselves** as a buyer might say them to an on-device recogniser: lower case, no punctuation, mixed spellings. They were labelled and committed (c890bc6) before any parser ran on them, and none of them is in the tuned tests or the LLM prompt (`VoiceHeldOutTest.theSetIsHeldOut` checks this). Rooms: Living room, Kitchen, Bedroom 1 and 2, Bathroom 1, Balcony; current room Living room. Scored on the intent, the finding type and the room the finding lands in; the surface only where labelled. `./gradlew testDebugUnitTest --tests 'com.gharparakh.voice.VoiceHeldOutTest'`. JVM only; no phone, microphone or model.
+Result: 35 / 46 (76%): English 15 / 22, Hinglish 10 / 13, Hindi 10 / 11. The 11 misses:
+- **A defect the glossary does not know, said with a room, became a room change** (4): "water is collecting near the bathroom drain", "the fan in bedroom one makes a grinding noise", "bedroom 1 ki khidki band nahi ho rahi", "kitchen ke sink ke neeche se paani aa raha hai". The app would move to that room and record nothing.
+- **Commands phrased differently** (3): "that's it we're done with the inspection", "read me everything we found", "निरीक्षण यहीं खत्म करते हैं" were not understood.
+- **A command word inside a defect** (1): "is tile ko thokne par khokhli awaaz aa rahi hai" started tap mode ("thok*") instead of recording a hollow tile.
+- **Wrong type** (1): "skirting tile has come loose in bedroom two" became other, not hollow_tile ("loose" alone is other; only "loose tile" or "tile loose" is hollow).
+- **Wrong room** (1): "the floor in the hall is not level near the balcony door" went to the Balcony: a room's own name ("Balcony") is matched before glossary words ("hall"), so the room said second won.
+- **Not understood** (1): "the geyser isn't heating".
+Notes / failures: written by us, so this measures coverage of our own wording, not accuracy on recorded speech or other people's words. The pass count is a regression floor (`KEYWORD_BASELINE = 35`); the glossary must not be tuned on these sentences, or they stop being held out. The LLM parser on the same file runs on a phone with `VoiceHeldOutLlmTest` (see its comment for the command); not yet run.
+### VoiceGuide: keyword parser on a blind set written before the tuning (2026-12-18, laptop, Prakartii)
+Setup: two sets of typed utterances **that we wrote ourselves**, not recorded from users and not passed through a speech recogniser. Both imitate a buyer walking a new flat: English, Hinglish in Latin script and Devanagari Hindi, with filler ("umm", "haan", "dekho"), speech-engine slips we expect ("seal in" for seelan, "dump" for damp, "too" for two, numbers as words), commands (room changes, photo, tap mode, summary, finish, undo), negations, rooms the flat does not have, and sentences with two or three defects. Context: the app's six default rooms, current room Living room. A row passes only if the intent, finding type(s), room and surface all match (`VoiceEvalSet`; for a sentence with several defects, the set of types heard must match and the surface is not scored).
+- `app/src/test/resources/voice/blind_v1.tsv`, 217 rows (91 English, 78 Hinglish, 48 Devanagari), frozen and committed (d78abd4) before any parser change. `BlindEvalTest` prints totals only, so its failing rows were not seen while tuning. It was measured twice: the baseline, and once at the end.
+- `app/src/test/resources/voice/dev_v1.tsv`, 214 rows written separately with different wording. All tuning was done against its failures (`DevEvalTest` prints them).
+`./gradlew testDebugUnitTest`, JVM only.
+Result:
+| Set | Before | After |
+| --- | --- | --- |
+| blind_v1, exact | 175 / 217 (80.6%) | 208 / 217 (95.9%) |
+| blind_v1, intent only | 179 / 217 | 210 / 217 |
+| dev_v1, exact (tuned on) | 145 / 208 | 214 / 214 (6 rows added during tuning) |
+
+Blind after, by language: English 85 / 91, Hinglish 77 / 78, Devanagari 46 / 48. By intent: add_finding 133 / 142; none (negated, undo, unknown or ambiguous room) 30 / 30; set_room 18 / 18; every command 27 / 27. All 223 JVM tests pass.
+Notes / failures: 95.9% is an upper bound, not an accuracy figure for real use. The same two people wrote the blind set, the dev set and the fixes, so the blind set is held out from tuning but not independent of us: our phrasing habits are in both. Real speech through the on-device recogniser, and other people's wording, are still to measure on the phones. The 9 blind failures after the change, listed once after the final measurement and not fixed: water "collecting in the corner of the balcony" read as a room change; "edges ... don't match, one is higher", "the door rubs against the floor", "the finish on the door is bad" (five words between finish and bad, above the 3-word gap), "darwaza theek se band nahi ho raha", "फर्श समतल नहीं है" and "टाइल्स के बीच ग्राउट नहीं है" not understood; "the toilet is leaking from the bottom" read as damp (toilet is a room word, not a fixture, in the glossary); "broken tile near the shower" read as Other. That last row's label (crack) contradicts the team's existing rule that a broken tile is a finish defect (`KeywordParserTest`), so it would fail either way; the rule was kept and the frozen file was not edited. The LLM path was changed (see DECISIONS.md) but its accuracy was not measured: it can only be measured on a phone.
+Second check, on a set none of the tuning saw: Daksh's 46 held-out sentences (entry above, merged into `main` while this work was under way and not opened before the final blind measurement) go from 35 / 46 to 38 / 46 with these changes (English 16 / 22, Hinglish 11 / 13, Hindi 11 / 11). Written by Daksh rather than by the person who tuned the parser, so it is the more independent of the two numbers. `KEYWORD_BASELINE` in `VoiceHeldOutTest` is raised to 38, as its comment allows for a change not tuned on those sentences.
 
 ## Live Scan
 

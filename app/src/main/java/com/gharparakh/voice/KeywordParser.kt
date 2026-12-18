@@ -31,6 +31,9 @@ class KeywordParser : IntentParser {
         val tokens = joinCompounds(TextMatch.tokens(TextMatch.normalise(transcript)))
         if (tokens.isEmpty()) return ParseResult.none(ParserKind.KEYWORD, NoIntentReason.EMPTY)
 
+        // Taking a finding back is not a voice command; never let its defect words add one.
+        if (TextMatch.findAny(tokens, Glossary.undo) != null) return ParseResult.none(ParserKind.KEYWORD, NoIntentReason.UNDO)
+
         // Commands first.
         if (TextMatch.findAny(tokens, Glossary.finishInspection) != null) return ok(VoiceIntent.FinishInspection)
         if (TextMatch.findAny(tokens, Glossary.readSummary) != null) return ok(VoiceIntent.ReadSummary)
@@ -41,6 +44,7 @@ class KeywordParser : IntentParser {
         val room = resolveRoom(tokens, context)
 
         if (defects.isEmpty()) {
+            if (TextMatch.findAny(tokens, Glossary.startTapModeWeak) != null) return ok(VoiceIntent.StartTapMode)
             return when (room) {
                 is RoomMatch.Found -> ok(VoiceIntent.SetRoom(room.code))
                 is RoomMatch.Ambiguous -> ParseResult.none(ParserKind.KEYWORD, NoIntentReason.AMBIGUOUS_ROOM, room.codes)
@@ -91,30 +95,56 @@ class KeywordParser : IntentParser {
      * when every mention of it is negated ("switch board not working" still names a switch fault).
      */
     private fun defectsIn(tokens: List<String>): List<DefectHit> {
-        fun hit(type: FindingType, phrases: List<String>): DefectHit? {
-            val hits = phrases.flatMap { TextMatch.findAll(tokens, it) }
-            if (hits.isEmpty()) return null
-            return DefectHit(type, hits.all { isNegated(tokens, it) })
+        fun hitsOf(phrases: List<String>) = phrases.flatMap { TextMatch.findAll(tokens, it, fuzzy = true) }
+        fun add(out: MutableList<DefectHit>, h: DefectHit) {
+            val existing = out.indexOfFirst { it.type == h.type }
+            if (existing < 0) out += h
+            else if (out[existing].negated && !h.negated) out[existing] = h
         }
-        val out = Glossary.defectPriority.mapNotNull { (type, phrases) -> hit(type, phrases) }.toMutableList()
-        // Leaks, damage words and stains take their type from what else is said (see the glossary).
+        val out = mutableListOf<DefectHit>()
+        for ((type, phrases) in Glossary.defectPriority) {
+            val hits = hitsOf(phrases)
+            if (hits.isNotEmpty()) out += DefectHit(type, hits.all { isNegated(tokens, it) })
+        }
+        // Leaks, damage words and stains take their type from the nearest thing they are said about.
         for (c in Glossary.contextualDefects) {
-            val type = if (TextMatch.findAny(tokens, c.context) != null) c.withContext else c.otherwise
-            hit(type, c.words)?.let { h ->
-                val existing = out.indexOfFirst { it.type == type }
-                if (existing < 0) out += h
-                else if (out[existing].negated && !h.negated) out[existing] = h
+            for (h in hitsOf(c.words)) {
+                val type = c.anchors
+                    .mapNotNull { (words, type) -> hitsOf(words).minOfOrNull { distance(it, h) }?.let { type to it } }
+                    .minByOrNull { it.second }?.first ?: c.otherwise
+                add(out, DefectHit(type, isNegated(tokens, h)))
             }
         }
+        // "Problem" or "missing" adds nothing when a specific defect is named too.
+        val generic = hitsOf(Glossary.otherGeneric)
+        val otherIndex = out.indexOfFirst { it.type == FindingType.OTHER }
+        if (otherIndex >= 0 && out.any { it.type != FindingType.OTHER && !it.negated }) {
+            val specificOther = hitsOf(Glossary.defectPriority.first { it.first == FindingType.OTHER }.second)
+                .filter { h -> generic.none { it.start == h.start } }
+            val fromContext = Glossary.contextualDefects.any { c -> hitsOf(c.words).isNotEmpty() }
+            if (specificOther.isEmpty() && !fromContext) out.removeAt(otherIndex)
+        }
+        // A fitting said with a negation and no defect word: "pankha nahi chal raha", "no light here".
+        if (out.isEmpty() && TextMatch.findAny(tokens, Glossary.fittings, fuzzy = true) != null &&
+            tokens.any { it in Glossary.negationBefore || it in Glossary.negationAfter }
+        ) out += DefectHit(FindingType.OTHER, negated = false)
         val order = Glossary.defectPriority.map { it.first }
         return out.sortedBy { order.indexOf(it.type) }
+    }
+
+    private fun distance(a: TextMatch.Hit, b: TextMatch.Hit): Int = when {
+        a.end <= b.start -> b.start - a.end
+        b.end <= a.start -> a.start - b.end
+        else -> 0
     }
 
     private fun isNegated(tokens: List<String>, hit: TextMatch.Hit): Boolean {
         // Phrases such as "level nahi" or "no earthing" carry their own negation and mean a defect.
         val phraseTokens = tokens.subList(hit.start, hit.end)
         if (phraseTokens.any { it in Glossary.negationAfter || it in Glossary.negationBefore }) return false
-        val before = tokens.subList(maxOf(0, hit.start - 2), hit.start)
+        // Look back to the start of the clause: "no cracks but the paint is peeling" negates only the cracks.
+        val before = tokens.subList(maxOf(0, hit.start - Glossary.NEGATION_REACH), hit.start)
+            .let { b -> b.subList(b.indexOfLast { it in Glossary.clauseBreaks } + 1, b.size) }
         if (before.any { it in Glossary.negationBefore }) return true
         val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 2))
         return after.any { it in Glossary.negationAfter }
@@ -122,7 +152,7 @@ class KeywordParser : IntentParser {
 
     private fun surfaceIn(tokens: List<String>): String? =
         Glossary.surfaces
-            .mapNotNull { (label, phrases) -> TextMatch.findAny(tokens, phrases)?.let { label to it.start } }
+            .mapNotNull { (label, phrases) -> TextMatch.findAny(tokens, phrases, fuzzy = true)?.let { label to it.start } }
             .minByOrNull { it.second }?.first
 
     private sealed interface RoomMatch {
@@ -135,11 +165,16 @@ class KeywordParser : IntentParser {
 
     private fun resolveRoom(tokens: List<String>, context: VoiceContext): RoomMatch {
         // 1. A room's own name or code, as the user typed it at setup ("Pooja room", "BR2").
-        val direct = context.rooms
+        val directHits = context.rooms
             .flatMap { r -> listOf(r.name, r.code).map { r to it } }
-            .mapNotNull { (r, label) -> TextMatch.find(tokens, label)?.let { r to (it.end - it.start) } }
-            .maxByOrNull { it.second }
-        if (direct != null) return RoomMatch.Found(direct.first.code)
+            .mapNotNull { (r, label) -> TextMatch.find(tokens, label)?.let { r to it } }
+        // "kitchen is done, let's go to the bathroom": the room being left is not the target.
+        val direct = (directHits.filterNot { isStartingPoint(tokens, it.second) }.ifEmpty { directHits })
+            .maxByOrNull { it.second.end - it.second.start }
+        // A room being left still counts when no other room is named after it.
+        if (direct != null && (!isStartingPoint(tokens, direct.second) || kindNamedAfter(tokens, direct.second) == null)) {
+            return RoomMatch.Found(direct.first.code)
+        }
         // "br 2" spoken as two tokens.
         for (r in context.rooms) {
             val spaced = r.code.replace(Regex("(?<=[A-Za-z])(?=\\d)"), " ")
@@ -150,9 +185,11 @@ class KeywordParser : IntentParser {
         // kinds are named, the first in the sentence wins, skipping a starting point ("kitchen se
         // bedroom mein chalo" means the bedroom).
         val kinds = Glossary.roomKinds
-            .mapNotNull { (prefix, phrases) -> TextMatch.findAny(tokens, phrases)?.let { Triple(prefix, phrases, it) } }
-            .sortedBy { it.third.start }
-        val target = kinds.firstOrNull { tokens.getOrNull(it.third.end) !in Glossary.fromWords } ?: kinds.firstOrNull()
+            .mapNotNull { (prefix, phrases) -> TextMatch.findAny(tokens, phrases, fuzzy = true)?.let { Triple(prefix, phrases, it) } }
+            .sortedWith(compareBy<Triple<String, List<String>, TextMatch.Hit>> { it.third.start }.thenByDescending { it.third.end - it.third.start })
+            // "utility balcony" is the balcony, not also a utility room.
+            .let { ks -> ks.filterNot { k -> ks.any { o -> o !== k && o.third.start <= k.third.start && o.third.end >= k.third.end && (o.third.end - o.third.start) > (k.third.end - k.third.start) } } }
+        val target = kinds.firstOrNull { !isStartingPoint(tokens, it.third) } ?: kinds.firstOrNull()
         // "doosra kamra": a numbered room word with no kind means a numbered bedroom.
         val generic = if (target == null) TextMatch.findAny(tokens, Glossary.genericRoomWords)?.takeIf { numberNear(tokens, it) != null } else null
         val picked = target ?: generic?.let { Triple("BR", Glossary.genericRoomWords, it) }
@@ -173,6 +210,17 @@ class KeywordParser : IntentParser {
         return RoomMatch.None
     }
 
+    private fun kindNamedAfter(tokens: List<String>, hit: TextMatch.Hit): TextMatch.Hit? =
+        Glossary.roomKinds.mapNotNull { (_, phrases) -> TextMatch.findAny(tokens, phrases, fuzzy = true) }
+            .firstOrNull { it.start >= hit.end }
+
+    /** "kitchen se ...", "kitchen ho gaya, ab ...", "bedroom 1 is done, now ...": a room being left. */
+    private fun isStartingPoint(tokens: List<String>, hit: TextMatch.Hit): Boolean {
+        if (tokens.getOrNull(hit.end) in Glossary.fromWords) return true
+        val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 4))
+        return TextMatch.findAny(after, Glossary.roomDoneWords) != null
+    }
+
     /** "BA1" is a bathroom, "BAL" is not. */
     private fun roomHasPrefix(code: String, prefix: String): Boolean {
         val c = code.uppercase()
@@ -187,6 +235,8 @@ class KeywordParser : IntentParser {
         // "bedroom number 2"
         if (tokens.getOrNull(hit.end) in setOf("number", "no", "नंबर")) tokens.getOrNull(hit.end + 1)?.let(::numberOf)?.let { return it }
         tokens.getOrNull(hit.start - 1)?.let(::numberOf)?.let { return it }
+        // "ek number bedroom", "दो नंबर बेडरूम"
+        if (tokens.getOrNull(hit.start - 1) in setOf("number", "no", "नंबर")) tokens.getOrNull(hit.start - 2)?.let(::numberOf)?.let { return it }
         return null
     }
 
