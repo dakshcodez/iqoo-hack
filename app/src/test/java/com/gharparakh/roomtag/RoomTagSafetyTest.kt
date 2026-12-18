@@ -139,6 +139,39 @@ class RoomTagSafetyTest {
     }
 
     @Test
+    fun theTagBeingAimedAtWinsOverAnotherRoomsTagInView() {
+        val aimed = TagCodec.encode(RoomTag(flatId, "BR2"))
+        val beside = TagCodec.encode(RoomTag(flatId, "KIT"))
+        // Aimed code in the middle of a 640x480 frame, another room's code in the corner.
+        val f = frame(640, 480, Triple(beside, 3, 12 to 12), Triple(aimed, 4, 262 to 182))
+        assertEquals(aimed, decode(f))
+    }
+
+    @Test
+    fun anotherRoomsTagAtTheEdgeOfTheViewIsNotRead() {
+        val beside = TagCodec.encode(RoomTag(flatId, "KIT"))
+        val f = frame(640, 480, Triple(beside, 3, 12 to 12))
+        // The old decoder read it; the aim zone ignores it.
+        assertEquals(beside, QrCodes.decode(f.luma, f.rowStride, f.width, f.height, QrDecodeOptions.BASELINE))
+        assertNull(decode(f))
+    }
+
+    @Test
+    fun aForeignCodeInViewDoesNotHideTheTag() {
+        val aimed = TagCodec.encode(RoomTag(flatId, "BR2"))
+        val f = frame(640, 480, Triple("https://example.com/offer?id=42", 4, 300 to 30), Triple(aimed, 4, 262 to 200))
+        assertEquals(aimed, decode(f))
+    }
+
+    @Test
+    fun aSharpCodeNearTheDiagonalDecodes() {
+        // ZXing's finder search missed this clean frame before the 45-degree pass was added.
+        val payload = TagCodec.encode(RoomTag(flatId, "BR2"))
+        val f = TagScene(payload, qrPx = 150.0, rollDeg = 135.0, blurSigma = 0.0, noiseSigma = 0.0).render()
+        assertEquals(payload, decode(f))
+    }
+
+    @Test
     fun anEmptyFrameDecodesToNothing() {
         assertNull(decode(frame(320, 240)))
     }
