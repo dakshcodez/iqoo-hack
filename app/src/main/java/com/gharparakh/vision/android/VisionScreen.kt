@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.FormatPaint
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
@@ -58,6 +63,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
+import com.gharparakh.ui.components.ConfidenceBar
+import com.gharparakh.ui.components.VerdictChip
+import com.gharparakh.ui.components.defectTone
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.OverlayMapping
 import com.gharparakh.vision.SceneGate
@@ -97,6 +105,7 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             if (!state.modelAvailable) {
                 Text(stringResource(R.string.vision_no_model), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            state.frame?.let { f -> TopDetection(f) }
             state.frame?.let { f -> SceneRow(f) }
             state.frame?.let { f ->
                 if (f.meanLuma < 50 && !state.torchOn) Text(stringResource(R.string.vision_low_light), style = MaterialTheme.typography.bodySmall)
@@ -132,6 +141,34 @@ fun VisionPanel(vm: VisionViewModel = viewModel(), modifier: Modifier = Modifier
             Text(stringResource(R.string.vision_limits), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/**
+ * The strongest detection in the current frame as a verdict chip with its confidence bar: the same
+ * label and score the overlay draws, in a size readable at arm's length.
+ */
+@Composable
+private fun TopDetection(f: VisionFrame) {
+    val top = f.detections.maxByOrNull { it.score } ?: return
+    val tone = defectTone(top.score)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.vision_in_view), style = MaterialTheme.typography.labelLarge)
+            VerdictChip(stringResource(labelRes(top.cls)), tone, icon = top.cls.icon())
+        }
+        ConfidenceBar(
+            top.score,
+            stringResource(R.string.confidence_value, OverlayMapping.percent(top.score)),
+            tone,
+            Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun DefectClass.icon(): ImageVector = when (this) {
+    DefectClass.CRACK -> Icons.Outlined.Bolt
+    DefectClass.POSSIBLE_DAMP -> Icons.Outlined.WaterDrop
+    DefectClass.POSSIBLE_FLAKING -> Icons.Outlined.FormatPaint
 }
 
 /** The bound camera: preview surface, capture use case and camera control (for the torch). */
