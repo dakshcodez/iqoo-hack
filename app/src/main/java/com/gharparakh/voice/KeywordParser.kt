@@ -25,7 +25,7 @@ class KeywordParser : IntentParser {
 
     /** The one room the transcript names explicitly, or null if none or more than one could be meant. */
     fun roomNamedIn(transcript: String, context: VoiceContext): String? =
-        (resolveRoom(TextMatch.tokens(TextMatch.normalise(transcript)), context) as? RoomMatch.Found)?.code
+        (resolveRoom(TextMatch.tokens(TextMatch.normalise(transcript)), context, forFinding = true) as? RoomMatch.Found)?.code
 
     private fun parseInner(transcript: String, context: VoiceContext): ParseResult {
         val tokens = joinCompounds(TextMatch.tokens(TextMatch.normalise(transcript)))
@@ -35,13 +35,13 @@ class KeywordParser : IntentParser {
         if (TextMatch.findAny(tokens, Glossary.undo) != null) return ParseResult.none(ParserKind.KEYWORD, NoIntentReason.UNDO)
 
         // Commands first.
-        if (TextMatch.findAny(tokens, Glossary.finishInspection) != null) return ok(VoiceIntent.FinishInspection)
+        if (isFinish(tokens)) return ok(VoiceIntent.FinishInspection)
         if (TextMatch.findAny(tokens, Glossary.readSummary) != null) return ok(VoiceIntent.ReadSummary)
         if (TextMatch.findAny(tokens, Glossary.startTapMode) != null) return ok(VoiceIntent.StartTapMode)
         if (TextMatch.findAny(tokens, Glossary.capturePhoto) != null) return ok(VoiceIntent.CapturePhoto)
 
         val defects = defectsIn(tokens)
-        val room = resolveRoom(tokens, context)
+        val room = resolveRoom(tokens, context, forFinding = defects.isNotEmpty())
 
         if (defects.isEmpty()) {
             if (TextMatch.findAny(tokens, Glossary.startTapModeWeak) != null) return ok(VoiceIntent.StartTapMode)
@@ -73,6 +73,23 @@ class KeywordParser : IntentParser {
     }
 
     private fun ok(intent: VoiceIntent) = ParseResult(intent, ParserKind.KEYWORD)
+
+    /**
+     * Finishing is the one command that ends the walk-through, so its phrases must not fire when
+     * they are denied ("inspection abhi poori nahi hui", "don't end the inspection") or are about one
+     * room ("kitchen inspection done, now the bedroom").
+     */
+    private fun isFinish(tokens: List<String>): Boolean {
+        val hits = Glossary.finishInspection.flatMap { TextMatch.findAll(tokens, it) }
+        return hits.any { h ->
+            val around = tokens.subList(maxOf(0, h.start - 2), minOf(tokens.size, h.end + 2))
+            val denied = around.any { it in Glossary.negationBefore || it in Glossary.negationAfter }
+            val aboutRoom = Glossary.roomKinds.any { (_, phrases) ->
+                phrases.any { p -> TextMatch.findAll(tokens, p).any { it.end == h.start } }
+            }
+            !denied && !aboutRoom
+        }
+    }
 
     /** "split AC" is an air conditioner, not a split in the wall: join it into one token. */
     private fun joinCompounds(tokens: List<String>): List<String> {
@@ -125,9 +142,14 @@ class KeywordParser : IntentParser {
             if (specificOther.isEmpty() && !fromContext) out.removeAt(otherIndex)
         }
         // A fitting said with a negation and no defect word: "pankha nahi chal raha", "no light here".
-        if (out.isEmpty() && TextMatch.findAny(tokens, Glossary.fittings, fuzzy = true) != null &&
-            tokens.any { it in Glossary.negationBefore || it in Glossary.negationAfter }
-        ) out += DefectHit(FindingType.OTHER, negated = false)
+        // The negation must be next to the fitting, and "fine" or "theek" means it works.
+        if (out.isEmpty() && tokens.none { it in Glossary.okWords }) {
+            val near = Glossary.fittings.flatMap { TextMatch.findAll(tokens, it, fuzzy = true) }.any { f ->
+                tokens.subList(maxOf(0, f.start - 2), minOf(tokens.size, f.end + 3))
+                    .any { it in Glossary.negationBefore || it in Glossary.negationAfter }
+            }
+            if (near) out += DefectHit(FindingType.OTHER, negated = false)
+        }
         val order = Glossary.defectPriority.map { it.first }
         return out.sortedBy { order.indexOf(it.type) }
     }
@@ -143,9 +165,20 @@ class KeywordParser : IntentParser {
         val phraseTokens = tokens.subList(hit.start, hit.end)
         if (phraseTokens.any { it in Glossary.negationAfter || it in Glossary.negationBefore }) return false
         // Look back to the start of the clause: "no cracks but the paint is peeling" negates only the cracks.
-        val before = tokens.subList(maxOf(0, hit.start - Glossary.NEGATION_REACH), hit.start)
-            .let { b -> b.subList(b.indexOfLast { it in Glossary.clauseBreaks } + 1, b.size) }
-        if (before.any { it in Glossary.negationBefore }) return true
+        val from = maxOf(0, hit.start - Glossary.NEGATION_REACH)
+        val clause = tokens.subList(from, hit.start).let { b -> b.indexOfLast { it in Glossary.clauseBreaks } + 1 + from }
+        for (i in clause until hit.start) {
+            val word = tokens[i]
+            if (word !in Glossary.negationBefore) continue
+            // "no, it's a crack": "no" answers something and a new statement starts.
+            if (tokens.getOrNull(i + 1) in Glossary.interjectionFollowers) continue
+            // The "t" of "isn't" or "don't" arrives as its own word and does not count as distance.
+            val gap = tokens.subList(i + 1, hit.start).filter { it != "t" }
+            // Close by, it negates the defect ("no crack", "isn't a crack"). Further back only through
+            // "any" or a seeing word ("I don't see any crack"); "don't miss this crack" reports one.
+            if (gap.size < Glossary.NEAR_NEGATION) return true
+            if (word != "never" && TextMatch.findAny(gap, Glossary.negationCarriers) != null) return true
+        }
         val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 2))
         return after.any { it in Glossary.negationAfter }
     }
@@ -163,7 +196,7 @@ class KeywordParser : IntentParser {
         data object None : RoomMatch
     }
 
-    private fun resolveRoom(tokens: List<String>, context: VoiceContext): RoomMatch {
+    private fun resolveRoom(tokens: List<String>, context: VoiceContext, forFinding: Boolean): RoomMatch {
         // 1. A room's own name or code, as the user typed it at setup ("Pooja room", "BR2").
         val directHits = context.rooms
             .flatMap { r -> listOf(r.name, r.code).map { r to it } }
@@ -191,11 +224,11 @@ class KeywordParser : IntentParser {
             .let { ks -> ks.filterNot { k -> ks.any { o -> o !== k && o.third.start <= k.third.start && o.third.end >= k.third.end && (o.third.end - o.third.start) > (k.third.end - k.third.start) } } }
         val target = kinds.firstOrNull { !isStartingPoint(tokens, it.third) } ?: kinds.firstOrNull()
         // "doosra kamra": a numbered room word with no kind means a numbered bedroom.
-        val generic = if (target == null) TextMatch.findAny(tokens, Glossary.genericRoomWords)?.takeIf { numberNear(tokens, it) != null } else null
+        val generic = if (target == null) TextMatch.findAny(tokens, Glossary.genericRoomWords)?.takeIf { numberNear(tokens, it, forFinding) != null } else null
         val picked = target ?: generic?.let { Triple("BR", Glossary.genericRoomWords, it) }
         if (picked != null) {
             val (prefix, _, hit) = picked
-            val number = numberNear(tokens, hit)
+            val number = numberNear(tokens, hit, forFinding)
             val candidates = context.rooms.filter { roomHasPrefix(it.code, prefix) }
             if (candidates.isEmpty()) return RoomMatch.Unknown
             // A number only picks between numbered rooms: "kitchen ek crack" is not kitchen number one.
@@ -217,8 +250,12 @@ class KeywordParser : IntentParser {
     /** "kitchen se ...", "kitchen ho gaya, ab ...", "bedroom 1 is done, now ...": a room being left. */
     private fun isStartingPoint(tokens: List<String>, hit: TextMatch.Hit): Boolean {
         if (tokens.getOrNull(hit.end) in Glossary.fromWords) return true
-        val after = tokens.subList(hit.end, minOf(tokens.size, hit.end + 4))
-        return TextMatch.findAny(after, Glossary.roomDoneWords) != null
+        // "bedroom 1 is done", "kitchen ka kaam ho gaya": only a number and filler words in between.
+        var i = hit.end
+        while (i < tokens.size && i < hit.end + 4 &&
+            (tokens[i] in Glossary.roomDoneFillers || tokens[i].toIntOrNull() != null || tokens[i] in Glossary.numberWords)
+        ) i++
+        return Glossary.roomDoneWords.any { p -> TextMatch.findAll(tokens, p).any { it.start == i } }
     }
 
     /** "BA1" is a bathroom, "BAL" is not. */
@@ -229,9 +266,16 @@ class KeywordParser : IntentParser {
         return rest.isEmpty() || rest.all { it.isDigit() }
     }
 
-    private fun numberNear(tokens: List<String>, hit: TextMatch.Hit): Int? {
+    private fun numberNear(tokens: List<String>, hit: TextMatch.Hit, forFinding: Boolean): Int? {
         fun numberOf(t: String): Int? = t.toIntOrNull()?.takeIf { it in 1..9 } ?: Glossary.numberWords[t]
         tokens.getOrNull(hit.end)?.let(::numberOf)?.let { return it }
+        // "bedroom too" is how a recogniser may write "bedroom two". In a finding that ends on it
+        // ("crack in the bedroom too") it means "also"; with words after it ("bedroom too mein") or
+        // as a room change it is the number.
+        if (tokens.getOrNull(hit.end) in Glossary.soundsLikeTwo) {
+            val next = tokens.getOrNull(hit.end + 1)
+            if (!forFinding || (next != null && next !in Glossary.clauseBreaks)) return 2
+        }
         // "bedroom number 2"
         if (tokens.getOrNull(hit.end) in setOf("number", "no", "नंबर")) tokens.getOrNull(hit.end + 1)?.let(::numberOf)?.let { return it }
         tokens.getOrNull(hit.start - 1)?.let(::numberOf)?.let { return it }

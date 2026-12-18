@@ -279,6 +279,23 @@ object Glossary {
     )
     const val NEGATION_REACH = 4
 
+    /**
+     * A negation further back than [NEAR_NEGATION] words only reaches the defect through one of
+     * these: "I don't see any crack", "koi crack nahi dikha" are denials, but "don't miss this crack"
+     * and "no, it's a crack" report one. "never" only negates nearby ("never seen a crack this big").
+     */
+    const val NEAR_NEGATION = 2
+    val negationCarriers = setOf(
+        "any", "koi", "कोई", "see", "seen", "saw", "find", "found", "notice", "noticed", "spot", "spotted",
+        "dikh*", "dikha*", "दिख*", "mila", "mili", "मिला", "मिली",
+    )
+
+    /** After "no" or "nahi", these start a new statement, so the word is an interjection: "no, it's a crack". */
+    val interjectionFollowers = setOf(
+        "i", "it", "its", "this", "that", "there", "theres", "we", "you", "wait", "actually", "yes",
+        "ye", "yeh", "yah", "yahan", "wo", "woh", "ha", "haan", "यह", "ये", "यहां", "हां",
+    )
+
     /** Words that end a clause, so a negation before them does not reach past: "no crack but damp". */
     // "there" starts a new statement after an interjection: "no no, there's a crack".
     val clauseBreaks = setOf("but", "and", "lekin", "par", "magar", "aur", "also", "bhi", "there", "लेकिन", "पर", "मगर", "और")
@@ -324,17 +341,41 @@ object Glossary {
         // Rooms the default inspection does not have. Naming one gives "no such room" instead of
         // filing the finding in the current room. A room the user created with this name still
         // matches by its own name first.
-        "PUJ" to listOf("pooja*", "puja*", "mandir", "पूजा*", "मंदिर"),
-        "STO" to listOf("store", "store room", "storeroom", "स्टोर*", "भंडार"),
-        "SRV" to listOf("servant*", "maid s room", "naukar", "सर्वेंट"),
-        "STU" to listOf("study", "study room", "स्टडी"),
-        "UTL" to listOf("utility"),
+        // Only with a word for "room": "crack near the study table" or "mandir ke upar seelan" is
+        // about furniture in the current room. "Store" alone is still the store room.
+        "PUJ" to roomWords("pooja", "puja", "mandir") + listOf("prayer room", "पूजा घर", "पूजा रूम", "पूजा कमरा",
+            "पूजा कमरे", "पूजा का कमरा", "पूजा के कमरे", "पूजा वाला कमरा", "पूजा वाले कमरे", "मंदिर वाला कमरा", "मंदिर वाले कमरे"),
+        "STO" to listOf("store", "storeroom", "स्टोर*", "भंडार*") + roomWords("store"),
+        "SRV" to roomWords("servant", "servants", "maid", "naukar") + listOf("servant quarter*", "servant s room", "maid s room", "सर्वेंट रूम"),
+        "STU" to roomWords("study") + listOf("स्टडी रूम", "स्टडी का कमरा"),
+        "UTL" to listOf("utility room"),
     )
 
-    /** Words after a room that say it is finished, so it is not the target: "kitchen ho gaya, ab balcony". */
+    /** "study room", "pooja ghar", "mandir wala kamra", "puja ke kamre": words that name a room only with "room". */
+    private fun roomWords(vararg bases: String): List<String> = bases.flatMap { b ->
+        listOf("$b room", "$b ghar") +
+            listOf("", "ka ", "ke ", "ki ", "wala ", "wale ", "vala ", "vale ").flatMap { c -> listOf("$b ${c}kamra", "$b ${c}kamre") }
+    }
+
+    /**
+     * Words after a room that say it is finished, so it is not the target: "kitchen ho gaya, ab balcony".
+     * They must follow the room directly, past [roomDoneFillers] only: in "crack in the bedroom wall
+     * over the bathroom door" the bedroom is not being left.
+     */
     val roomDoneWords: List<String> = listOf(
         "done", "finished", "complete", "completed", "over", "ho gaya", "ho gayi", "ho gya", "ho gyi", "khatam",
         "हो गया", "हो गई", "हो गयी", "खत्म",
+    )
+
+    val roomDoneFillers: Set<String> = setOf(
+        "is", "s", "has", "been", "now", "ka", "ki", "ke", "kaam", "wala", "wali", "check", "checking", "inspection",
+        "bhi", "toh", "to", "का", "की", "के", "काम", "भी", "तो",
+    )
+
+    /** Said with a fitting, these mean it works: "the fan is fine, no noise" is not a fault. */
+    val okWords: Set<String> = setOf(
+        "fine", "ok", "okay", "good", "perfect", "theek", "thik", "theekh", "sahi", "badhiya", "accha", "achha",
+        "ठीक", "सही", "बढ़िया", "अच्छा",
     )
 
     /**
@@ -346,11 +387,17 @@ object Glossary {
     /** Words right after a room that make it the starting point, not the target: "kitchen se bedroom". */
     val fromWords: Set<String> = setOf("se", "से")
 
+    /**
+     * Words a recogniser writes for "two" right after a room ("bedroom too"). At the end of a
+     * finding they mean "also" ("crack in the bedroom too"); elsewhere they are 2.
+     */
+    val soundsLikeTwo: Set<String> = setOf("too")
+
     /** Number words next to a room word: "bedroom 2", "doosra kamra", "बेडरूम दो". */
     val numberWords: Map<String, Int> = mapOf(
         "one" to 1, "first" to 1, "1st" to 1, "ek" to 1, "pehla" to 1, "pahla" to 1, "pehle" to 1, "pahle" to 1,
         "एक" to 1, "पहला" to 1, "पहले" to 1,
-        "two" to 2, "too" to 2, "second" to 2, "2nd" to 2, "do" to 2, "doosra" to 2, "dusra" to 2, "doosre" to 2,
+        "two" to 2, "second" to 2, "2nd" to 2, "do" to 2, "doosra" to 2, "dusra" to 2, "doosre" to 2,
         "dusre" to 2, "दो" to 2, "दूसरा" to 2, "दूसरे" to 2,
         "three" to 3, "third" to 3, "3rd" to 3, "teen" to 3, "teesra" to 3, "tisra" to 3, "teesre" to 3,
         "तीन" to 3, "तीसरा" to 3, "तीसरे" to 3,

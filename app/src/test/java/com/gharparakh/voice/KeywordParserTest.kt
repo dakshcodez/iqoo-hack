@@ -320,7 +320,6 @@ class KeywordParserTest {
 
     @Test fun moreRoomNamesAndNumbers() {
         assertIntent("ek number bedroom mein chalo", VoiceIntent.SetRoom("BR1"))
-        assertFinding("seepage in bedroom too", FindingType.DAMP_PATCH, room = "BR2")
         assertFinding("crack in the passage wall", FindingType.CRACK, room = "LIV", surface = "wall")
         assertFinding("utility balcony mein seelan", FindingType.DAMP_PATCH, room = "BAL")
         assertNone("the kids room wall has a crack", NoIntentReason.AMBIGUOUS_ROOM)
@@ -344,5 +343,57 @@ class KeywordParserTest {
     @Test fun aGenericWordAddsNothingNextToASpecificDefect() {
         val r = parse("the tiles are hollow and the grout is missing")
         assertEquals(setOf(FindingType.HOLLOW_TILE, FindingType.FINISH_DEFECT), (listOf((r.intent as VoiceIntent.AddFinding).type) + r.alsoHeard).toSet())
+    }
+
+    // ---- Fixes from the review of the forgiving parser (2026-12-18). Fresh sentences, in none of the eval sets. ----
+
+    @Test fun aNegationFarBackNeedsAnyOrASeeingWord() {
+        assertFinding("no, it's a crack", FindingType.CRACK)
+        assertFinding("don't miss this crack near the switch", FindingType.CRACK)
+        assertFinding("never seen a crack this big", FindingType.CRACK)
+        assertNone("I did not find any crack here", NoIntentReason.NEGATED)
+        assertNone("didn't notice a crack on this side", NoIntentReason.NEGATED)
+        assertNone("there isn't a crack, just a shadow", NoIntentReason.NEGATED)
+        assertNone("no i don't see any seepage", NoIntentReason.NEGATED)
+    }
+
+    @Test fun tooMeansAlsoInAFindingAndTwoOnlyInARoomChange() {
+        val inBr1 = ctx.copy(currentRoomCode = "BR1")
+        assertFinding("crack in the bedroom too", FindingType.CRACK, room = "BR1", c = inBr1)
+        assertFinding("seepage in the bathroom too", FindingType.DAMP_PATCH, room = "BA1")
+        assertNone("hairline crack in the bedroom too", NoIntentReason.AMBIGUOUS_ROOM)
+        assertIntent("bedroom too", VoiceIntent.SetRoom("BR2"))
+        assertFinding("bedroom too mein paint chhil raha hai", FindingType.FINISH_DEFECT, room = "BR2")
+    }
+
+    @Test fun furnitureNamedLikeARoomIsNotARoom() {
+        assertFinding("crack near the study table", FindingType.CRACK, room = null)
+        assertFinding("mandir ke upar seelan", FindingType.DAMP_PATCH, room = null)
+        assertNone("damp in the store room", NoIntentReason.UNKNOWN_ROOM)
+    }
+
+    @Test fun nearSpellingsThatAreOtherWords() {
+        assertFinding("chatkani toot gayi", FindingType.OTHER)
+        assertFinding("MCB ka dabba toota hai", FindingType.OTHER)
+    }
+
+    @Test fun aDeniedOrRoomFinishIsNotTheEndOfTheInspection() {
+        assertTrue(parse("inspection abhi poori nahi hui").intent != VoiceIntent.FinishInspection)
+        assertTrue(parse("don't end the inspection yet").intent != VoiceIntent.FinishInspection)
+        assertIntent("kitchen inspection done, now balcony", VoiceIntent.SetRoom("BAL"))
+        assertIntent("we can finish the inspection now", VoiceIntent.FinishInspection)
+    }
+
+    @Test fun aRoomIsOnlyLeftWhenDoneFollowsIt() {
+        val inBr1 = ctx.copy(currentRoomCode = "BR1")
+        assertFinding("crack in the bedroom wall over the bathroom door", FindingType.CRACK, room = "BR1", c = inBr1)
+        assertFinding("bedroom 2 mein crack ho gaya hai bathroom ke darwaze ke paas", FindingType.CRACK, room = "BR2")
+        assertIntent("bedroom 1 ka kaam ho gaya ab kitchen", VoiceIntent.SetRoom("KIT"))
+    }
+
+    @Test fun aFittingIsAFaultOnlyWithANegationNextToIt() {
+        assertNone("the fan is fine, no noise", NoIntentReason.NOT_UNDERSTOOD)
+        assertNone("geyser theek hai koi awaaz nahi", NoIntentReason.NOT_UNDERSTOOD)
+        assertFinding("exhaust fan not running in the kitchen", FindingType.OTHER, room = "KIT")
     }
 }

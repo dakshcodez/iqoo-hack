@@ -90,6 +90,8 @@ object TextMatch {
     private val notNear = setOf(
         "patch", "patches", "point", "points", "raining", "spare", "detect", "detected", "loving", "summer",
         "slower", "stitch", "follow", "hallo", "hello",
+        // Hindi words near defect words: a latch is not a crack (chatak*), a box not a stain (dhabba).
+        "chatkani", "chatkanee", "chatkhani", "dabba", "dabbe", "dummy", "dummies",
     )
 
     private fun isLatin(s: String) = s.all { it in 'a'..'z' }
