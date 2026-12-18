@@ -51,7 +51,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gharparakh.R
-import com.gharparakh.ui.theme.ResultColors
 import kotlin.math.roundToInt
 
 /** Minimum height for the main actions: the other hand usually holds a coin or mallet. */
@@ -115,19 +114,23 @@ fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Mo
     }
 }
 
-/** Shows a model's confidence. The number is always visible; colour follows the result. */
+/**
+ * Shows a model's confidence. The number is always visible; colour and icon follow the result,
+ * as a solid fill with its own on-colour so the text stays readable in both themes.
+ */
 @Composable
 fun ConfidenceChip(confidence: Float, isDefect: Boolean, modifier: Modifier = Modifier) {
-    val color = when {
-        confidence in 0.3f..0.7f -> ResultColors.Uncertain
-        isDefect -> ResultColors.Defect
-        else -> ResultColors.Ok
+    val tone = when {
+        confidence in 0.3f..0.7f -> VerdictTone.UNCERTAIN
+        isDefect -> VerdictTone.DEFECT
+        else -> VerdictTone.OK
     }
     Pill(
         stringResource(R.string.confidence_value, (confidence * 100).roundToInt()),
-        container = color.copy(alpha = 0.16f),
-        content = color,
+        container = tone.color(),
+        content = tone.onColor(),
         modifier = modifier,
+        icon = tone.defaultIcon(),
     )
 }
 
@@ -158,13 +161,13 @@ fun ActionTile(
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 132.dp),
+        modifier = modifier.heightIn(min = 140.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(16.dp)) {
-            IconBadge(icon, accentContainer, accent)
+            IconBadge(icon, accentContainer, accent, size = 52.dp, iconSize = 28.dp)
             Spacer(Modifier.size(14.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.size(2.dp))

@@ -8,6 +8,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | --- | --- | --- | --- |
 | AndroidX (Core, Activity, Lifecycle, Navigation, Room, CameraX, Biometric) | see `gradle/libs.versions.toml` | Apache-2.0 | App framework, storage, camera, biometric prompt |
 | Jetpack Compose and Material 3 | BOM 2026.12.00 | Apache-2.0 | UI |
+| Material Icons Extended (`androidx.compose.material:material-icons-extended`) | BOM 2026.12.00 | Apache-2.0 | Room, tool, verdict and severity icons. R8 strips the icons the app does not use |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | 2.5.0 / 1.11.0 / 1.13.0 | Apache-2.0 | Language, concurrency, JSON |
 | ZXing core | 3.5.4 | Apache-2.0 | QR room tags and report hash QR |
 | Plus Jakarta Sans (font) | variable, from google/fonts | SIL OFL 1.1 (licence shipped at `assets/licenses/OFL-PlusJakartaSans.txt`) | App typeface, bundled for offline use |

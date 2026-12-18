@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -16,13 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,7 +54,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gharparakh.R
-import com.gharparakh.ui.theme.ResultColors
+import com.gharparakh.ui.components.ConfidenceBar
+import com.gharparakh.ui.components.PreviewSurface
+import com.gharparakh.ui.components.ThemePreviews
+import com.gharparakh.ui.components.VerdictChip
+import com.gharparakh.ui.components.VerdictTone
 import com.gharparakh.tap.TapResult
 import com.gharparakh.tap.TapVerdict
 import kotlin.math.roundToInt
@@ -157,23 +166,44 @@ fun TapPanel(
 
 @Composable
 internal fun VerdictCard(result: TapResult?, running: Boolean) {
-    val (bg, fg) = when (result?.verdict) {
-        TapVerdict.HOLLOW -> ResultColors.Defect to Color.White
-        TapVerdict.SOLID -> ResultColors.Ok to Color.White
-        TapVerdict.UNCERTAIN -> ResultColors.Uncertain to Color.Black
-        null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = bg), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(20.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (result == null) {
-                Text(if (running) stringResource(R.string.tap_waiting) else "—", color = fg, fontSize = 24.sp)
+                Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(40.dp))
+                Text(if (running) stringResource(R.string.tap_waiting) else "—", color = colors.onSurfaceVariant, fontSize = 22.sp)
             } else {
-                Text(verdictText(result.verdict), color = fg, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.tap_confidence, pct(result.confidence)), color = fg, fontSize = 20.sp)
-                Text(pluralStringResource(R.plurals.tap_spot_summary, result.tapCount, verdictText(result.verdict), pct(result.confidence), result.tapCount), color = fg, fontSize = 14.sp)
+                val tone = result.verdict.tone()
+                VerdictChip(verdictText(result.verdict), tone, large = true)
+                ConfidenceBar(
+                    result.confidence.toFloat(),
+                    stringResource(R.string.tap_confidence, pct(result.confidence)),
+                    tone,
+                    Modifier.fillMaxWidth(),
+                )
+                Text(
+                    pluralStringResource(R.plurals.tap_spot_summary, result.tapCount, verdictText(result.verdict), pct(result.confidence), result.tapCount),
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }
+}
+
+private fun TapVerdict.tone(): VerdictTone = when (this) {
+    TapVerdict.SOLID -> VerdictTone.OK
+    TapVerdict.HOLLOW -> VerdictTone.DEFECT
+    TapVerdict.UNCERTAIN -> VerdictTone.UNCERTAIN
 }
 
 @Composable
@@ -249,4 +279,12 @@ private fun CollectPanel(state: TapUiState, vm: TapViewModel) {
             state.collectDir?.let { Text(pluralStringResource(R.plurals.tap_collect_count, state.collected, state.collected, it), style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
+
+@ThemePreviews
+@Composable
+private fun VerdictCardPreview() = PreviewSurface {
+    VerdictCard(null, running = true)
+    VerdictCard(TapResult(TapVerdict.HOLLOW, pHollow = 0.86, confidence = 0.86, tapCount = 4), running = true)
+    VerdictCard(TapResult(TapVerdict.SOLID, pHollow = 0.08, confidence = 0.92, tapCount = 3), running = true)
 }

@@ -8,19 +8,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,16 +39,21 @@ import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
 import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingRepository
+import com.gharparakh.data.FindingSource
+import com.gharparakh.data.FindingType
 import com.gharparakh.data.FlatRoom
 import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
+import com.gharparakh.data.Severity
 import com.gharparakh.report.NoticeCard
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.BigButton
 import com.gharparakh.ui.components.BottomActionBar
 import com.gharparakh.ui.components.PagePadding
+import com.gharparakh.ui.components.PreviewSurface
+import com.gharparakh.ui.components.ThemePreviews
 import com.gharparakh.ui.components.SectionHeader
 import com.gharparakh.ui.theme.GharParakhTheme
 import com.gharparakh.ui.theme.ResultColors
@@ -177,6 +190,42 @@ private fun Summary(state: ReviewState) {
             Stat(state.findings.size.toString(), stringResource(R.string.stat_findings))
             Stat(state.withoutSeverity.toString(), stringResource(R.string.review_stat_no_severity))
         }
+        if (state.findings.isNotEmpty()) SeverityBreakdown(state.findings)
+    }
+}
+
+/** Findings counted by severity, highest first, from the same list the screen shows. */
+@Composable
+private fun SeverityBreakdown(findings: List<Finding>) {
+    val brand = GharParakhTheme.brand
+    val counts = findings.groupingBy { it.severity }.eachCount()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.review_by_severity), style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted)
+        Row(Modifier.fillMaxWidth()) {
+            SeverityCount(Icons.Outlined.ErrorOutline, counts[Severity.HIGH] ?: 0, stringResource(R.string.severity_high), Modifier.weight(1f))
+            SeverityCount(Icons.Outlined.WarningAmber, counts[Severity.MEDIUM] ?: 0, stringResource(R.string.severity_medium), Modifier.weight(1f))
+            SeverityCount(Icons.Outlined.Info, counts[Severity.LOW] ?: 0, stringResource(R.string.severity_low), Modifier.weight(1f))
+            SeverityCount(Icons.AutoMirrored.Outlined.HelpOutline, counts[null] ?: 0, stringResource(R.string.severity_unset_short), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SeverityCount(icon: ImageVector, count: Int, label: String, modifier: Modifier) {
+    val brand = GharParakhTheme.brand
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null, tint = brand.onHero, modifier = Modifier.size(18.dp))
+            Text(count.toString(), style = MaterialTheme.typography.titleLarge, color = brand.onHero)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -187,4 +236,23 @@ private fun Stat(value: String, label: String) {
         Text(value, style = MaterialTheme.typography.headlineLarge, color = brand.onHero)
         Text(label, style = MaterialTheme.typography.labelMedium, color = brand.onHeroMuted)
     }
+}
+
+@ThemePreviews
+@Composable
+private fun SummaryPreview() = PreviewSurface {
+    val flat = Inspection("p", "Flat 4B, Tower 2", 0L, language = "en", appVersion = "preview", deviceModel = "preview")
+    val living = FlatRoom("r1", "p", "LIV", "Living room", 0)
+    val kitchen = FlatRoom("r2", "p", "KIT", "Kitchen", 1)
+    fun f(id: String, room: String, type: FindingType, severity: Severity?) =
+        Finding(id, "p", room, type, FindingSource.MANUAL, severity = severity, createdAt = 0L)
+    Summary(
+        ReviewState(
+            flat,
+            listOf(
+                living to listOf(f("a", "r1", FindingType.CRACK, Severity.HIGH), f("b", "r1", FindingType.DAMP_PATCH, Severity.MEDIUM)),
+                kitchen to listOf(f("c", "r2", FindingType.HOLLOW_TILE, Severity.HIGH), f("d", "r2", FindingType.OTHER, null)),
+            ),
+        ),
+    )
 }

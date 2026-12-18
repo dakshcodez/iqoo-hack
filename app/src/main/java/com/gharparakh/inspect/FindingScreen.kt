@@ -71,7 +71,9 @@ import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.BigButton
 import com.gharparakh.ui.components.BottomActionBar
-import com.gharparakh.ui.components.ConfidenceChip
+import com.gharparakh.ui.components.ConfidenceBar
+import com.gharparakh.ui.components.VerdictChip
+import com.gharparakh.ui.components.defectTone
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
@@ -92,6 +94,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** A photo with its detection overlay (a transparent PNG drawn on the same frame), if it has one. */
 data class EvidencePhoto(val photo: ImageBitmap, val overlay: ImageBitmap?)
@@ -350,26 +353,32 @@ fun FindingScreen(inspectionId: String, findingId: String, onBack: () -> Unit, o
 private fun Header(item: FindingWithEvidence, roomName: String?) {
     val finding = item.finding
     val colors = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconBadge(finding.type.icon(), colors.errorContainer, colors.onErrorContainer, size = 52.dp, iconSize = 26.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(sourceLabel(finding.source)), style = MaterialTheme.typography.titleMedium)
-            val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(finding.createdAt))
-            Text(
-                listOfNotNull(roomName, time).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-            )
-            finding.modelName?.let { name ->
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(finding.type.icon(), colors.errorContainer, colors.onErrorContainer, size = 52.dp, iconSize = 26.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(sourceLabel(finding.source)), style = MaterialTheme.typography.titleMedium)
+                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(finding.createdAt))
                 Text(
-                    stringResource(R.string.finding_model, listOfNotNull(name, finding.modelVersion).joinToString(" ")),
+                    listOfNotNull(roomName, time).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
+                finding.modelName?.let { name ->
+                    Text(
+                        stringResource(R.string.finding_model, listOfNotNull(name, finding.modelVersion).joinToString(" ")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
             }
         }
-        finding.confidence?.let { ConfidenceChip(it, isDefect = true) }
+        val tone = defectTone(finding.confidence)
+        VerdictChip(stringResource(finding.type.labelRes()), tone, icon = finding.type.icon(), large = true)
+        finding.confidence?.let { c ->
+            ConfidenceBar(c, stringResource(R.string.confidence_value, (c * 100).roundToInt()), tone, Modifier.fillMaxWidth())
+        }
     }
 }
 
