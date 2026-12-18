@@ -179,7 +179,7 @@ private fun HeroCard(onStart: () -> Unit) {
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
                 shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B5F59)),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary),
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.size(8.dp))

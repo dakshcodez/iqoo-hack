@@ -70,5 +70,29 @@ data class PhotoRoomTaps(
             wallFloor = 900 / 1600f to 610 / 800f, wallCeiling = 900 / 1600f to 135 / 800f,
             corners = listOf(150 / 1600f to 165 / 800f, 700 / 1600f to 125 / 800f, 1150 / 1600f to 175 / 800f, 1545 / 1600f to 190 / 800f),
         )
+
+        /**
+         * Poly Haven "Creepy Bathroom" (CC0): a stripped bathroom with damp, bare plaster and holes.
+         * Reference is the open door's jamb, taken as 2.0 m (UNVERIFIED: the real door was not
+         * measured). Corners are tapped at the ceiling line, where the walls are clear of debris.
+         */
+        val DAMP_BATHROOM = PhotoRoomTaps(
+            refTop = 919 / 1600f to 208 / 800f, refBottom = 921 / 1600f to 542 / 800f,
+            wallFloor = 797 / 1600f to 500 / 800f, wallCeiling = 796 / 1600f to 180 / 800f,
+            corners = listOf(350 / 1600f to 161 / 800f, 796 / 1600f to 180 / 800f, 1169 / 1600f to 210 / 800f, 1574 / 1600f to 166 / 800f),
+            refHeightM = 2.0,
+        )
+
+        /**
+         * Poly Haven "Old Room" (CC0): a tall old room with cracked, stained and flaking plaster.
+         * Reference is the doorway on the left, taken as 2.3 m (UNVERIFIED: old buildings have tall
+         * doors and this one was not measured). Corners at the floor line.
+         */
+        val OLD_ROOM = PhotoRoomTaps(
+            refTop = 121 / 1600f to 308 / 800f, refBottom = 121 / 1600f to 502 / 800f,
+            wallFloor = 757 / 1600f to 474 / 800f, wallCeiling = 757 / 1600f to 266 / 800f,
+            corners = listOf(370 / 1600f to 476 / 800f, 757 / 1600f to 474 / 800f, 1148 / 1600f to 474 / 800f, 1528 / 1600f to 493 / 800f),
+            refHeightM = 2.3,
+        )
     }
 }

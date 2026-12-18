@@ -25,6 +25,8 @@ class TapEvent(
      * fingers or a palm moving on the phone. Treated like [clipped]: Uncertain, left out of [spot].
      */
     val notKnock: Boolean = false,
+    /** Part of [notKnock]: the peak was below the loudness gate, so the message asks for a firmer knock. */
+    val tooQuiet: Boolean = false,
 )
 
 /** Detects taps loud enough to hit the top of the microphone's range. */
@@ -138,7 +140,7 @@ class TapPipeline(
             val tap = if (rejected) TapDecision.uncertain(p) else TapDecision.decide(p)
             val spotResult = if (rejected) spot.current() ?: tap else spot.add(p)
             val ms = (System.nanoTime() - t0) / 1e6
-            TapEvent(w, features, tap, spotResult, classifier.modelName, classifier.modelVersion, ms, clipped, notKnock)
+            TapEvent(w, features, tap, spotResult, classifier.modelName, classifier.modelVersion, ms, clipped, notKnock, !clipped && tooQuiet)
         }
     }
 
@@ -146,11 +148,12 @@ class TapPipeline(
 
     companion object {
         /**
-         * Quiet-room peaks on the iQOO Z10 reach -42 dBFS (device audit, UNPROCESSED source); a coin
-         * knock on a tile with the phone in hand peaks far above that. -40 dBFS is UNVERIFIED on
-         * recorded knocks: lower it if soft knocks are rejected as "not a knock".
+         * Measured on the iQOO Z10 on 2026-12-19: real knuckle and coin knocks on a wall peaked at
+         * -40 to -45 dBFS over a -69 to -75 dBFS floor, and -40 rejected every one of them. -50 keeps
+         * those knocks; the 20 dB over-floor rule and the knock-shape gate still stop room noise
+         * (docs/validation.md).
          */
-        const val LIVE_MIN_PEAK_DBFS = -40.0
+        const val LIVE_MIN_PEAK_DBFS = -50.0
 
         /**
          * UNVERIFIED on recorded knocks; see [minPeakOverFloorDb]. 30 dB rejected a clean synthetic

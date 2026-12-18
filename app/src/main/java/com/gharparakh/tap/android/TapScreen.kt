@@ -115,7 +115,7 @@ fun TapPanel(
             Text(stringResource(R.string.tap_noisy_room), color = MaterialTheme.colorScheme.error)
         }
         if (state.lastNotKnock) {
-            Text(stringResource(R.string.tap_not_knock), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+            Text(stringResource(if (state.lastTooQuiet) R.string.tap_too_quiet else R.string.tap_not_knock), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         }
         if (state.lastClipped) {
             Text(stringResource(R.string.tap_clipped), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
