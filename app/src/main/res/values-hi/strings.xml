@@ -179,7 +179,7 @@
     <string name="verify_edited_badge">बदली हुई कॉपी</string>
 
     <!-- Room tags -->
-    <string name="scan_hint">कैमरा कमरे के दरवाज़े की चौखट पर लगे QR कोड की ओर करें, या नीचे से कमरा चुनें।</string>
+    <string name="scan_hint">कमरे के दरवाज़े की चौखट पर लगा QR कोड कोनों के निशानों के बीच रखें, या नीचे से कमरा चुनें।</string>
     <string name="scan_found">%1$s</string>
     <string name="scan_other_flat">यह कोड किसी दूसरे फ़्लैट (%1$s) का है। इसी फ़्लैट के कोड स्कैन करें।</string>
     <string name="scan_unknown_room">कोड इसी फ़्लैट का है, पर कमरा %1$s इस निरीक्षण में नहीं है।</string>
