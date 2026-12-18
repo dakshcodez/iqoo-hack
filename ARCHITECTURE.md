@@ -247,7 +247,7 @@ Pure logic lives in `vision/` (JVM-tested); CameraX, LiteRT and the screen live 
 
 - **Tag payload:** `gharparakh:v1:<flatId>:<roomCode>`, for example `gharparakh:v1:b1204:BR2`. Parsing it is one function in `roomtag/TagCodec`.
 - **Round 2 (prototype):** QR and manual only. No NFC stickers are being bought for the proof of concept.
-  - **QR:** the payload printed as a QR code on paper and stuck to the door frame, scanned from the camera (CameraX analysis, ZXing on the Y plane). The app generates the codes itself: shown large on screen, printed through the system print dialog, or shared as an A4 PDF with six per page.
+  - **QR:** the payload printed as a QR code on paper and stuck to the door frame, scanned from the camera (CameraX analysis, ZXing on the Y plane). `QrCodes.decode` reads only codes centred inside the viewfinder, with extra passes for diagonal, cluttered and low-contrast views, and a room changes only after two agreeing decodes (`StableReads`). The app generates the codes itself: shown large on screen, printed through the system print dialog, or shared as an A4 PDF with six per page.
   - **`flatId`** is derived from the flat label (`FlatIds.fromLabel`), so codes printed for a flat still work when it is inspected again. A scan selects the room in the open inspection and records `tagSource = QR`; another flat's code or an unknown room only shows a message.
   - **Manual:** pick the room from a list.
 - **Final (planned, not built):** NFC on phones with `PackageManager.FEATURE_NFC`. `NfcAdapter.enableReaderMode` reads an NDEF text record carrying the same payload from NTAG213/215 stickers, and a writer screen programs them. It plugs into the same `RoomTagSource` interface as QR, so nothing downstream changes.
@@ -368,7 +368,7 @@ Home (new inspection, continue, verify a report) → Setup (flat label, language
 | DSP, features, classifiers | JVM unit tests on synthetic taps, plus a Kotlin/Python feature parity test on a shared WAV fixture in `app/src/test/resources/tap/`. Recorded taps are added as fixtures once collected |
 | Vision logic | JVM tests: tile grid and merging, busy-texture rule, smoothing, damp rule, surface / glass / exposure gates, scene summary |
 | GeoMeasure maths (PR #3) | JVM tests on synthetic data: level angles, homography, distance transform, thinning, corner snapping, crack width on a drawn card and crack; a crack-width benchmark that renders card or marker photos at random poses (`CrackWidthBenchmarkTest`); level readings under simulated sensor noise (`LevelNoiseTest`) |
-| QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching |
+| QR room tags | JVM round trip: encode, decode from a luminance plane, payload matching; wrong-room safety (foreign, damaged and other-flat codes, a neighbouring tag in view); `QrDecodeBenchmark` on synthetic camera frames, run on demand |
 | Report building, hashing, verification, tamper cases | JVM unit tests, using a software key in place of Keystore |
 | Intent parser | JVM tests over a fixed utterance list (English, Hindi, Hinglish) |
 | Repository rules and model loading | Instrumented tests (`app/src/androidTest`) on the emulator or a phone: review edits, original type, delete with shared evidence files, refusals after signing, stale model copy replaced |

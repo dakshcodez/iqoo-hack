@@ -179,7 +179,7 @@
     <string name="verify_edited_badge">Edited copy</string>
 
     <!-- Room tags -->
-    <string name="scan_hint">Point the camera at the QR code on the room\'s door frame, or pick the room below.</string>
+    <string name="scan_hint">Hold the QR code on the room\'s door frame inside the corner marks, or pick the room below.</string>
     <string name="scan_found">%1$s</string>
     <string name="scan_other_flat">This code is for another flat (%1$s). Scan this flat\'s codes.</string>
     <string name="scan_unknown_room">This flat\'s code, but room %1$s is not in this inspection.</string>

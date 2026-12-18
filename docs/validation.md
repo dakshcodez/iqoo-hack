@@ -255,6 +255,35 @@ Setup: JVM `PlanLayoutTest` (layouts for 1 to 12 rooms, pins). Instrumented `Rep
 Result: 5/5 JVM and 3/3 instrumented tests pass. The rooms tile the plan with no gap or overlap for every count from 1 to 12. The PDF's first page shows the plan with pins numbered as the findings below it, filled where placed and hollow otherwise. In the app the placed pin moved where tapped; a tap in another room was ignored; tapping the pin opened its finding (from GeoMeasure, as expected); the Hindi screen read correctly.
 Notes / failures: first try drew unplaced pins over the room's bottom edge and a placed pin under a hollow one; both fixed. Not yet tried on a phone.
 
+### SpatialPin: QR decode robustness on synthetic frames (2026-12-18, JVM on the laptop, Prakartii)
+Setup: `QrDecodeBenchmark` (run with `QR_BENCH=1 QR_BENCH_N=60 QR_BENCH_EC=1 ./gradlew testDebugUnitTest --tests '*QrDecodeBenchmark*'`; table in `app/build/reports/qr-bench.md`). `TagScene` draws a room tag exactly as `RoomTagSheetPdf` prints it (150 pt QR, error correction M, room name and payload below) and views it through a pinhole camera with a 70° field of view into a 640x480 Y plane with row padding. Every frame also gets some hand-held nuisance: ±15° tilt, ±10° pitch, any in-plane rotation, up to 50 px off centre, Gaussian blur σ 0.5 to 0.9 px, read noise σ 2 to 3, a lighting gradient and vignetting, a wall and a door frame behind. Each sweep then pushes one nuisance further. 60 frames per level, seeded, so every variant sees the same frames. Frames go through `QrCodes.decode`, the function the camera analyzer calls. "Wrong room" means another valid room tag was returned.
+Result (share of frames decoded to the right payload; before = the old single HybridBinarizer pass, after = the new default):
+
+| Sweep | Level | Before | After |
+|---|---|---|---|
+| Perspective tilt | 0° / 30° / 45° / 55° / 60° | 90 / 73 / 8 / 0 / 0% | 100 / 93 / 53 / 15 / 6% |
+| In-plane rotation | 0° / 22° / 45° / 90° | 96 / 90 / 70 / 95% | 100 / 100 / 100 / 100% |
+| QR width in frame | 160 / 110 / 80 / 60 / 48 / 40 px | 96 / 91 / 33 / 0 / 0 / 0% | 100 / 100 / 61 / 8 / 6 / 0% |
+| Gaussian blur | σ 0.5 / 1.0 / 1.5 / 2.0 px | 98 / 71 / 20 / 3% | 100 / 90 / 45 / 6% |
+| Motion blur | 0 / 3 / 6 / 9 px | 83 / 48 / 5 / 0% | 98 / 76 / 23 / 3% |
+| Sensor noise | σ 2 / 16 / 24 | 90 / 76 / 58% | 100 / 91 / 85% |
+| Low light (auto exposure makes up at most 4x) | ×1 / 0.25 / 0.12 / 0.06 / 0.03 | 91 / 91 / 51 / 0 / 0% | 100 / 95 / 88 / 33 / 0% |
+| Low contrast | ×1 / 0.5 / 0.3 / 0.2 / 0.12 | 86 / 83 / 83 / 33 / 0% | 100 / 98 / 96 / 41 / 0% |
+| Glare blob on the paper | peak 0 / 0.5 / 1 / 2× white | 86 / 90 / 30 / 0% | 96 / 95 / 33 / 0% |
+| JPEG round trip | raw / q90 / q50 / q30 | 88 / 86 / 91 / 95% | 98 / 93 / 100 / 100% |
+| Finger over the code | 0 / 5 / 10 / 14% of its area | 90 / 48 / 31 / 6% | 98 / 55 / 38 / 8% |
+| Paper curl | 0 / 8 / 16 mm | 88 / 80 / 63% | 98 / 98 / 81% |
+| Other things in frame | text / one foreign QR / two foreign QR and text / another room's tag | 86 / 28 / 20 / 28% | 96 / 98 / 100 / 100% |
+| Several at once, drawn at random | moderate / hard | 16 / 3% | 33 / 3% |
+| **All 70 levels** | | **51%** | **64%** |
+| Wrong-room reads, all 4200 frames | | **45** (39 from another room's tag in view, 6 in the mixes) | **0** |
+| Another QR code returned instead of the tag | | 93 | 0 |
+
+Each option alone, all levels: TRY_HARDER 51% (no change), GlobalHistogram fallback 56%, plus inverted retry 56% (no change), plus 45° pass on the whole frame 61%, on the middle 75% 62%, plus centre crop 58%, plus half-size retry 56%, plus every code in view 58% (wrong-room reads 45 → 16), plus the aim zone 58% (wrong-room reads 0). The 45° pass exists because ZXing missed 8 of 288 perfectly sharp frames at rotations near 45°, 135°, 225° and 315°. With the pass, it missed none.
+Decode time per frame on the laptop JVM, a proxy only: before, mean 3.3 ms on frames with a tag and 3.6 ms on frames without one. After, 7.2 ms and 13.0 ms (p95 14.3 and 15.0 ms). Empty frames cost most, because every pass runs. Timing varies between runs: in the first full run the old decoder averaged 6.9 ms on frames with a tag. Take the ratios as rough.
+Error correction at the printed 150 pt size, new decoder, sweeps for size, blur, glare, occlusion and the mixes: M 42%, Q 40%, H 35%. Q and H have more and smaller modules, so they lose on small, blurred codes. They win only when a finger covers 14% of the code: M 11%, Q 38%, H 41%.
+Notes / failures: **synthetic frames, not phone camera frames. No phone check yet.** The renderer is a model: no lens distortion, no autofocus hunting, no rolling shutter, no colour, and the noise and exposure model is invented. The numbers rank decoder settings against each other. They are not decode rates to quote. The frame is 640x480, but the analyzer asks for 1280x720, so a tag at the same distance covers about twice the pixels on the phone. The mixes are harsher than a careful scan by design. Still to do on the iQOO Z10 and the Galaxy F34: decode time with the new default (the F34 took about 28 ms per 1280x720 frame with the old one), a printed sheet at several distances and angles, under the torch, and with another tag at the edge of the view. Also check that the 0.3 aim zone matches the corner marks on screen. Quiet zone and module size on the sheet were not changed or measured beyond the EC comparison. The quiet zone above the code is 22 pt. That is 3.7 modules for the shortest payloads, which fit a version 2 code (25 modules), and 4.25 or more from version 3 up. The standard asks for 4, so a slightly larger top margin is worth trying once phone numbers exist.
+
 ## GeoMeasure
 
 ### GeoMeasure: level sensor on the phone (2026-12-17, iQOO Z10 I2407, Prakartii)

@@ -100,8 +100,7 @@ data class RoomTagScanState(
 class RoomTagScanViewModel(inspectionId: String, private val inspections: InspectionRepository) : ViewModel() {
     private val status = MutableStateFlow<ScanStatus>(ScanStatus.Waiting)
     private val chosen = MutableStateFlow<String?>(null)
-    private var lastPayload: String? = null
-    private var lastPayloadAt = 0L
+    private val reads = StableReads(needed = 2)
 
     val state: StateFlow<RoomTagScanState> = combine(
         inspections.observe(inspectionId),
@@ -111,15 +110,15 @@ class RoomTagScanViewModel(inspectionId: String, private val inspections: Inspec
     ) { inspection, rooms, status, chosen -> RoomTagScanState(inspection, rooms, status, chosen) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoomTagScanState())
 
-    /** Called for every decoded frame, so repeats of the same code are ignored for a moment. */
+    /**
+     * Called for every decoded frame. A code counts once two decodes in a row agree, so one
+     * stray read cannot switch rooms; holding it in view does not repeat the result.
+     */
     fun onPayload(payload: String) {
         val s = state.value
         val flatId = s.flatId ?: return
         if (s.chosenRoomId != null || s.status is ScanStatus.Found) return
-        val now = SystemClock.elapsedRealtime()
-        if (payload == lastPayload && now - lastPayloadAt < 1_500) return
-        lastPayload = payload
-        lastPayloadAt = now
+        if (!reads.offer(payload, SystemClock.elapsedRealtime())) return
 
         when (val match = RoomTagResolver.resolve(payload, flatId, s.rooms)) {
             is TagMatch.Room -> {
