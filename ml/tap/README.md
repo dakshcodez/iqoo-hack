@@ -30,8 +30,8 @@ This pulls `/sdcard/Android/data/com.gharparakh/files/tapdata/` into `ml/tap/bui
 (git-ignored), builds the feature table, evaluates leave-one-spot-out, and prints the accuracy per
 model plus a per-spot table. It then writes `app/src/main/assets/models/tap-rule.txt` (the
 fitted rule, so the app drops the 20–80 % cap of the uncalibrated rule), and
-`tap-logreg.txt` only if the logistic model did at least as well as the fitted rule on held-out
-spots. Then rebuild and install the app (`./gradlew installDebug`) and copy
+`tap-logreg.txt` only if a logistic model (all features, or the 6 physics cues alone, whichever
+did better) did at least as well as the fitted rule on held-out spots. Then rebuild and install the app (`./gradlew installDebug`) and copy
 `build/fit-<time>/model/report.md` into `docs/validation.md` with the recording conditions.
 
 - `--install none` shows the numbers without touching the assets.
@@ -44,13 +44,15 @@ spots. Then rebuild and install the app (`./gradlew installDebug`) and copy
 
 | File | What it does |
 | --- | --- |
-| `features.py` | Python port of `TapFeatures.kt` (tapfeat-v2). Must stay identical to the Kotlin code |
+| `features.py` | Python port of `TapFeatures.kt` (tapfeat-v3). Must stay identical to the Kotlin code |
 | `onset.py` | Python port of `OnsetDetector.kt`, `TapSegmenter.kt` and the knock gate (`TapKnockGate`) |
 | `dataset.py` | Recordings → one CSV row per tap (metadata + features) |
 | `train.py` | By-spot cross-validation of the rule and logistic models, writes model files and `report.md` |
 | `parity_fixture.py` | Regenerates the fixture that `TapFeatureParityTest.kt` checks the Kotlin code against |
 | `pull_and_fit.py` | adb pull of the phone's collected taps, then `dataset.py`, `train.py --split loso`, and install into assets |
 | `synth_taps.py` | Synthetic recordings in the app's layout, only to test the pipeline |
+| `synth_physics.py` | Physical sketch of a tap: damped modes, tool contact, room reverb, fan, traffic and speech-like noise, handling noise, mic roll-off, PCM16 clipping |
+| `bench_synth.py` | Synthetic stress test: false onsets per minute in noise, missed knocks, gate errors, per-feature separability. Not accuracy |
 
 ## 1. Record taps
 
@@ -94,6 +96,9 @@ Outputs:
 
 - `tap-logreg.txt`: logistic model for `LogisticTapClassifier.parse`. Ship it as
   `app/src/main/assets/models/tap-logreg.txt`.
+- `tap-logreg-physics.txt`: the same on `features.PHYSICS_FEATURES` only (decay, dominant frequency,
+  peak Q, attack low-frequency share, attack centroid, centroid shift). It needs far fewer spots
+  than the full model; `pull_and_fit.py` ships it as `tap-logreg.txt` when it does at least as well.
 - `tap-rule.txt`: calibrated thresholds for `RuleClassifier.Params.parse`
   (`assets/models/tap-rule.txt`).
 - `report.md`: by-spot cross-validated metrics. Copy it into `docs/validation.md` with the
@@ -115,3 +120,17 @@ python parity_fixture.py           # rewrites app/src/test/resources/tap/
 
 If a definition changes, bump `VERSION` in both places: the app refuses a model trained on a
 different feature version.
+
+## 5. Synthetic stress test
+
+```bash
+python bench_synth.py --out build/bench.md            # about 10 minutes; --quick for a smaller run
+python bench_synth.py --parts 12 --onset old_onset.py  # compare another onset detector on the same signals
+```
+
+It runs the onset detector, the clip and knock gates and the features on `synth_physics.py`
+signals: false onsets per minute in fan, traffic and speech-like noise, missed knocks by tap-to-noise
+ratio, gate errors, per-feature AUC and by-spot cross-validation across tools and sample rates.
+Use it to see whether a change to `onset.py` or `features.py` breaks something or helps on the same
+signals. Its numbers are about a physical sketch, not tiles: label them synthetic, never call them
+accuracy, and never ship a model fitted on them.
