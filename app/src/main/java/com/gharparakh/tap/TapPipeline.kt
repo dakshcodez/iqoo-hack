@@ -1,5 +1,8 @@
 package com.gharparakh.tap
 
+import kotlin.math.abs
+import kotlin.math.log10
+
 /** Everything known about one detected tap, from audio to verdict. */
 class TapEvent(
     val window: TapWindow,
@@ -72,6 +75,13 @@ object TapKnockGate {
     }
 
     fun isKnock(postOnset: FloatArray, sampleRate: Int): Boolean = riseMs(postOnset, sampleRate) <= MAX_RISE_MS
+
+    /** Peak |sample| of [samples] in dBFS. */
+    fun peakDbfs(samples: FloatArray): Double {
+        var peak = 0f
+        for (s in samples) peak = maxOf(peak, abs(s))
+        return if (peak <= 0f) Double.NEGATIVE_INFINITY else 20.0 * log10(peak.toDouble())
+    }
 }
 
 /**
@@ -83,21 +93,47 @@ class TapPipeline(
     var classifier: TapClassifier,
     onsetConfig: OnsetConfig = OnsetConfig(),
     tapsPerSpot: Int = SpotAccumulator.DEFAULT_TAPS,
+    /**
+     * A sound whose peak stays below this (dBFS) is too quiet to be a knock near the phone and is
+     * treated like the knock gate's rejects. null turns the check off (offline WAVs, tests). The
+     * app uses [LIVE_MIN_PEAK_DBFS].
+     */
+    private val minPeakDbfs: Double? = null,
+    /**
+     * A knock must also peak this many dB above the noise floor (frame RMS). Room noise peaks sit
+     * roughly 10 to 15 dB over its RMS, so this keeps ambient sound from ever getting a Solid or
+     * Hollow verdict. null turns it off. The app uses [LIVE_MIN_PEAK_OVER_FLOOR_DB].
+     */
+    private val minPeakOverFloorDb: Double? = null,
 ) {
     val segmenter = TapSegmenter(onsetConfig)
+    /** Onsets before this absolute sample index are dropped without a result: see [muteUntil]. */
+    private var mutedUntil = Long.MIN_VALUE
+
+    /**
+     * Drops every onset before [sampleIndex]. The app calls it when it vibrates the phone: the
+     * motor sits a few cm from the microphone, and its buzz must never be heard as the next knock.
+     */
+    fun muteUntil(sampleIndex: Long) {
+        mutedUntil = maxOf(mutedUntil, sampleIndex)
+    }
     private val extractor = TapFeatureExtractor(onsetConfig.sampleRate)
     private val spot = SpotAccumulator(tapsPerSpot)
 
     fun process(samples: FloatArray, offset: Int = 0, length: Int = samples.size - offset): List<TapEvent> {
         val windows = segmenter.process(samples, offset, length)
         if (windows.isEmpty()) return emptyList()
-        return windows.map { w ->
+        return windows.filter { it.onsetIndex >= mutedUntil }.map { w ->
             val t0 = System.nanoTime()
             val post = w.afterOnset()
             val features = extractor.extract(post)
             val p = classifier.pHollow(features)
             val clipped = TapClipping.isClipped(post)
-            val notKnock = !clipped && !TapKnockGate.isKnock(post, w.sampleRate)
+            val peak = TapKnockGate.peakDbfs(post)
+            val floor = segmenter.detector.noiseFloorDbfs
+            val tooQuiet = (minPeakDbfs != null && peak < minPeakDbfs) ||
+                (minPeakOverFloorDb != null && floor.isFinite() && peak - floor < minPeakOverFloorDb)
+            val notKnock = !clipped && (tooQuiet || !TapKnockGate.isKnock(post, w.sampleRate))
             val rejected = clipped || notKnock
             val tap = if (rejected) TapDecision.uncertain(p) else TapDecision.decide(p)
             val spotResult = if (rejected) spot.current() ?: tap else spot.add(p)
@@ -107,6 +143,18 @@ class TapPipeline(
     }
 
     fun newSpot() = spot.newSpot()
+
+    companion object {
+        /**
+         * Quiet-room peaks on the iQOO Z10 reach -42 dBFS (device audit, UNPROCESSED source); a coin
+         * knock on a tile with the phone in hand peaks far above that. -40 dBFS is UNVERIFIED on
+         * recorded knocks: lower it if soft knocks are rejected as "not a knock".
+         */
+        const val LIVE_MIN_PEAK_DBFS = -40.0
+
+        /** UNVERIFIED on recorded knocks; see [minPeakOverFloorDb]. */
+        const val LIVE_MIN_PEAK_OVER_FLOOR_DB = 30.0
+    }
 
     fun reset() {
         segmenter.reset()

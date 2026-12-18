@@ -23,8 +23,12 @@ fun SceneItem.nameRes(): Int = when (this) {
     SceneItem.OVEN -> R.string.scene_item_oven
     SceneItem.MICROWAVE -> R.string.scene_item_microwave
     SceneItem.TV -> R.string.scene_item_tv
-    SceneItem.FURNITURE -> R.string.scene_item_furniture
     SceneItem.PLANT -> R.string.scene_item_plant
+    SceneItem.CHAIR -> R.string.scene_item_chair
+    SceneItem.TABLE -> R.string.scene_item_table
+    SceneItem.BED -> R.string.scene_item_bed
+    SceneItem.SOFA -> R.string.scene_item_sofa
+    SceneItem.BAG -> R.string.scene_item_bag
 }
 
 @StringRes
@@ -45,6 +49,10 @@ fun SceneItem.checkRes(): Int = when (this) {
     SceneItem.OVEN -> R.string.scene_check_oven
     SceneItem.MICROWAVE -> R.string.scene_check_microwave
     SceneItem.TV -> R.string.scene_check_tv
-    SceneItem.FURNITURE -> R.string.scene_check_furniture
     SceneItem.PLANT -> R.string.scene_check_plant
+    SceneItem.CHAIR -> R.string.scene_check_chair
+    SceneItem.TABLE -> R.string.scene_check_table
+    SceneItem.BED -> R.string.scene_check_bed
+    SceneItem.SOFA -> R.string.scene_check_sofa
+    SceneItem.BAG -> R.string.scene_check_bag
 }

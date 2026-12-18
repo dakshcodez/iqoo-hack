@@ -14,6 +14,7 @@ import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
 import com.gharparakh.vision.ExposureFilter
 import com.gharparakh.vision.SceneGate
+import com.gharparakh.vision.SceneObject
 import com.gharparakh.vision.SceneSummary
 import com.gharparakh.vision.SurfaceFilter
 import com.gharparakh.vision.SurfaceMask
@@ -233,6 +234,20 @@ class VisionAnalyzer(
         }
     }
 
+    private var lastSceneLog = 0L
+
+    /** One line every few seconds: what each scene model saw, so a wrong "in view" label can be traced. */
+    private fun logScene(mask: SurfaceMask?, raw: List<SceneObject>, summary: SceneSummary, frameTime: Long) {
+        if (frameTime - lastSceneLog < SCENE_LOG_EVERY_MS) return
+        lastSceneLog = frameTime
+        val objs = raw.joinToString { o ->
+            val area = (o.box.right - o.box.left) * (o.box.bottom - o.box.top)
+            "%s %.2f area %.2f%s".format(o.label, o.score, area, if (o in summary.objects) "" else " (dropped)")
+        }
+        val seg = mask?.fractions()?.take(6)?.joinToString { (item, f) -> "%s %.0f%%".format(item.name.lowercase(), f * 100) }
+        android.util.Log.i(com.gharparakh.telemetry.LOG_TAG, "scene: detector [$objs] segmenter [${seg ?: "off"}] shown ${summary.items.map { it.name.lowercase() }}")
+    }
+
     /**
      * Runs the scene models on a small copy of [upright] on the scene thread, unless a pass is
      * already running. With [wait] the analysis thread waits for it (still mode only).
@@ -246,7 +261,10 @@ class VisionAnalyzer(
                 try {
                     sceneLatency.measure {
                         val m = segmenter?.segment(copy)
-                        sceneResult = SceneResult(m, SceneSummary.of(m, detector?.detect(copy).orEmpty()), frameTime)
+                        val raw = detector?.detect(copy).orEmpty()
+                        val summary = SceneSummary.of(m, raw)
+                        sceneResult = SceneResult(m, summary, frameTime)
+                        logScene(m, raw, summary, frameTime)
                     }
                     sceneMs = sceneLatency.lastMs
                 } catch (e: Throwable) {
@@ -275,6 +293,7 @@ class VisionAnalyzer(
 
     private companion object {
         const val STALE_AFTER_MS = 1500L
+        const val SCENE_LOG_EVERY_MS = 2000L
         /** How long still mode waits for the scene pass. Phone latency UNVERIFIED. */
         const val STILL_SCENE_TIMEOUT_MS = 5000L
     }

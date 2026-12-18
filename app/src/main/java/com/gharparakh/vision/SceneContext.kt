@@ -12,7 +12,8 @@ package com.gharparakh.vision
 enum class SceneItem(val structural: Boolean = false) {
     WALL(true), FLOOR(true), CEILING(true),
     DOOR, WINDOW, CABINET, MIRROR, CURTAIN, SHELF,
-    SINK, TOILET, BATHTUB, REFRIGERATOR, OVEN, MICROWAVE, TV, FURNITURE, PLANT,
+    SINK, TOILET, BATHTUB, REFRIGERATOR, OVEN, MICROWAVE, TV, PLANT,
+    CHAIR, TABLE, BED, SOFA, BAG,
 }
 
 object SceneLabels {
@@ -27,11 +28,11 @@ object SceneLabels {
      */
     val ADE: Map<Int, SceneItem> = mapOf(
         1 to SceneItem.WALL, 4 to SceneItem.FLOOR,
-        6 to SceneItem.CEILING, 8 to SceneItem.FURNITURE /* bed */, 9 to SceneItem.WINDOW,
-        11 to SceneItem.CABINET, 15 to SceneItem.DOOR, 16 to SceneItem.FURNITURE /* table */,
-        18 to SceneItem.PLANT, 19 to SceneItem.CURTAIN, 20 to SceneItem.FURNITURE /* chair */,
-        24 to SceneItem.FURNITURE /* sofa */, 25 to SceneItem.SHELF, 28 to SceneItem.MIRROR,
-        31 to SceneItem.FURNITURE /* armchair */,
+        6 to SceneItem.CEILING, 8 to SceneItem.BED, 9 to SceneItem.WINDOW,
+        11 to SceneItem.CABINET /* cabinet; Indian steel and wooden wardrobes land here */, 15 to SceneItem.DOOR,
+        16 to SceneItem.TABLE, 18 to SceneItem.PLANT, 19 to SceneItem.CURTAIN, 20 to SceneItem.CHAIR,
+        24 to SceneItem.SOFA, 25 to SceneItem.SHELF, 28 to SceneItem.MIRROR,
+        31 to SceneItem.CHAIR /* armchair */,
     )
 
     /**
@@ -54,9 +55,42 @@ object SceneLabels {
     val COCO: Map<String, SceneItem> = mapOf(
         "sink" to SceneItem.SINK, "toilet" to SceneItem.TOILET, "refrigerator" to SceneItem.REFRIGERATOR,
         "oven" to SceneItem.OVEN, "microwave" to SceneItem.MICROWAVE, "toaster" to SceneItem.MICROWAVE,
-        "tv" to SceneItem.TV, "chair" to SceneItem.FURNITURE, "couch" to SceneItem.FURNITURE,
-        "bed" to SceneItem.FURNITURE, "dining table" to SceneItem.FURNITURE, "potted plant" to SceneItem.PLANT,
+        "tv" to SceneItem.TV, "chair" to SceneItem.CHAIR, "couch" to SceneItem.SOFA,
+        "bed" to SceneItem.BED, "dining table" to SceneItem.TABLE, "potted plant" to SceneItem.PLANT,
+        "backpack" to SceneItem.BAG, "handbag" to SceneItem.BAG, "suitcase" to SceneItem.BAG,
     )
+
+    /**
+     * Detector boxes below this score are dropped. The detector's own default (0.45) named a plain
+     * wall on the iQOO Z10 as furniture. 0.55 is UNVERIFIED beyond that check.
+     */
+    const val MIN_OBJECT_SCORE = 0.55f
+
+    /**
+     * A detector box covering more than this fraction of the frame, on pixels the segmenter calls
+     * mostly wall, floor or ceiling ([MAX_STRUCTURAL_UNDER_BIG_BOX]), is a false "object" read
+     * from the room itself, unless the detector is very sure ([SURE_OBJECT_SCORE]).
+     */
+    const val BIG_BOX_AREA = 0.5f
+    const val MAX_STRUCTURAL_UNDER_BIG_BOX = 0.6f
+    const val SURE_OBJECT_SCORE = 0.8f
+
+    /**
+     * A non-structural segmenter class must cover this much of the frame to be listed "in view"; a
+     * few per cent of "bed" or "table" pixels on a plain wall is the segmenter's noise. Walls,
+     * floors and ceilings keep the 3 % bar. UNVERIFIED values.
+     */
+    const val MIN_ITEM_FRACTION = 0.06f
+    const val MIN_STRUCTURE_FRACTION = 0.03f
+
+    /** True when the segmenter overrules [obj]: see [BIG_BOX_AREA]. */
+    fun overruled(obj: SceneObject, mask: SurfaceMask?): Boolean {
+        if (obj.score < MIN_OBJECT_SCORE) return true
+        if (mask == null || obj.score >= SURE_OBJECT_SCORE) return false
+        val b = obj.box
+        val area = (b.right - b.left).coerceAtLeast(0f) * (b.bottom - b.top).coerceAtLeast(0f)
+        return area > BIG_BOX_AREA && mask.structuralFraction(b) >= MAX_STRUCTURAL_UNDER_BIG_BOX
+    }
 }
 
 /** Per-pixel ADE20K class indices for the analysed frame, row-major, any resolution. */
@@ -103,12 +137,20 @@ class SurfaceMask(val width: Int, val height: Int, val classes: ByteArray) {
         return if (counts[best] == 0) null else SceneItem.entries[best]
     }
 
-    /** Items covering at least [minFraction] of the frame, largest first. */
-    fun items(minFraction: Float = 0.03f): List<SceneItem> {
+    /**
+     * Items covering at least [SceneLabels.MIN_STRUCTURE_FRACTION] (walls, floors, ceilings) or
+     * [SceneLabels.MIN_ITEM_FRACTION] (everything else) of the frame, largest first.
+     */
+    fun items(): List<SceneItem> = fractions().filter { (item, f) ->
+        f >= if (item.structural) SceneLabels.MIN_STRUCTURE_FRACTION else SceneLabels.MIN_ITEM_FRACTION
+    }.map { it.first }
+
+    /** Every item the segmenter found with its fraction of the frame, largest first. */
+    fun fractions(): List<Pair<SceneItem, Float>> {
         val counts = IntArray(SceneItem.entries.size)
         for (b in classes) SceneLabels.ADE[b.toInt() and 0xff]?.let { counts[it.ordinal]++ }
-        return counts.indices.filter { counts[it] >= minFraction * classes.size }
-            .sortedByDescending { counts[it] }.map { SceneItem.entries[it] }
+        return counts.indices.filter { counts[it] > 0 }.sortedByDescending { counts[it] }
+            .map { SceneItem.entries[it] to counts[it].toFloat() / classes.size }
     }
 
     private inline fun forEachPixel(box: NRect, f: (SceneItem?) -> Unit) =
@@ -134,9 +176,10 @@ data class SceneSummary(val items: List<SceneItem>, val objects: List<SceneObjec
         val EMPTY = SceneSummary(emptyList(), emptyList())
 
         fun of(mask: SurfaceMask?, objects: List<SceneObject>): SceneSummary {
+            val kept = objects.filterNot { SceneLabels.overruled(it, mask) }
             val fromMask = mask?.items().orEmpty()
-            val fromObjects = objects.sortedByDescending { it.score }.map { it.item }
-            return SceneSummary((fromObjects + fromMask).distinct(), objects)
+            val fromObjects = kept.sortedByDescending { it.score }.map { it.item }
+            return SceneSummary((fromObjects + fromMask).distinct(), kept)
         }
     }
 }

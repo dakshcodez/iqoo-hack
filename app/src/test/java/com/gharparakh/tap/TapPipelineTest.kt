@@ -137,4 +137,39 @@ class TapPipelineTest {
         assertEquals(2, last.spot.tapCount)
         assertEquals(TapVerdict.SOLID, last.spot.verdict)
     }
+
+    private fun live(signal: FloatArray) = TapPipeline(
+        RuleClassifier(), OnsetConfig(sampleRate = sr, startupHoldMs = 1_000.0),
+        minPeakDbfs = TapPipeline.LIVE_MIN_PEAK_DBFS, minPeakOverFloorDb = TapPipeline.LIVE_MIN_PEAK_OVER_FLOOR_DB,
+    ).let { p -> (signal.indices step 960).flatMap { p.process(signal, it, minOf(960, signal.size - it)) } }
+
+    @Test
+    fun ambientBurstsNeverGetASolidOrHollowVerdictInTheApp() {
+        // Noise at -55 dBFS RMS with short bursts 12 dB above it: sharp enough to fire the onset
+        // detector, but far too quiet over the floor to be a knock.
+        val signal = Synth.noise(sr, 6.0, 0.0018)
+        val burst = Synth.noise(sr, 0.02, 0.0072, seed = 7)
+        for (k in 0 until 5) Synth.mix(signal, burst, sr * (k + 1))
+        val events = live(signal)
+        assertTrue("verdicts ${events.map { it.tap.verdict }}", events.all { it.notKnock && it.tap.verdict == TapVerdict.UNCERTAIN })
+        assertTrue(events.all { it.spot.verdict == TapVerdict.UNCERTAIN || it.spot.tapCount == 0 })
+    }
+
+    @Test
+    fun aClearKnockStillGetsAVerdictInTheApp() {
+        val signal = Synth.noise(sr, 4.0, 0.0006)
+        Synth.mix(signal, Synth.tap(sr, 700.0, 40.0), sr * 2)
+        val events = live(signal)
+        assertEquals(1, events.size)
+        assertEquals(TapVerdict.HOLLOW, events.single().tap.verdict)
+    }
+
+    @Test
+    fun mutedOnsetsAreDroppedWithoutAResult() {
+        val (signal, truth) = Synth.tapSequence(sr, count = 3, freqHz = 2000.0, tauMs = 8.0)
+        val p = TapPipeline(RuleClassifier())
+        p.muteUntil(truth[1] + 480L)
+        val events = p.process(signal)
+        assertEquals(listOf(truth[2].toLong()), events.map { it.window.onsetIndex }.map { o -> truth.minBy { kotlin.math.abs(it - o) }.toLong() })
+    }
 }
