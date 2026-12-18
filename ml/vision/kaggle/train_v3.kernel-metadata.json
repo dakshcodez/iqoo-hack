@@ -1,0 +1,26 @@
+{
+ "id": "kkkkkk1221/gharparakh-v3-train-b",
+ "title": "gharparakh-v3-train-b",
+ "code_file": "train_v3.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": false,
+ "dataset_sources": [
+  "kkkkkk1221/gharparakh-tools",
+  "kkkkkk1221/gharparakh-polyhaven",
+  "arnavr10880/concrete-crack-images-for-classification",
+  "aniruddhsharma/structural-defects-network-concrete-crack-images",
+  "qwikfix/mold-detection",
+  "praveenkottari/bd3-dataset-for-building-defect-detection",
+  "dataclusterlabs/kitchen-full-image-dataset",
+  "dataclusterlabs/doors-doors",
+  "dataclusterlabs/window-image-dataset-parts-of-house",
+  "dataclusterlabs/furniture-detection-sofa-dataset",
+  "dataclusterlabs/table-image-dataset-indoor-object-detection",
+  "harshdatt/indoor-residential-layouts-and-room-interiors"
+ ],
+ "kernel_sources": [],
+ "competition_sources": []
+}
