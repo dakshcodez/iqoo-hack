@@ -13,7 +13,10 @@ import com.gharparakh.vision.DampHeuristic
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
 import com.gharparakh.vision.ExposureFilter
+import com.gharparakh.vision.RoomKind
+import com.gharparakh.vision.RoomPrior
 import com.gharparakh.vision.SceneGate
+import com.gharparakh.vision.TiltPrior
 import com.gharparakh.vision.SceneObject
 import com.gharparakh.vision.SceneSummary
 import com.gharparakh.vision.SurfaceFilter
@@ -76,6 +79,10 @@ class VisionSettings {
     /** How often the scene models run; their result is reused in between. */
     @Volatile var sceneIntervalMs: Long = 1000
     @Volatile var sceneEnabled: Boolean = true
+    /** Room being inspected, a prior on which items are plausible (RoomPrior). null: no prior. */
+    @Volatile var roomKind: RoomKind? = null
+    /** Camera axis angle below the horizon from the gravity sensor (TiltPrior). null: unknown. */
+    @Volatile var cameraDownDeg: Float? = null
 }
 
 /**
@@ -245,7 +252,8 @@ class VisionAnalyzer(
             "%s %.2f area %.2f%s".format(o.label, o.score, area, if (o in summary.objects) "" else " (dropped)")
         }
         val seg = mask?.fractions()?.take(6)?.joinToString { (item, f) -> "%s %.0f%%".format(item.name.lowercase(), f * 100) }
-        android.util.Log.i(com.gharparakh.telemetry.LOG_TAG, "scene: detector [$objs] segmenter [${seg ?: "off"}] shown ${summary.items.map { it.name.lowercase() }}")
+        val tilt = settings.cameraDownDeg?.let { "%.0f".format(it) } ?: "?"
+        android.util.Log.i(com.gharparakh.telemetry.LOG_TAG, "scene: room ${settings.roomKind} down $tilt deg, detector [$objs] segmenter [${seg ?: "off"}] shown ${summary.items.map { it.name.lowercase() }}")
     }
 
     /**
@@ -260,9 +268,9 @@ class VisionAnalyzer(
             sceneExecutor.submit {
                 try {
                     sceneLatency.measure {
-                        val m = segmenter?.segment(copy)
+                        val m = segmenter?.segment(copy)?.let { TiltPrior.apply(it, settings.cameraDownDeg) }
                         val raw = detector?.detect(copy).orEmpty()
-                        val summary = SceneSummary.of(m, raw)
+                        val summary = RoomPrior.apply(SceneSummary.of(m, raw), settings.roomKind)
                         sceneResult = SceneResult(m, summary, frameTime)
                         logScene(m, raw, summary, frameTime)
                     }

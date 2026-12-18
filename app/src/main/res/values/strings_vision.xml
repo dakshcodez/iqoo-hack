@@ -76,4 +76,9 @@
     <string name="scene_check_sofa">Not part of the flat. If you can, move it and check the wall and skirting behind it for damp.</string>
     <string name="scene_check_bag">Not part of the flat. Move it out of view so the floor or wall behind it can be checked.</string>
     <string name="scene_check_plant">Check the floor under the pot for water marks.</string>
+    <string name="room_checks_living">Living room: check the main door and lock, window seals and the wall below them, cracks at corners and above doors, floor tiles with TapSound, and every socket.</string>
+    <string name="room_checks_kitchen">Kitchen: check for damp under and behind the sink, leaks at the tap and drain, hollow or cracked tiles on the counter and dado, the hob gas or power point, the chimney opening, and the exhaust fan cut-out.</string>
+    <string name="room_checks_bedroom">Bedroom: check inside and behind the wardrobe for damp, the window seal and the wall below it, cracks at corners, and every socket and switch.</string>
+    <string name="room_checks_bathroom">Bathroom: check for damp and seepage around the toilet, washbasin and shower, the floor slope to the drain, hollow wall and floor tiles, open tile joints, and leaks at every tap.</string>
+    <string name="room_checks_balcony">Balcony: check the floor slope to the drain, seepage at the floor-wall joint and on the ceiling below, that the railing is firm, and hollow tiles with TapSound.</string>
 </resources>

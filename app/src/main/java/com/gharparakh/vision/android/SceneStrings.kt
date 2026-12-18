@@ -2,6 +2,7 @@ package com.gharparakh.vision.android
 
 import androidx.annotation.StringRes
 import com.gharparakh.R
+import com.gharparakh.vision.RoomKind
 import com.gharparakh.vision.SceneItem
 
 /** Display name and inspection checks for each item the scene models can recognise. */
@@ -55,4 +56,14 @@ fun SceneItem.checkRes(): Int = when (this) {
     SceneItem.BED -> R.string.scene_check_bed
     SceneItem.SOFA -> R.string.scene_check_sofa
     SceneItem.BAG -> R.string.scene_check_bag
+}
+
+/** What to check in each room, including items the camera models cannot recognise (hob, chimney, taps, shower, railing). */
+@StringRes
+fun RoomKind.checklistRes(): Int = when (this) {
+    RoomKind.LIVING -> R.string.room_checks_living
+    RoomKind.KITCHEN -> R.string.room_checks_kitchen
+    RoomKind.BEDROOM -> R.string.room_checks_bedroom
+    RoomKind.BATHROOM -> R.string.room_checks_bathroom
+    RoomKind.BALCONY -> R.string.room_checks_balcony
 }

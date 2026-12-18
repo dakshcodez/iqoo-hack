@@ -218,4 +218,44 @@ class SceneContextTest {
         assertEquals(SceneItem.BED, SceneLabels.ADE[8])
         assertEquals(SceneItem.SOFA, SceneLabels.ADE[24])
     }
+
+    @Test
+    fun pointingDownTurnsAPlainWallReadingIntoFloor() {
+        val classes = ByteArray(100) { 1 }
+        for (i in 0 until 10) classes[i] = 15 // a door stays a door
+        val m = SurfaceMask(10, 10, classes)
+        assertEquals(SceneItem.FLOOR, TiltPrior.apply(m, 70f).items().first())
+        assertEquals(SceneItem.CEILING, TiltPrior.apply(m, -70f).items().first())
+        assertEquals(SceneItem.WALL, TiltPrior.apply(m, 10f).items().first())
+        assertTrue(SceneItem.DOOR in TiltPrior.apply(m, 70f).items())
+    }
+
+    @Test
+    fun tiltFromGravity() {
+        assertEquals(90f, TiltPrior.downDegrees(0f, 0f, 9.8f)!!, 0.5f)
+        assertEquals(0f, TiltPrior.downDegrees(0f, 9.8f, 0f)!!, 0.5f)
+        assertEquals(-90f, TiltPrior.downDegrees(0f, 0f, -9.8f)!!, 0.5f)
+    }
+
+    @Test
+    fun roomCodesMapToRoomKinds() {
+        assertEquals(RoomKind.BALCONY, RoomKind.fromCode("BAL"))
+        assertEquals(RoomKind.BATHROOM, RoomKind.fromCode("BA1"))
+        assertEquals(RoomKind.BEDROOM, RoomKind.fromCode("BR2"))
+        assertEquals(RoomKind.KITCHEN, RoomKind.fromCode("KIT"))
+        assertEquals(RoomKind.LIVING, RoomKind.fromCode("LIV"))
+        assertNull(RoomKind.fromCode("XYZ"))
+    }
+
+    @Test
+    fun aWeakBedInABathroomIsDroppedButASureToiletIsFirst() {
+        val bed = SceneObject(SceneItem.BED, "bed", 0.6f, NRect(0.1f, 0.1f, 0.3f, 0.3f))
+        val toilet = SceneObject(SceneItem.TOILET, "toilet", 0.7f, NRect(0.5f, 0.5f, 0.7f, 0.7f))
+        val s = RoomPrior.apply(SceneSummary(listOf(SceneItem.BED, SceneItem.TOILET, SceneItem.WALL), listOf(bed, toilet)), RoomKind.BATHROOM)
+        assertEquals(listOf(toilet), s.objects)
+        assertEquals(listOf(SceneItem.TOILET, SceneItem.WALL), s.items)
+        // No room: unchanged.
+        val raw = SceneSummary(listOf(SceneItem.BED), listOf(bed))
+        assertTrue(RoomPrior.apply(raw, null) === raw)
+    }
 }

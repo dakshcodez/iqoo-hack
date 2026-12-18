@@ -326,3 +326,107 @@ object ExposureFilter {
         return Stats((sum / n).toFloat(), hit.toFloat() / n)
     }
 }
+
+/**
+ * Uses which way the camera points to settle wall, floor and ceiling. A close, plain floor tile and
+ * a plain wall look the same to the segmenter (on the iQOO Z10 a floor was listed as wall), but
+ * the phone knows its own tilt: pointed steeply down it sees floor, steeply up it sees ceiling.
+ * Only the three structural classes are relabelled; furniture, doors and windows keep their class.
+ */
+object TiltPrior {
+    /** Camera axis more than this many degrees below (or above) the horizon. UNVERIFIED value. */
+    const val STEEP_DEG = 55f
+
+    private const val WALL: Byte = 1
+    private const val FLOOR: Byte = 4
+    private const val CEILING: Byte = 6
+
+    /** [downDeg]: camera axis angle below the horizon, -90 (straight up) to 90 (straight down). */
+    fun apply(mask: SurfaceMask, downDeg: Float?): SurfaceMask {
+        if (downDeg == null) return mask
+        val (from, to) = when {
+            downDeg >= STEEP_DEG -> setOf(WALL, CEILING) to FLOOR
+            downDeg <= -STEEP_DEG -> setOf(WALL, FLOOR) to CEILING
+            else -> return mask
+        }
+        val out = mask.classes.copyOf()
+        for (i in out.indices) if (out[i] in from) out[i] = to
+        return SurfaceMask(mask.width, mask.height, out)
+    }
+
+    /**
+     * Camera axis angle below the horizon from a gravity reading in device coordinates (x right,
+     * y up the screen, z out of the screen). The back camera looks along -z, so lying flat with
+     * the screen up (gravity on +z) it points straight down: 90.
+     */
+    fun downDegrees(gx: Float, gy: Float, gz: Float): Float? {
+        val g = kotlin.math.sqrt(gx * gx + gy * gy + gz * gz)
+        if (g < 1f) return null
+        return Math.toDegrees(kotlin.math.asin((gz / g).coerceIn(-1f, 1f).toDouble())).toFloat()
+    }
+}
+
+/** Room types the inspection's room codes name (NewInspectionScreen, QR room tags). */
+enum class RoomKind {
+    LIVING, KITCHEN, BEDROOM, BATHROOM, BALCONY;
+
+    companion object {
+        fun fromCode(code: String?): RoomKind? {
+            val c = code?.uppercase() ?: return null
+            return when {
+                c.startsWith("BAL") -> BALCONY
+                c.startsWith("BA") || c.startsWith("WC") || c.startsWith("TOI") -> BATHROOM
+                c.startsWith("KIT") -> KITCHEN
+                c.startsWith("BR") || c.startsWith("BED") -> BEDROOM
+                c.startsWith("LIV") || c.startsWith("HALL") || c.startsWith("DIN") -> LIVING
+                else -> null
+            }
+        }
+    }
+}
+
+/**
+ * The room being inspected as a prior on what the scene models report: items that do not belong
+ * in it (a bed in a bathroom, a toilet in a kitchen) are dropped unless the detector is very sure,
+ * and the items a room usually has are listed first. The defect model is not affected: it only
+ * ever judges walls, floors and ceilings.
+ */
+object RoomPrior {
+    /** A detector box this sure is kept even in a room where its item is unlikely. */
+    const val SURE_SCORE = 0.8f
+
+    fun unlikely(room: RoomKind): Set<SceneItem> = when (room) {
+        RoomKind.KITCHEN -> setOf(SceneItem.BED, SceneItem.SOFA, SceneItem.TOILET, SceneItem.BATHTUB)
+        RoomKind.BATHROOM -> setOf(
+            SceneItem.BED, SceneItem.SOFA, SceneItem.TV, SceneItem.REFRIGERATOR, SceneItem.OVEN,
+            SceneItem.MICROWAVE, SceneItem.TABLE,
+        )
+        RoomKind.BEDROOM -> setOf(SceneItem.TOILET, SceneItem.BATHTUB, SceneItem.OVEN)
+        RoomKind.LIVING -> setOf(SceneItem.TOILET, SceneItem.BATHTUB)
+        RoomKind.BALCONY -> setOf(
+            SceneItem.BED, SceneItem.SOFA, SceneItem.TOILET, SceneItem.BATHTUB, SceneItem.TV,
+            SceneItem.OVEN, SceneItem.MICROWAVE, SceneItem.REFRIGERATOR,
+        )
+    }
+
+    fun likely(room: RoomKind): List<SceneItem> = when (room) {
+        RoomKind.KITCHEN -> listOf(SceneItem.SINK, SceneItem.OVEN, SceneItem.MICROWAVE, SceneItem.REFRIGERATOR, SceneItem.CABINET)
+        RoomKind.BATHROOM -> listOf(SceneItem.TOILET, SceneItem.SINK, SceneItem.MIRROR, SceneItem.BATHTUB)
+        RoomKind.BEDROOM -> listOf(SceneItem.BED, SceneItem.CABINET, SceneItem.WINDOW)
+        RoomKind.LIVING -> listOf(SceneItem.SOFA, SceneItem.TV, SceneItem.TABLE, SceneItem.CHAIR, SceneItem.DOOR, SceneItem.WINDOW)
+        RoomKind.BALCONY -> listOf(SceneItem.DOOR, SceneItem.PLANT)
+    }
+
+    fun apply(summary: SceneSummary, room: RoomKind?): SceneSummary {
+        if (room == null) return summary
+        val bad = unlikely(room)
+        val objects = summary.objects.filter { it.item !in bad || it.score >= SURE_SCORE }
+        val sureItems = objects.map { it.item }.toSet()
+        val items = summary.items.filter { it !in bad || it in sureItems }
+        val order = likely(room)
+        // Detected objects stay first; among the rest, items this room usually has come before others.
+        val (detected, rest) = items.partition { it in sureItems }
+        val sortedRest = rest.sortedBy { item -> if (item.structural) Int.MAX_VALUE else order.indexOf(item).let { if (it < 0) order.size else it } }
+        return SceneSummary(detected + sortedRest, objects)
+    }
+}
