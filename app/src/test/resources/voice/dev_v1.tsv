@@ -71,7 +71,7 @@ d066	en	door hinge is rusted and broken	add_finding	other	-	door	-
 d067	en	window handle is loose in bedroom one	add_finding	other	BR1	window	-
 d068	en	seepage in bedroom too	add_finding	damp_patch	BR2	-	-
 d069	en	dump wall in the kitchen	add_finding	damp_patch	KIT	wall	-
-d070	en	hollo tiles near the door	add_finding	hollow_tile	-	door	-
+d070	en	hollo tiles near the door	add_finding	hollow_tile	-	tile	-
 d071	en	water is leaking from the bedroom 1 ceiling	add_finding	damp_patch	BR1	ceiling	-
 d072	en	the tiles are hollow and the grout is missing	add_finding	hollow_tile+finish_defect	-	*	-
 d073	en	kitchen has a crack and a damp patch	add_finding	crack+damp_patch	KIT	*	-
@@ -143,7 +143,7 @@ d138	hinglish	geyser nahi chal raha bathroom ka	add_finding	other	BA1	-	-
 d139	hinglish	light nahi jal rahi kitchen mein	add_finding	other	KIT	-	-
 d140	hinglish	fan ka switch kaam nahi karta	add_finding	other	-	-	-
 d141	hinglish	achha dekho idhar seelan hai	add_finding	damp_patch	-	-	-
-d142	hinglish	tile ka edge toot gaya hai thoda	add_finding	crack	-	tile	-
+d142	hinglish	tile ka edge toot gaya hai thoda	add_finding	finish_defect	-	tile	-
 d143	hinglish	bedroom do ki khidki mein gap hai	add_finding	finish_defect	BR2	window	-
 d144	hinglish	rasoi ki chhat pe pani ke daag	add_finding	damp_patch	KIT	ceiling	-
 d145	hinglish	balcony mein dhalan galat hai	add_finding	uneven_surface	BAL	-	-
@@ -210,3 +210,9 @@ d205	hi	सब सही है	none	-	-	-	*
 d206	hi	तीन नंबर बेडरूम में चलो	none	-	-	-	UNKNOWN_ROOM
 d207	hi	पूजा कमरे में सीलन	none	-	-	-	UNKNOWN_ROOM
 d208	hi	हेयरलाइन क्रैक दीवार पर	add_finding	crack	-	wall	-
+d209	en	no no there's a crack here	add_finding	crack	-	-	-
+d210	en	there aren't any cracks here	none	-	-	-	NEGATED
+d211	en	umm ok so the paint isn't peeling	none	-	-	-	NEGATED
+d212	hinglish	nahi nahi yahan seelan hai	add_finding	damp_patch	-	-	-
+d213	en	the tap does not leak	none	-	-	-	NEGATED
+d214	hinglish	haan haan dekho na yahan khokhli tile hai	add_finding	hollow_tile	-	tile	-

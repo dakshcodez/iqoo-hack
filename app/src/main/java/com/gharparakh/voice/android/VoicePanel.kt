@@ -280,6 +280,7 @@ private fun noIntentText(result: ParseResult, state: VoiceUiState): String = whe
         result.roomCandidates.joinToString(" / ") { c -> state.rooms.firstOrNull { it.code == c }?.name ?: c },
     )
     NoIntentReason.UNKNOWN_ROOM -> stringResource(R.string.voice_none_unknown_room)
+    NoIntentReason.UNDO -> stringResource(R.string.voice_none_undo)
     NoIntentReason.NOT_UNDERSTOOD, null -> stringResource(R.string.voice_none_not_understood)
 }
 
