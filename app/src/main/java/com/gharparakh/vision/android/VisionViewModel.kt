@@ -210,7 +210,7 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
     /** The overlay label in the app's language, as on screen (the overlay PNG is evidence a reader sees). */
     private fun localLabel(d: Detection): String {
         val res = getApplication<Application>().resources
-        val cls = res.getString(if (d.cls == DefectClass.CRACK) R.string.vision_label_crack else R.string.vision_label_damp)
+        val cls = res.getString(labelRes(d.cls))
         val where = d.surface?.let { " " + res.getString(R.string.vision_on_surface, res.getString(it.nameRes()).lowercase()) }.orEmpty()
         return "$cls$where ${OverlayMapping.percent(d.score)}%"
     }
@@ -235,9 +235,17 @@ class VisionViewModel(app: Application) : AndroidViewModel(app) {
         /** How long a capture waits for the analysis thread to finish an overlay PNG it has started. */
         const val OVERLAY_WAIT_MS = 2000L
 
-        fun colorFor(cls: DefectClass) = when (cls) {
+        fun colorFor(cls: DefectClass): Int = when (cls) {
             DefectClass.CRACK -> Color.rgb(255, 82, 82)
             DefectClass.POSSIBLE_DAMP -> Color.rgb(66, 165, 245)
+            DefectClass.POSSIBLE_FLAKING -> Color.rgb(255, 167, 38)
         }
     }
+}
+
+/** Overlay and saved-overlay label for each defect class. */
+fun labelRes(cls: DefectClass): Int = when (cls) {
+    DefectClass.CRACK -> R.string.vision_label_crack
+    DefectClass.POSSIBLE_DAMP -> R.string.vision_label_damp
+    DefectClass.POSSIBLE_FLAKING -> R.string.vision_label_flaking
 }

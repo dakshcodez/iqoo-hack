@@ -40,8 +40,12 @@ class CrackClassifier private constructor(
     /** Native time of the last inference, as LiteRT reports it. */
     val lastInferenceMs: Double get() = model.lastNativeInferenceDurationNanoseconds / 1e6
 
-    /** True when the model also scores damp (3-class model). Known after the first [scores] call. */
+    /** True when the model also scores damp (3- or 4-class model). Known after the first [scores] call. */
     var hasDamp: Boolean = false
+        private set
+
+    /** True when the model also scores peeling paint or broken plaster (4-class model). Known after the first [scores] call. */
+    var hasFlaking: Boolean = false
         private set
 
     /** Probability of a crack in [patch]. Not thread-safe. */
@@ -65,7 +69,8 @@ class CrackClassifier private constructor(
 
     private fun toScores(out: FloatArray): PatchScores = if (out.size >= 3) {
         hasDamp = true
-        PatchScores(ok = out[0], crack = out[1], damp = out[2])
+        hasFlaking = out.size >= 4
+        PatchScores(ok = out[0], crack = out[1], damp = out[2], flaking = if (out.size >= 4) out[3] else 0f)
     } else {
         PatchScores(ok = 1f - out[0], crack = out[0], damp = 0f)
     }
@@ -98,7 +103,7 @@ class CrackClassifier private constructor(
          * by file name, so a new model under an old name would meet the stale cached copy, fail
          * the hash check and not load (seen on the emulator after an update).
          */
-        const val FILE = "surface_mnv3s_9b84d0b6.tflite"
+        const val FILE = "surface_mnv3s_6016bf8a.tflite"
 
         /**
          * CPU for Round 2. The GPU accelerator library (litert-gpu) is not on the classpath, and
@@ -109,10 +114,10 @@ class CrackClassifier private constructor(
         /** Must match ml/vision/model_card.json; ModelRegistry checks the hash before loading. */
         val INFO = ModelInfo(
             name = "surface-mnv3s",
-            version = "20261217",
-            sha256 = "9b84d0b6cc6fde75f58a9b49b428142a05732a5c61d90fa8c09e796bde6e5838",
+            version = "20261218",
+            sha256 = "6016bf8adf9ae03579cc441d30abae9f7ce2b74269e24991996ad345b3ec55aa",
             license = "weights ours; base MobileNetV3-Small ImageNet weights Apache-2.0; data CC BY 4.0 and CC0 (docs/licenses.md)",
-            source = "ml/vision/train_surface_classifier.py on ml/vision/make_patches.py output (METU, SDNET2018, Roboflow mold, Poly Haven, synthetic)",
+            source = "ml/vision/train_surface_classifier.py on make_patches.py, add_real_sets.py and harvest_rooms.py output (METU, SDNET2018, Roboflow mold, Poly Haven, BD3, DataCluster Labs Indian homes, synthetic)",
         )
 
         /** Loads the model, or returns null if the file is missing or its hash does not match. */
@@ -139,5 +144,5 @@ class CrackClassifier private constructor(
     }
 }
 
-/** Softmax scores of one patch. They sum to 1 for the 3-class model. */
-data class PatchScores(val ok: Float, val crack: Float, val damp: Float)
+/** Softmax scores of one patch. They sum to 1 for the 3- and 4-class models. */
+data class PatchScores(val ok: Float, val crack: Float, val damp: Float, val flaking: Float = 0f)

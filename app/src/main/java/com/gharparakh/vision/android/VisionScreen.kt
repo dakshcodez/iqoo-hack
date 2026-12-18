@@ -231,8 +231,7 @@ private fun surfaceHint(f: VisionFrame): Int? = when {
 /** Draws boxes over the centre-cropped preview (OverlayMapping), clipped to the view. */
 @Composable
 private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
-    val crack = stringResource(R.string.vision_label_crack)
-    val damp = stringResource(R.string.vision_label_damp)
+    val labels = DefectClass.entries.associateWith { stringResource(labelRes(it)) }
     val surfaceNames = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(it.nameRes()) }
     val onSurface = com.gharparakh.vision.SceneItem.entries.associateWith { stringResource(R.string.vision_on_surface, surfaceNames.getValue(it).lowercase()) }
     val paint = remember {
@@ -246,10 +245,10 @@ private fun DetectionOverlay(frame: VisionFrame?, modifier: Modifier) {
         for (d in f.detections) {
             val mapped = OverlayMapping.toView(d.box, f.frameWidth, f.frameHeight, size.width, size.height)
             val r = OverlayMapping.clipToView(mapped, size.width, size.height) ?: continue
-            val color = if (d.cls == DefectClass.CRACK) Color(0xFFFF5252) else Color(0xFF42A5F5)
+            val color = Color(VisionViewModel.colorFor(d.cls))
             drawRect(color, Offset(r.left, r.top), Size(r.width, r.height), style = Stroke(width = 6f))
             val where = d.surface?.let { " " + onSurface.getValue(it) }.orEmpty()
-            val label = (if (d.cls == DefectClass.CRACK) crack else damp) + where + " ${OverlayMapping.percent(d.score)}%"
+            val label = labels.getValue(d.cls) + where + " ${OverlayMapping.percent(d.score)}%"
             drawContext.canvas.nativeCanvas.drawText(label, r.left + 8, r.top + 44, paint)
         }
     }

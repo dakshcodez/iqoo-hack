@@ -1,0 +1,438 @@
+{
+  "v2": {
+    "bd3-algae:damp": {
+      "n": 36,
+      "recall_at_threshold": 0.3611,
+      "any_box_rate": 0.4444
+    },
+    "bd3-major_crack:crack": {
+      "n": 72,
+      "recall_at_threshold": 0.6667,
+      "any_box_rate": 0.75
+    },
+    "bd3-minor_crack:crack": {
+      "n": 72,
+      "recall_at_threshold": 0.5694,
+      "any_box_rate": 0.6389
+    },
+    "bd3-peeling:flaking": {
+      "n": 24,
+      "recall_at_threshold": null,
+      "any_box_rate": 0.4583
+    },
+    "bd3-plain:ok": {
+      "n": 48,
+      "false_alarm_rate": 0.0417
+    },
+    "bd3-spalling:flaking": {
+      "n": 36,
+      "recall_at_threshold": null,
+      "any_box_rate": 0.3611
+    },
+    "dcl-doors:ok": {
+      "n": 76,
+      "false_alarm_rate": 0.1053
+    },
+    "dcl-doors+crack:crack": {
+      "n": 7,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-doors+damp:damp": {
+      "n": 11,
+      "recall_at_threshold": 0.7273,
+      "any_box_rate": 0.8182
+    },
+    "dcl-doors+look:ok": {
+      "n": 8,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-kitchen:ok": {
+      "n": 60,
+      "false_alarm_rate": 0.15
+    },
+    "dcl-kitchen+crack:crack": {
+      "n": 8,
+      "recall_at_threshold": 0.875,
+      "any_box_rate": 0.875
+    },
+    "dcl-kitchen+damp:damp": {
+      "n": 6,
+      "recall_at_threshold": 0.8333,
+      "any_box_rate": 0.8333
+    },
+    "dcl-kitchen+look:ok": {
+      "n": 7,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-sofa:ok": {
+      "n": 34,
+      "false_alarm_rate": 0.1765
+    },
+    "dcl-sofa+crack:crack": {
+      "n": 8,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-sofa+damp:damp": {
+      "n": 2,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-sofa+look:ok": {
+      "n": 2,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-table:ok": {
+      "n": 36,
+      "false_alarm_rate": 0.2222
+    },
+    "dcl-table+crack:crack": {
+      "n": 4,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-table+damp:damp": {
+      "n": 4,
+      "recall_at_threshold": 0.75,
+      "any_box_rate": 0.75
+    },
+    "dcl-table+look:ok": {
+      "n": 6,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-windows:ok": {
+      "n": 44,
+      "false_alarm_rate": 0.25
+    },
+    "dcl-windows+crack:crack": {
+      "n": 11,
+      "recall_at_threshold": 0.9091,
+      "any_box_rate": 0.9091
+    },
+    "dcl-windows+damp:damp": {
+      "n": 5,
+      "recall_at_threshold": 0.6,
+      "any_box_rate": 0.6
+    },
+    "hd-rooms:ok": {
+      "n": 320,
+      "false_alarm_rate": 0.1094
+    },
+    "hd-rooms+crack:crack": {
+      "n": 55,
+      "recall_at_threshold": 0.9091,
+      "any_box_rate": 0.9091
+    },
+    "hd-rooms+damp:damp": {
+      "n": 39,
+      "recall_at_threshold": 0.7436,
+      "any_box_rate": 0.7436
+    },
+    "hd-rooms+look:ok": {
+      "n": 36,
+      "false_alarm_rate": 0.0556
+    },
+    "mould:damp": {
+      "n": 25,
+      "recall_at_threshold": 0.72,
+      "any_box_rate": 0.72
+    },
+    "mould:ok": {
+      "n": 27,
+      "false_alarm_rate": 0.0741
+    },
+    "polyhaven-scene:ok": {
+      "n": 600,
+      "false_alarm_rate": 0.0183
+    },
+    "polyhaven-scene+crack:crack": {
+      "n": 280,
+      "recall_at_threshold": 0.9036,
+      "any_box_rate": 0.9107
+    },
+    "polyhaven-scene+damp:damp": {
+      "n": 346,
+      "recall_at_threshold": 0.7717,
+      "any_box_rate": 0.7832
+    },
+    "polyhaven-tex:ok": {
+      "n": 504,
+      "false_alarm_rate": 0.0437
+    },
+    "polyhaven-tex+crack:crack": {
+      "n": 600,
+      "recall_at_threshold": 0.9367,
+      "any_box_rate": 0.9383
+    },
+    "polyhaven-tex+damp:damp": {
+      "n": 600,
+      "recall_at_threshold": 0.965,
+      "any_box_rate": 0.9667
+    },
+    "polyhaven-tex+lookalike:ok": {
+      "n": 600,
+      "false_alarm_rate": 0.04
+    },
+    "sdnetD:crack": {
+      "n": 217,
+      "recall_at_threshold": 0.6682,
+      "any_box_rate": 0.6682
+    },
+    "sdnetD:ok": {
+      "n": 422,
+      "false_alarm_rate": 0.0782
+    },
+    "sdnetD+damp:damp": {
+      "n": 108,
+      "recall_at_threshold": 0.9537,
+      "any_box_rate": 0.9537
+    },
+    "sdnetP:crack": {
+      "n": 196,
+      "recall_at_threshold": 0.8112,
+      "any_box_rate": 0.8112
+    },
+    "sdnetP:ok": {
+      "n": 237,
+      "false_alarm_rate": 0.0759
+    },
+    "sdnetP+damp:damp": {
+      "n": 62,
+      "recall_at_threshold": 0.9516,
+      "any_box_rate": 0.9516
+    },
+    "sdnetW:crack": {
+      "n": 357,
+      "recall_at_threshold": 0.8207,
+      "any_box_rate": 0.8207
+    },
+    "sdnetW:ok": {
+      "n": 240,
+      "false_alarm_rate": 0.1167
+    },
+    "sdnetW+damp:damp": {
+      "n": 61,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    }
+  },
+  "v3": {
+    "bd3-algae:damp": {
+      "n": 36,
+      "recall_at_threshold": 0.9167,
+      "any_box_rate": 1.0
+    },
+    "bd3-major_crack:crack": {
+      "n": 72,
+      "recall_at_threshold": 0.9722,
+      "any_box_rate": 0.9722
+    },
+    "bd3-minor_crack:crack": {
+      "n": 72,
+      "recall_at_threshold": 0.9722,
+      "any_box_rate": 0.9861
+    },
+    "bd3-peeling:flaking": {
+      "n": 24,
+      "recall_at_threshold": 0.875,
+      "any_box_rate": 0.9167
+    },
+    "bd3-plain:ok": {
+      "n": 48,
+      "false_alarm_rate": 0.0
+    },
+    "bd3-spalling:flaking": {
+      "n": 36,
+      "recall_at_threshold": 0.8889,
+      "any_box_rate": 0.9167
+    },
+    "dcl-doors:ok": {
+      "n": 76,
+      "false_alarm_rate": 0.0395
+    },
+    "dcl-doors+crack:crack": {
+      "n": 7,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-doors+damp:damp": {
+      "n": 11,
+      "recall_at_threshold": 0.6364,
+      "any_box_rate": 0.7273
+    },
+    "dcl-doors+look:ok": {
+      "n": 8,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-kitchen:ok": {
+      "n": 60,
+      "false_alarm_rate": 0.0167
+    },
+    "dcl-kitchen+crack:crack": {
+      "n": 8,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-kitchen+damp:damp": {
+      "n": 6,
+      "recall_at_threshold": 0.6667,
+      "any_box_rate": 0.6667
+    },
+    "dcl-kitchen+look:ok": {
+      "n": 7,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-sofa:ok": {
+      "n": 34,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-sofa+crack:crack": {
+      "n": 8,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-sofa+damp:damp": {
+      "n": 2,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-sofa+look:ok": {
+      "n": 2,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-table:ok": {
+      "n": 36,
+      "false_alarm_rate": 0.1667
+    },
+    "dcl-table+crack:crack": {
+      "n": 4,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-table+damp:damp": {
+      "n": 4,
+      "recall_at_threshold": 0.75,
+      "any_box_rate": 0.75
+    },
+    "dcl-table+look:ok": {
+      "n": 6,
+      "false_alarm_rate": 0.0
+    },
+    "dcl-windows:ok": {
+      "n": 44,
+      "false_alarm_rate": 0.1136
+    },
+    "dcl-windows+crack:crack": {
+      "n": 11,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    },
+    "dcl-windows+damp:damp": {
+      "n": 5,
+      "recall_at_threshold": 0.8,
+      "any_box_rate": 1.0
+    },
+    "hd-rooms:ok": {
+      "n": 320,
+      "false_alarm_rate": 0.0219
+    },
+    "hd-rooms+crack:crack": {
+      "n": 55,
+      "recall_at_threshold": 0.9455,
+      "any_box_rate": 0.9455
+    },
+    "hd-rooms+damp:damp": {
+      "n": 39,
+      "recall_at_threshold": 0.7692,
+      "any_box_rate": 0.7692
+    },
+    "hd-rooms+look:ok": {
+      "n": 36,
+      "false_alarm_rate": 0.0
+    },
+    "mould:damp": {
+      "n": 25,
+      "recall_at_threshold": 0.68,
+      "any_box_rate": 0.72
+    },
+    "mould:ok": {
+      "n": 27,
+      "false_alarm_rate": 0.1481
+    },
+    "polyhaven-scene:ok": {
+      "n": 600,
+      "false_alarm_rate": 0.02
+    },
+    "polyhaven-scene+crack:crack": {
+      "n": 280,
+      "recall_at_threshold": 0.9429,
+      "any_box_rate": 0.9464
+    },
+    "polyhaven-scene+damp:damp": {
+      "n": 346,
+      "recall_at_threshold": 0.8439,
+      "any_box_rate": 0.8555
+    },
+    "polyhaven-tex:ok": {
+      "n": 504,
+      "false_alarm_rate": 0.0714
+    },
+    "polyhaven-tex+crack:crack": {
+      "n": 600,
+      "recall_at_threshold": 0.9533,
+      "any_box_rate": 0.9583
+    },
+    "polyhaven-tex+damp:damp": {
+      "n": 600,
+      "recall_at_threshold": 0.9783,
+      "any_box_rate": 0.9817
+    },
+    "polyhaven-tex+lookalike:ok": {
+      "n": 600,
+      "false_alarm_rate": 0.045
+    },
+    "sdnetD:crack": {
+      "n": 217,
+      "recall_at_threshold": 0.788,
+      "any_box_rate": 0.7926
+    },
+    "sdnetD:ok": {
+      "n": 422,
+      "false_alarm_rate": 0.1066
+    },
+    "sdnetD+damp:damp": {
+      "n": 108,
+      "recall_at_threshold": 0.9815,
+      "any_box_rate": 0.9907
+    },
+    "sdnetP:crack": {
+      "n": 196,
+      "recall_at_threshold": 0.8673,
+      "any_box_rate": 0.8673
+    },
+    "sdnetP:ok": {
+      "n": 237,
+      "false_alarm_rate": 0.1055
+    },
+    "sdnetP+damp:damp": {
+      "n": 62,
+      "recall_at_threshold": 0.9839,
+      "any_box_rate": 1.0
+    },
+    "sdnetW:crack": {
+      "n": 357,
+      "recall_at_threshold": 0.8683,
+      "any_box_rate": 0.8683
+    },
+    "sdnetW:ok": {
+      "n": 240,
+      "false_alarm_rate": 0.15
+    },
+    "sdnetW+damp:damp": {
+      "n": 61,
+      "recall_at_threshold": 1.0,
+      "any_box_rate": 1.0
+    }
+  }
+}
