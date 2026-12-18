@@ -25,12 +25,16 @@ data class SheetTag(val roomName: String, val roomCode: String, val payload: Str
  * QR modules are drawn as vector rectangles, so the codes stay sharp at any printer resolution.
  */
 object RoomTagSheetPdf {
-    private const val PAGE_W = 595 // A4 in PostScript points
-    private const val PAGE_H = 842
-    private const val MARGIN = 36f
-    private const val COLS = 2
-    private const val ROWS = 3
-    private const val QR_SIZE = 150f
+    // Internal so the JVM benchmark renders the tag exactly as printed.
+    internal const val PAGE_W = 595 // A4 in PostScript points
+    internal const val PAGE_H = 842
+    internal const val MARGIN = 36f
+    internal const val COLS = 2
+    internal const val ROWS = 3
+    internal const val QR_SIZE = 150f
+    internal const val HEADER = 34f
+    internal const val FOOTER = 22f
+    internal const val QR_TOP = 22f
 
     fun write(out: OutputStream, heading: String, footer: String, tags: List<SheetTag>) {
         val doc = PdfDocument()
@@ -71,15 +75,15 @@ object RoomTagSheetPdf {
         canvas.drawText(heading, MARGIN, MARGIN + 12f, headingPaint)
         canvas.drawText(footer, MARGIN, PAGE_H - MARGIN + 6f, footerPaint)
 
-        val top = MARGIN + 34f
+        val top = MARGIN + HEADER
         val cellW = (PAGE_W - 2 * MARGIN) / COLS
-        val cellH = (PAGE_H - top - MARGIN - 22f) / ROWS
+        val cellH = (PAGE_H - top - MARGIN - FOOTER) / ROWS
         tags.forEachIndexed { i, tag ->
             val left = MARGIN + (i % COLS) * cellW
             val cellTop = top + (i / COLS) * cellH
             canvas.drawRect(left, cellTop, left + cellW, cellTop + cellH, cutPaint)
             val cx = left + cellW / 2
-            val qrTop = cellTop + 22f
+            val qrTop = cellTop + QR_TOP
             drawQr(canvas, QrCodes.encode(tag.payload), cx - QR_SIZE / 2, qrTop, QR_SIZE, modulePaint)
             canvas.drawText(tag.roomName, cx, qrTop + QR_SIZE + 26f, namePaint)
             canvas.drawText(tag.payload, cx, qrTop + QR_SIZE + 42f, smallPaint)
