@@ -42,6 +42,12 @@ class StableReadsTest {
         assertTrue(r.offer(a, 1_600))
     }
 
+    @Test fun slowDecodesUpToTwoSecondsApartStillCount() {
+        val r = StableReads()
+        assertFalse(r.offer(a, 0))
+        assertTrue(r.offer(a, 1_800))
+    }
+
     @Test fun theSameCodeFiresAgainAfterTheRunIsBroken() {
         val r = StableReads()
         r.offer(a, 0)

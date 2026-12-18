@@ -31,10 +31,10 @@ import java.util.concurrent.Executors
  * single-thread executor, keeping only the latest frame, so a slow decode never queues frames.
  */
 @Composable
-fun QrCameraView(torchOn: Boolean, onPayload: (String) -> Unit, modifier: Modifier = Modifier) {
+fun QrCameraView(torchOn: Boolean, onRead: (QrRead) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val latestOnPayload by rememberUpdatedState(onPayload)
+    val latestOnRead by rememberUpdatedState(onRead)
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -64,8 +64,8 @@ fun QrCameraView(torchOn: Boolean, onPayload: (String) -> Unit, modifier: Modifi
                 )
                 .build()
             analysis.setAnalyzer(executor) { image ->
-                val text = image.use { latency.measure { decodeFrame(it) } }
-                if (text != null) mainExecutor.execute { latestOnPayload(text) }
+                val read = image.use { latency.measure { decodeFrame(it) } }
+                if (read.payload != null || read.offCentreTag) mainExecutor.execute { latestOnRead(read) }
             }
             p.unbindAll()
             camera = p.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
@@ -86,12 +86,12 @@ fun QrCameraView(torchOn: Boolean, onPayload: (String) -> Unit, modifier: Modifi
 }
 
 /** QR codes need only brightness, so the Y plane of the YUV frame is enough. */
-private fun decodeFrame(image: ImageProxy): String? {
+private fun decodeFrame(image: ImageProxy): QrRead {
     val plane = image.planes[0]
     val rowStride = plane.rowStride
     val buffer = plane.buffer.duplicate().apply { rewind() }
     // The last row may be shorter than rowStride, so size the array for full rows.
     val luminance = ByteArray(rowStride * image.height)
     buffer.get(luminance, 0, minOf(buffer.remaining(), luminance.size))
-    return QrCodes.decode(luminance, rowStride, image.width, image.height)
+    return QrCodes.decodeAimed(luminance, rowStride, image.width, image.height)
 }

@@ -184,6 +184,7 @@
     <string name="scan_other_flat">This code is for another flat (%1$s). Scan this flat\'s codes.</string>
     <string name="scan_unknown_room">This flat\'s code, but room %1$s is not in this inspection.</string>
     <string name="scan_not_a_tag">That QR code is not a GharParakh room tag.</string>
+    <string name="scan_off_centre">A room tag is in view. Move it into the middle, between the corner marks.</string>
     <string name="scan_camera_permission">Scanning needs the camera. Nothing is recorded or saved.</string>
     <string name="scan_allow_camera">Allow camera</string>
     <string name="scan_torch">Torch</string>

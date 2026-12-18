@@ -38,6 +38,29 @@ class RoomTagQrTest {
         assertEquals(payload, QrCodes.decode(luma, stride, size.first, size.second))
     }
 
+    /** A 640 x 480 frame with the code drawn with its top-left corner at ([x], [y]). */
+    private fun placed(payload: String, x: Int, y: Int, scale: Int = 4): ByteArray {
+        val m = QrCodes.encode(payload)
+        val luma = ByteArray(640 * 480) { 0xE0.toByte() }
+        for (my in 0 until m.height) for (mx in 0 until m.width) {
+            if (!m[mx, my]) continue
+            for (dy in 0 until scale) for (dx in 0 until scale) luma[(y + my * scale + dy) * 640 + x + mx * scale + dx] = 0x20
+        }
+        return luma
+    }
+
+    @Test
+    fun aTagInTheCornerIsReportedAsOffCentreNotRead() {
+        val payload = TagCodec.encode(RoomTag("tower-b-1204", "BR2"))
+        val corner = QrCodes.decodeAimed(placed(payload, 24, 24), 640, 640, 480)
+        assertNull(corner.payload)
+        assertEquals(true, corner.offCentreTag)
+        val m = QrCodes.encode(payload)
+        val centred = QrCodes.decodeAimed(placed(payload, 320 - m.width * 2, 240 - m.height * 2), 640, 640, 480)
+        assertEquals(payload, centred.payload)
+        assertEquals(false, centred.offCentreTag)
+    }
+
     @Test
     fun blankFrameDecodesToNull() {
         assertNull(QrCodes.decode(ByteArray(320 * 240) { 0x80.toByte() }, 320, 320, 240))
