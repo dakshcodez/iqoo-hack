@@ -1,6 +1,5 @@
 package com.gharparakh.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +58,8 @@ private val AppTypography = Typography(
 )
 
 // ---- Colour -----------------------------------------------------------------------------------
-// Deep teal for trust, warm terracotta for action, on sand-coloured paper: a home, not a lab.
+// Warm beige paper, walnut for trust, terracotta for action: a home, not a lab. Always this
+// light beige scheme, even when the phone is in dark mode, so the brand looks the same everywhere.
 // High contrast on purpose (every on-colour pair is at least WCAG AA 4.5:1): the app is used in
 // bright, dusty, unfinished flats. No dynamic colour, so every phone shows the same brand.
 
@@ -75,15 +75,21 @@ private object Palette {
     val Slate600 = Color(0xFF4A5C7A)
     val Slate300 = Color(0xFFB4C5E6)
     val Slate100 = Color(0xFFDCE4F4)
-    val Sand = Color(0xFFF8F4EC)
+    val Sand = Color(0xFFF2E9DB)
+    val Cream = Color(0xFFFBF7F0)
+    val Beige = Color(0xFFE7DBC8)
+    val Walnut700 = Color(0xFF6E5038)
+    val Walnut900 = Color(0xFF3B2A1C)
+    val Caramel = Color(0xFF8E6B4B)
+    val Latte100 = Color(0xFFEEDFCB)
     val Ink = Color(0xFF1A1F1D)
 }
 
 private val LightColors = lightColorScheme(
-    primary = Palette.Teal700,
+    primary = Palette.Walnut700,
     onPrimary = Color.White,
-    primaryContainer = Palette.Teal100,
-    onPrimaryContainer = Palette.Teal900,
+    primaryContainer = Palette.Latte100,
+    onPrimaryContainer = Palette.Walnut900,
     secondary = Palette.Terracotta700,
     onSecondary = Color.White,
     secondaryContainer = Palette.Terracotta100,
@@ -99,15 +105,15 @@ private val LightColors = lightColorScheme(
     onBackground = Palette.Ink,
     surface = Palette.Sand,
     onSurface = Palette.Ink,
-    surfaceVariant = Color(0xFFEAE3D6),
-    onSurfaceVariant = Color(0xFF4B524F),
+    surfaceVariant = Palette.Beige,
+    onSurfaceVariant = Color(0xFF4E4438),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFDFAF5),
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFF1ECE2),
-    surfaceContainerHighest = Color(0xFFEAE3D6),
-    outline = Color(0xFF7A807C),
-    outlineVariant = Color(0xFFE2DBCD),
+    surfaceContainerLow = Palette.Cream,
+    surfaceContainer = Palette.Cream,
+    surfaceContainerHigh = Color(0xFFF6EFE4),
+    surfaceContainerHighest = Palette.Beige,
+    outline = Color(0xFF80735F),
+    outlineVariant = Color(0xFFDCCDB6),
 )
 
 private val DarkColors = darkColorScheme(
@@ -174,7 +180,7 @@ data class BrandColors(
 )
 
 private val LightBrand = BrandColors(
-    hero = Brush.linearGradient(listOf(Palette.Teal700, Palette.Teal900)),
+    hero = Brush.linearGradient(listOf(Palette.Caramel, Palette.Walnut900)),
     onHero = Color.White,
     onHeroMuted = Color(0xCCFFFFFF),
     live = Brush.linearGradient(listOf(Color(0xFF1D2F4B), Palette.Slate600)),
@@ -194,7 +200,7 @@ object GharParakhTheme {
 }
 
 @Composable
-fun GharParakhTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun GharParakhTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     val colors: ColorScheme = if (darkTheme) DarkColors else LightColors
     androidx.compose.runtime.CompositionLocalProvider(LocalBrandColors provides if (darkTheme) DarkBrand else LightBrand) {
         MaterialTheme(colorScheme = colors, typography = AppTypography, shapes = AppShapes, content = content)
