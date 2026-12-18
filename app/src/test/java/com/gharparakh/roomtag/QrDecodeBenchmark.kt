@@ -25,17 +25,19 @@ class QrDecodeBenchmark {
     private val variants: List<Pair<String, QrDecodeOptions>> = run {
         val a = QrDecodeOptions.BASELINE
         val b = a.copy(tryHarder = true)
-        val c = b.copy(globalHistogramFallback = true)
+        val c = a.copy(globalHistogramFallback = true)
         listOf(
             "A baseline" to a,
             "B +try harder" to b,
-            "C B+global fallback" to c,
+            "C +global fallback" to c,
             "D C+inverted" to c.copy(invertedRetry = true),
             "R C+rotated 45°" to c.copy(rotatedRetry = true),
+            "R75 C+rotated 45° of middle 75%" to c.copy(rotatedRetry = true, rotatedRegion = 0.75f),
             "E C+centre crop" to c.copy(centreCropRetry = true),
             "F C+half size" to c.copy(downscaleRetry = true),
             "G C+all codes" to c.copy(allCodes = true),
-            "H C+rot+crop+half+all" to c.copy(rotatedRetry = true, centreCropRetry = true, downscaleRetry = true, allCodes = true),
+            "I G+aim zone" to c.copy(allCodes = true, aimRadius = 0.3f),
+            "H C+R+E+F+G (no aim zone)" to c.copy(rotatedRetry = true, centreCropRetry = true, downscaleRetry = true, allCodes = true),
             "default" to QrDecodeOptions.DEFAULT,
         )
     }
@@ -115,12 +117,12 @@ class QrDecodeBenchmark {
                 c.name.lowercase().replace('_', ' ') to { s: TagScene, _: Random -> s.copy(clutter = c) }
             }.toTypedArray()) +
             listOf(
-                Level("combined", "hand-held mix") { rnd, i -> handHeld(base(rnd, i, ec), rnd, hard = false) },
+                Level("combined", "moderate mix") { rnd, i -> handHeld(base(rnd, i, ec), rnd, hard = false) },
                 Level("combined", "hard mix") { rnd, i -> handHeld(base(rnd, i, ec), rnd, hard = true) },
             )
     }
 
-    /** Several nuisances at once, drawn at random: the headline rows. */
+    /** Several nuisances at once, each drawn at random; harsher than a careful scan, by design. */
     private fun handHeld(s: TagScene, r: Random, hard: Boolean): TagScene {
         val k = if (hard) 1.6 else 1.0
         return s.copy(
@@ -166,8 +168,8 @@ class QrDecodeBenchmark {
         out.appendLine("$n frames per level, 640x480 Y plane, printed tag geometry from RoomTagSheetPdf, EC ${QrCodes.TAG_EC_LEVEL}.")
         out.appendLine("Cells: % of frames decoded to the right payload. Wrong-room reads and other codes returned are counted below the table.")
         out.appendLine()
-        out.appendLine("| Sweep | Level | " + variants.joinToString(" | ") { it.first } + " |")
-        out.appendLine("|---|---|" + variants.joinToString("") { "---|" })
+        out.appendLine("| Sweep | Level | " + variants.joinToString(" | ") { it.first } + " | wrong-room reads, A / default |")
+        out.appendLine("|---|---|" + variants.joinToString("") { "---|" } + "---|")
 
         val allLevels = levels(QrCodes.TAG_EC_LEVEL)
         val totals = variants.map { Tally() }
@@ -200,12 +202,15 @@ class QrDecodeBenchmark {
                     }
                 }
             }
-            out.appendLine("| ${level.sweep} | ${level.label} | " + tallies.joinToString(" | ") { pct(it.ok, it.total) } + " |")
+            out.appendLine(
+                "| ${level.sweep} | ${level.label} | " + tallies.joinToString(" | ") { pct(it.ok, it.total) } +
+                    " | ${tallies.first().wrong} / ${tallies.last().wrong} |",
+            )
             println("${level.sweep} ${level.label}: " + tallies.joinToString { pct(it.ok, it.total) })
         }
-        out.appendLine("| **all levels** | | " + totals.joinToString(" | ") { "**${pct(it.ok, it.total)}**" } + " |")
-        out.appendLine("| wrong-room reads | | " + totals.joinToString(" | ") { "${it.wrong}" } + " |")
-        out.appendLine("| other code returned | | " + totals.joinToString(" | ") { "${it.other}" } + " |")
+        out.appendLine("| **all levels** | | " + totals.joinToString(" | ") { "**${pct(it.ok, it.total)}**" } + " | |")
+        out.appendLine("| wrong-room reads | | " + totals.joinToString(" | ") { "${it.wrong}" } + " | |")
+        out.appendLine("| other code returned | | " + totals.joinToString(" | ") { "${it.other}" } + " | |")
 
         // Frames with no tag at all: what the analyzer pays while the user is still aiming.
         val emptyTimes = variants.map { mutableListOf<Long>() }

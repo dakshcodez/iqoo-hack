@@ -18,41 +18,50 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /**
- * Which extra passes [QrCodes.decode] makes over a frame. Every pass after the first runs only when
- * the earlier ones found no room tag, so a frame with a clear tag costs one pass. The choice of
- * [DEFAULT] is measured in `QrDecodeBenchmark` and logged in docs/validation.md.
+ * How [QrCodes.decode] reads a frame. Every pass after the first runs only when the earlier ones
+ * found no room tag, so a frame with a clear tag costs one pass. Each option was measured in
+ * `QrDecodeBenchmark`; [DEFAULT] keeps those that helped (docs/validation.md, DECISIONS.md).
  */
 data class QrDecodeOptions(
     /** ZXing's slower, more thorough finder-pattern search. */
-    val tryHarder: Boolean,
+    val tryHarder: Boolean = false,
     /** A second pass with one global threshold, after the local-block HybridBinarizer. */
-    val globalHistogramFallback: Boolean,
+    val globalHistogramFallback: Boolean = false,
     /** A pass on the inverted image, for light codes on dark backgrounds. */
-    val invertedRetry: Boolean,
+    val invertedRetry: Boolean = false,
     /**
-     * A pass on the frame turned 45 degrees. ZXing's finder search misses some codes that sit
-     * near a diagonal, even sharp ones; turned 45 degrees they sit square.
+     * A pass on the middle of the frame turned 45 degrees. ZXing's finder search misses some
+     * codes that sit near a diagonal, even sharp ones; turned 45 degrees they sit square.
      */
-    val rotatedRetry: Boolean,
-    /** A pass on the centre of the frame only. */
-    val centreCropRetry: Boolean,
+    val rotatedRetry: Boolean = false,
+    /** Share of the frame's width and height, centred, that the rotated pass turns. */
+    val rotatedRegion: Float = 1f,
+    /** A pass on the centre of the frame only (60% of each side). */
+    val centreCropRetry: Boolean = false,
     /** A pass on the frame averaged down to half size, which smooths noise and blur. */
-    val downscaleRetry: Boolean,
-    /** Find every QR code in the frame and prefer a room tag, the one nearest the centre. */
-    val allCodes: Boolean,
+    val downscaleRetry: Boolean = false,
+    /** Find every QR code in the frame, not just the first, and prefer a room tag. */
+    val allCodes: Boolean = false,
+    /**
+     * Codes whose centre is farther than this share of the frame's shorter side from the frame
+     * centre are ignored, so a neighbouring tag at the edge of the view is never read in place
+     * of the one being aimed at. 0 accepts codes anywhere.
+     */
+    val aimRadius: Float = 0f,
 ) {
     companion object {
         /** What the analyzer did before the benchmark: one HybridBinarizer pass, QR only. */
-        val BASELINE = QrDecodeOptions(
-            tryHarder = false,
-            globalHistogramFallback = false,
-            invertedRetry = false,
-            rotatedRetry = false,
-            centreCropRetry = false,
-            downscaleRetry = false,
-            allCodes = false,
+        val BASELINE = QrDecodeOptions()
+
+        /** What the camera analyzer uses. */
+        val DEFAULT = QrDecodeOptions(
+            globalHistogramFallback = true,
+            rotatedRetry = true,
+            rotatedRegion = 0.75f,
+            centreCropRetry = true,
+            allCodes = true,
+            aimRadius = 0.3f,
         )
-        val DEFAULT = BASELINE
     }
 }
 
@@ -77,8 +86,9 @@ object QrCodes {
     /**
      * Decodes a QR code from an 8-bit luminance image (the Y plane of a camera frame).
      * [rowStride] is the number of bytes per row, which can be larger than [width].
-     * Returns a room tag's payload when one is found, else any other QR code's text (so the
-     * screen can say "not a room tag"), else null. The camera analyzer calls exactly this.
+     * Returns the payload of the room tag nearest the centre when there is one, else another
+     * QR code's text (so the screen can say "not a room tag"), else null. The camera analyzer
+     * calls exactly this, so the JVM tests and benchmark exercise the phone's decode path.
      */
     fun decode(
         luminance: ByteArray,
@@ -88,32 +98,40 @@ object QrCodes {
         options: QrDecodeOptions = QrDecodeOptions.DEFAULT,
     ): String? {
         val hints = if (options.tryHarder) hardHints else fastHints
+        val maxDist = if (options.aimRadius > 0f) options.aimRadius * minOf(width, height) else Float.MAX_VALUE
         var other: String? = null
 
-        /** Returns a room tag's payload, or null after remembering the first other code seen. */
-        fun pass(source: LuminanceSource, global: Boolean = false): String? {
+        /**
+         * Reads one view of the frame. Every view is centred on the frame centre; [toFrame]
+         * converts its pixels to frame pixels. Returns a room tag's payload, or null after
+         * remembering the first other code seen.
+         */
+        fun pass(source: LuminanceSource, global: Boolean = false, toFrame: Float = 1f): String? {
             val bitmap = BinaryBitmap(if (global) GlobalHistogramBinarizer(source) else HybridBinarizer(source))
-            val results = read(bitmap, hints, options.allCodes)
-            if (results.isEmpty()) return null
             val cx = source.width / 2f
             val cy = source.height / 2f
-            val tag = results.filter { TagCodec.decode(it.text) != null }.minByOrNull { r ->
+            val inView = read(bitmap, hints, options.allCodes).mapNotNull { r ->
                 val pts = r.resultPoints.orEmpty().filterNotNull()
-                if (pts.isEmpty()) Float.MAX_VALUE else {
-                    val dx = pts.map { it.x }.average().toFloat() - cx
-                    val dy = pts.map { it.y }.average().toFloat() - cy
-                    dx * dx + dy * dy
-                }
+                if (pts.isEmpty()) return@mapNotNull null
+                val dx = (pts.map { it.x }.average().toFloat() - cx) * toFrame
+                val dy = (pts.map { it.y }.average().toFloat() - cy) * toFrame
+                val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                if (dist > maxDist) null else r.text to dist
             }
-            if (tag == null && other == null) other = results.first().text
-            return tag?.text
+            val tag = inView.filter { TagCodec.decode(it.first) != null }.minByOrNull { it.second }
+            if (tag == null && other == null) other = inView.firstOrNull()?.first
+            return tag?.first
         }
 
         val full = PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false)
         pass(full)?.let { return it }
         if (options.globalHistogramFallback) pass(full, global = true)?.let { return it }
         if (options.invertedRetry) pass(full.invert())?.let { return it }
-        if (options.rotatedRetry) pass(rotated45(luminance, rowStride, width, height))?.let { return it }
+        if (options.rotatedRetry) {
+            val w = (width * options.rotatedRegion).toInt().coerceIn(2, width)
+            val h = (height * options.rotatedRegion).toInt().coerceIn(2, height)
+            pass(rotated45(luminance, rowStride, (width - w) / 2, (height - h) / 2, w, h))?.let { return it }
+        }
         if (options.centreCropRetry) {
             val w = width * 3 / 5
             val h = height * 3 / 5
@@ -121,7 +139,7 @@ object QrCodes {
             pass(crop)?.let { return it }
         }
         if (options.downscaleRetry && width >= 160 && height >= 120) {
-            pass(halfSize(luminance, rowStride, width, height))?.let { return it }
+            pass(halfSize(luminance, rowStride, width, height), toFrame = 2f)?.let { return it }
         }
         return other
     }
@@ -143,15 +161,15 @@ object QrCodes {
     }
 
     /**
-     * The frame turned 45 degrees about its centre, bilinear, on a square canvas large enough
-     * to keep every pixel. The uncovered corners are mid grey.
+     * The [width] x [height] region at ([left], [top]) turned 45 degrees about its centre,
+     * bilinear, on a square canvas large enough to keep every pixel. Uncovered corners are mid grey.
      */
-    private fun rotated45(luminance: ByteArray, rowStride: Int, width: Int, height: Int): LuminanceSource {
+    private fun rotated45(luminance: ByteArray, rowStride: Int, left: Int, top: Int, width: Int, height: Int): LuminanceSource {
         val side = ((width + height) * HALF_SQRT2).toInt() + 1
         val out = ByteArray(side * side) { 0x80.toByte() }
         val half = side / 2.0
-        val cx = width / 2.0
-        val cy = height / 2.0
+        val cx = left + width / 2.0
+        val cy = top + height / 2.0
         for (y in 0 until side) {
             val dy = y + 0.5 - half
             for (x in 0 until side) {
@@ -159,7 +177,7 @@ object QrCodes {
                 // Inverse rotation: where in the source this output pixel comes from.
                 val sx = (dx + dy) * HALF_SQRT2 + cx - 0.5
                 val sy = (dy - dx) * HALF_SQRT2 + cy - 0.5
-                if (sx < 0 || sy < 0 || sx >= width - 1 || sy >= height - 1) continue
+                if (sx < left || sy < top || sx >= left + width - 1 || sy >= top + height - 1) continue
                 val x0 = sx.toInt()
                 val y0 = sy.toInt()
                 val fx = sx - x0
