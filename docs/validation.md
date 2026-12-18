@@ -106,6 +106,63 @@ Setup: release build from `main` after PR #19, Camera scan in Live mode, phone h
 Result: the surface model ran at 143 to 192 ms per frame (all tiles), 5 to 8 fps; the segmenter named the view "Wall". On a plain wall with a soft shadow the whole frame was marked "Possible damp on wall" at 100%, and the capture saved it as a Damp-like patch finding (deleted in review before signing). On a second, evenly lit stretch of plain wall with pen marks, most of the frame was again marked possible damp at 90 to 95%; the pen lines were not marked as cracks. A desk, a shelf and a chair got no boxes. After the whole-view rule (DECISIONS.md), one small "possible damp 84%" box still appeared on plain wall in one sampled frame; the same plain wall could not be re-checked because it then read as blurred (a featureless wall has almost no texture for the sharpness check) and the model did not run. In that blurred view the segmenter's chips read Wall, Furniture and Mirror.
 Notes / failures: a false-positive rate this high would mark most walls in a demo; the whole-view rule hides the worst of it but does not fix the model. The damp class needs phone photos of clean walls as negatives. No real crack or damp patch was available to test true positives.
 
+### VisionInspect: surface model v3 with BD3 and Indian-home tiles, 4 classes (2026-12-18, Kaggle 2x T4 GPU, Prakartii)
+Setup:
+- Patch set built on Kaggle (notebook `gharparakh-v3-train-b`), so no source photo came to the laptop:
+  - the v2 sources (METU, SDNET2018, Poly Haven textures and rooms, Roboflow mould, drawn cracks, stains and look-alikes);
+  - BD3 (MIT, smartphone photos of IISc Bangalore buildings): plain -> ok, cracks -> crack, algae -> damp, peeling and spalling -> a new class "flaking"; split by blocks of 12 consecutive photos;
+  - 8,405 wall, floor and ceiling tiles cut by our segmenter on the app's tile grid from DataCluster Labs Indian-home photos (CC0, up to 1,200 per set) and the Indian Residential Layouts set (CC BY 4.0), as ok, with 35% also given a drawn crack, stain or look-alike copy.
+- Splits:
+  - train {'crack': 25307, 'ok': 41674, 'damp': 15212, 'flaking': 3456};
+  - val {'crack': 2711, 'ok': 4362, 'damp': 1531, 'flaking': 96};
+  - test {'crack': 2421, 'ok': 4809, 'damp': 1576, 'flaking': 60}.
+- Training: MobileNetV3-Small, backbone copied from v2, new 4-way head. One epoch head only, then 8 epochs with the whole backbone unfrozen, batch 128, class weights, real BD3 and mould rows oversampled 2-3x. Best validation epoch kept.
+- A second run (5 epochs, top 75% unfrozen) was compared and did slightly worse on held-out Indian-home tiles; its numbers are not shipped.
+
+Result on the test split (8866 patches from photos, assets and blocks never seen in training):
+- Accuracy 92.7%.
+- Recall: ok 91.3%, crack 93.7%, damp 95.4%, flaking 90.0%.
+- Precision: ok 95.6%, crack 89.9%, damp 90.0%, flaking 65.8%.
+- LiteRT fp16 agrees with Keras on 300 / 300 test patches.
+
+The same held-out rows at the app's own thresholds (crack 0.6, damp and flaking 0.7), `ml/vision/eval_app_thresholds.py`, v2 against v3.
+
+Share of clean tiles that would draw a box (false alarms):
+
+| Clean tiles | n | v2 | v3 |
+| --- | --- | --- | --- |
+| Indian Residential rooms | 320 | 10.9% | 2.2% |
+| DataCluster kitchens | 60 | 15.0% | 1.7% |
+| DataCluster doors | 76 | 10.5% | 4.0% |
+| DataCluster sofas | 34 | 17.6% | 0% |
+| DataCluster tables | 36 | 22.2% | 16.7% |
+| DataCluster windows | 44 | 25.0% | 11.4% |
+| BD3 plain walls | 48 | 4.2% | 0% |
+
+Share of real defects found:
+
+| Real defects | n | v2 | v3 |
+| --- | --- | --- | --- |
+| BD3 major cracks | 72 | 66.7% | 97.2% |
+| BD3 minor cracks | 72 | 56.9% | 97.2% |
+| BD3 algae (damp) | 36 | 36.1% | 91.7% |
+| BD3 peeling (flaking) | 24 | not available | 87.5% |
+| BD3 spalling (flaking) | 36 | not available | 88.9% |
+| Real mould photos (damp) | 25 | 68.0% | 68.0% |
+
+Real crack recall on SDNET also rose:
+- walls 82.1 -> 86.8%;
+- decks 66.8 -> 78.8%;
+- pavements 81.1 -> 86.7%.
+
+False alarms on clean SDNET walls rose from 11.7% to 15.0%, and on mould-free home photos from 7.4% to 14.8% (27 photos).
+
+Notes / failures:
+- The flaking class has few test photos (60); its precision is low (66%) because some ok and crack patches are called flaking.
+- The BD3 test blocks are small (36 to 72 photos per class), so each figure moves by several points with a handful of photos.
+- Indian-home tiles come from lived-in rooms and may hold a few unlabelled defects.
+- None of this is our own phone footage of a new flat; the on-phone check on real walls is still to do.
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)

@@ -76,9 +76,10 @@ def make_ds(rows, batch, train):
     return ds.batch(batch).prefetch(tf.data.AUTOTUNE)
 
 
-def build_model():
+def build_model(weights="imagenet"):
+    # weights=None when --init-from supplies the backbone: Kaggle runs without internet.
     base = tf.keras.applications.MobileNetV3Small(
-        input_shape=(IMG, IMG, 3), include_top=False, weights="imagenet", include_preprocessing=True)
+        input_shape=(IMG, IMG, 3), include_top=False, weights=weights, include_preprocessing=True)
     inp = tf.keras.Input((IMG, IMG, 3), name="image")
     x = base(inp, training=False)
     x = tf.keras.layers.GlobalAveragePooling2D()(x)
@@ -202,11 +203,15 @@ def main() -> None:
         model = tf.keras.models.load_model(ckpt)
     else:
         tr, va = make_ds(train, args.batch, True), make_ds(val, args.batch, False)
-        model, base = build_model()
+        model, base = build_model(None if args.init_from else "imagenet")
         if args.init_from:
-            old = tf.keras.models.load_model(args.init_from)
-            old_base = next(l for l in old.layers if isinstance(l, tf.keras.Model))
-            base.set_weights(old_base.get_weights())
+            if args.init_from.suffix == ".npz":   # plain arrays: loads across Keras versions
+                z = np.load(args.init_from)
+                base.set_weights([z[f"arr_{i}"] for i in range(len(z.files))])
+            else:
+                old = tf.keras.models.load_model(args.init_from)
+                old_base = next(l for l in old.layers if isinstance(l, tf.keras.Model))
+                base.set_weights(old_base.get_weights())
             print("backbone from", args.init_from, flush=True)
         base.trainable = False
         model.compile(tf.keras.optimizers.Adam(1e-3), "sparse_categorical_crossentropy", metrics=["accuracy"])
