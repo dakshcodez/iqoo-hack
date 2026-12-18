@@ -306,15 +306,22 @@ private fun LlmSection(state: VoiceUiState, vm: VoiceViewModel) {
         Switch(checked = state.useLlm, onCheckedChange = vm::setUseLlm, enabled = state.llm is LlmStatus.Ready)
     }
     val small = MaterialTheme.typography.bodySmall
+    val pickPack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importPack) }
     when (val l = state.llm) {
         LlmStatus.Checking -> Text(stringResource(R.string.voice_llm_checking), style = small)
         is LlmStatus.Missing -> Text(stringResource(R.string.voice_llm_missing, l.path), style = small)
         is LlmStatus.HashMismatch -> Text(stringResource(R.string.voice_llm_mismatch), style = small, color = MaterialTheme.colorScheme.error)
         is LlmStatus.Failed -> Text(stringResource(R.string.voice_llm_failed, l.message), style = small, color = MaterialTheme.colorScheme.error)
+        is LlmStatus.Importing -> Text(stringResource(R.string.voice_llm_importing, l.percent), style = small)
         is LlmStatus.Ready -> {
             val loaded = l.loadMs?.let { " · " + stringResource(R.string.voice_llm_loaded, it) }.orEmpty()
             Text(stringResource(R.string.voice_llm_ready, state.llmLabel.orEmpty()) + loaded, style = small)
         }
+    }
+    val l = state.llm
+    if (l is LlmStatus.Missing || l is LlmStatus.HashMismatch || l is LlmStatus.Failed) {
+        Text(stringResource(R.string.voice_llm_import_hint, VoiceLlmModel.FILE_NAME), style = small)
+        BigButton(stringResource(R.string.voice_llm_import), { pickPack.launch(arrayOf("*/*")) }, primary = false)
     }
 }
 
