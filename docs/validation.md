@@ -13,6 +13,12 @@ Notes / failures: ...
 
 ## TapSound
 
+### TapSound: the peak-over-floor rule on synthetic knocks and bursts (2026-12-18, JVM on the dev laptop, Daksh)
+
+- Setup: the live pipeline (`TapPipeline` with the 1 s start-up hold, `RuleClassifier`, -40 dBFS minimum peak) fed 960-sample blocks of synthetic 48 kHz audio: Gaussian noise at 0.0018 RMS (the detector's floor settled at -54.8 dBFS), plus either five 20 ms white-noise bursts at 4, 6, 8, 10 or 16 times the noise RMS, or one 2 kHz knock (8 ms decay) peaking at -50.5, -44.4, -40.0, -34.0 or -26.0 dBFS. Each case run with the rule at 30 dB and at 20 dB.
+- Result: knocks peaking at -40 dBFS or below fired no onset at either setting. The -34 and -26 dBFS knocks (about 21 and 29 dB over the floor) fired and were rejected as "not a knock" at 30 dB; at 20 dB both got a verdict. Bursts at 4x fired nothing; bursts at 6x to 16x fired all 5 onsets, all rejected at 30 dB and all given a Solid or Hollow verdict at 20 dB (one Uncertain at 16x).
+- Notes: on level alone the rule cannot tell a short noise burst from a knock; 30 dB only separated them here by also rejecting real-sized knocks. The rule is now 20 dB: missing real knocks is the worse failure for a P0 module, and the start-up hold, the haptic mute and the knock-shape gate cover the false verdicts seen on the iQOO. Synthetic only; nothing here is an accuracy figure. Real coin knocks on both phones are still needed to set it.
+
 ### TapSound: false taps with nobody knocking (2026-12-18, iQOO Z10 I2407, Android 16, release build, Prakartii)
 
 - Setup: Tap screen opened three times over adb with the phone lying still, nobody touching it and no knocking, about 6 s each.

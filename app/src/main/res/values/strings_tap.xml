@@ -14,6 +14,10 @@
         <item quantity="one">This spot: %1$s, %2$d%% (%3$d tap)</item>
         <item quantity="other">This spot: %1$s, %2$d%% (median of %3$d taps)</item>
     </plurals>
+    <plurals name="tap_spot_uncertain_summary">
+        <item quantity="one">This spot: no verdict yet (%1$d tap)</item>
+        <item quantity="other">This spot: no verdict yet (%1$d taps)</item>
+    </plurals>
     <string name="tap_last_tap">Last tap: %1$s, %2$d%%</string>
     <string name="tap_model">Model: %1$s %2$s</string>
     <string name="tap_model_uncalibrated">The default rule is not yet calibrated on real tiles. Treat results as a guide only.</string>

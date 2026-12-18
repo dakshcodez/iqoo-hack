@@ -268,11 +268,15 @@ class VisionAnalyzer(
             sceneExecutor.submit {
                 try {
                     sceneLatency.measure {
-                        val m = segmenter?.segment(copy)?.let { TiltPrior.apply(it, settings.cameraDownDeg) }
+                        // The tilt only names what is in view ("Looks like: floor"). The defect gate
+                        // and the saved surface keep the segmenter's own mask: pointing down at the
+                        // foot of a wall must not turn the wall into floor and switch damp off there.
+                        val m = segmenter?.segment(copy)
+                        val named = m?.let { TiltPrior.apply(it, settings.cameraDownDeg) }
                         val raw = detector?.detect(copy).orEmpty()
-                        val summary = RoomPrior.apply(SceneSummary.of(m, raw), settings.roomKind)
+                        val summary = RoomPrior.apply(SceneSummary.of(named, raw), settings.roomKind)
                         sceneResult = SceneResult(m, summary, frameTime)
-                        logScene(m, raw, summary, frameTime)
+                        logScene(named, raw, summary, frameTime)
                     }
                     sceneMs = sceneLatency.lastMs
                 } catch (e: Throwable) {

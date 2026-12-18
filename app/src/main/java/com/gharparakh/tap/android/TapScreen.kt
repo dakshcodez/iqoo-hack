@@ -184,6 +184,16 @@ internal fun VerdictCard(result: TapResult?, running: Boolean) {
             } else {
                 val tone = result.verdict.tone()
                 VerdictChip(verdictText(result.verdict), tone, large = true)
+                // An Uncertain spot's number is the model's score, not confidence (DECISIONS.md,
+                // Live Scan 2026-12-18): no bar, no %. The reason is shown under the card.
+                if (result.verdict == TapVerdict.UNCERTAIN) {
+                    Text(
+                        pluralStringResource(R.plurals.tap_spot_uncertain_summary, result.tapCount, result.tapCount),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    return@Column
+                }
                 ConfidenceBar(
                     result.confidence.toFloat(),
                     stringResource(R.string.tap_confidence, pct(result.confidence)),
@@ -287,4 +297,5 @@ private fun VerdictCardPreview() = PreviewSurface {
     VerdictCard(null, running = true)
     VerdictCard(TapResult(TapVerdict.HOLLOW, pHollow = 0.86, confidence = 0.86, tapCount = 4), running = true)
     VerdictCard(TapResult(TapVerdict.SOLID, pHollow = 0.08, confidence = 0.92, tapCount = 3), running = true)
+    VerdictCard(TapResult(TapVerdict.UNCERTAIN, pHollow = 0.15, confidence = 0.7, tapCount = 5), running = true)
 }

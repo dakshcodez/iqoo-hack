@@ -1,5 +1,6 @@
 package com.gharparakh.report
 
+import com.gharparakh.ui.components.CONFIDENT_AT
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -257,7 +258,7 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
             f.model?.let { add(s(R.string.pdf_model, it)) }
             f.confidence?.let { c ->
                 val pct = (c * 100).roundToInt()
-                add(if (c in 0.3f..0.7f) s(R.string.pdf_confidence_uncertain, pct) else s(R.string.pdf_confidence, pct))
+                add(if (c < CONFIDENT_AT) s(R.string.pdf_confidence_uncertain, pct) else s(R.string.pdf_confidence, pct))
             }
         }
         p.paragraph(facts.joinToString("  ·  "), small, indent = 14f, after = 2f)
