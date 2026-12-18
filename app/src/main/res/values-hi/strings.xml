@@ -328,6 +328,9 @@
     <string name="hub_floor_plan_desc">हर खामी कहाँ है, कमरे के हिसाब से देखें</string>
     <string name="plan_open_hint">हर नंबर वाली पिन एक खामी है। खोलने के लिए पिन पर टैप करें।</string>
     <string name="plan_place_hint">%2$s में जहाँ %1$s है, वहाँ टैप करें।</string>
+    <string name="plan_view_3d">3D दृश्य</string>
+    <string name="plan_view_2d">2D नक़्शा</string>
+    <string name="plan_3d_hint">घुमाने के लिए खींचें, ज़ूम के लिए दो उँगलियाँ, रीसेट के लिए दो बार टैप करें। हर रोशनी एक खामी है: खोलने के लिए टैप करें। यह योजनाबद्ध है, नाप के अनुसार नहीं।</string>
     <string name="plan_done">हो गया</string>
     <plurals name="plan_unplaced">
         <item quantity="one">%1$d खोखली पिन सिर्फ़ कमरा दिखाती है। खामी खोलें और \"फ़्लोर प्लान पर लगाएँ\" दबाएँ।</item>
