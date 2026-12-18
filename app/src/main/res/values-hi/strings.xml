@@ -184,6 +184,7 @@
     <string name="scan_other_flat">यह कोड किसी दूसरे फ़्लैट (%1$s) का है। इसी फ़्लैट के कोड स्कैन करें।</string>
     <string name="scan_unknown_room">कोड इसी फ़्लैट का है, पर कमरा %1$s इस निरीक्षण में नहीं है।</string>
     <string name="scan_not_a_tag">यह QR कोड GharParakh का कमरा टैग नहीं है।</string>
+    <string name="scan_off_centre">कमरा टैग दिख रहा है। उसे बीच में, कोनों के निशानों के अंदर लाएँ।</string>
     <string name="scan_camera_permission">स्कैन करने के लिए कैमरा चाहिए। कुछ भी रिकॉर्ड या सेव नहीं होता।</string>
     <string name="scan_allow_camera">कैमरा की अनुमति दें</string>
     <string name="scan_torch">टॉर्च</string>

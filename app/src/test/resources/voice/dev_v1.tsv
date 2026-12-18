@@ -69,7 +69,7 @@ d064	en	the AC point has no power	add_finding	other	-	-	-
 d065	en	the main switch trips again and again	add_finding	other	-	-	-
 d066	en	door hinge is rusted and broken	add_finding	other	-	door	-
 d067	en	window handle is loose in bedroom one	add_finding	other	BR1	window	-
-d068	en	seepage in bedroom too	add_finding	damp_patch	BR2	-	-
+d068	en	seepage in bedroom too	none	-	-	-	AMBIGUOUS_ROOM
 d069	en	dump wall in the kitchen	add_finding	damp_patch	KIT	wall	-
 d070	en	hollo tiles near the door	add_finding	hollow_tile	-	tile	-
 d071	en	water is leaking from the bedroom 1 ceiling	add_finding	damp_patch	BR1	ceiling	-

@@ -85,6 +85,8 @@ sealed interface ScanStatus {
     data class OtherFlat(val flatId: String) : ScanStatus
     data class UnknownRoom(val roomCode: String) : ScanStatus
     data object NotATag : ScanStatus
+    /** A room tag is in view but away from the corner marks, so it is not read. */
+    data object OffCentre : ScanStatus
 }
 
 data class RoomTagScanState(
@@ -110,14 +112,28 @@ class RoomTagScanViewModel(inspectionId: String, private val inspections: Inspec
     ) { inspection, rooms, status, chosen -> RoomTagScanState(inspection, rooms, status, chosen) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RoomTagScanState())
 
+    /** Called for every frame that saw a code. */
+    fun onRead(read: QrRead) {
+        val payload = read.payload
+        if (payload != null) onPayload(payload)
+        else if (read.offCentreTag && state.value.chosenRoomId == null && state.value.status !is ScanStatus.Found) {
+            status.value = ScanStatus.OffCentre
+        }
+    }
+
     /**
-     * Called for every decoded frame. A code counts once two decodes in a row agree, so one
-     * stray read cannot switch rooms; holding it in view does not repeat the result.
+     * A room tag counts once two decodes in a row agree, so one stray read cannot switch rooms;
+     * holding it in view does not repeat the result. Other QR codes only show "not a room tag"
+     * and do not break a tag's run.
      */
     fun onPayload(payload: String) {
         val s = state.value
         val flatId = s.flatId ?: return
         if (s.chosenRoomId != null || s.status is ScanStatus.Found) return
+        if (TagCodec.decode(payload) == null) {
+            status.value = ScanStatus.NotATag
+            return
+        }
         if (!reads.offer(payload, SystemClock.elapsedRealtime())) return
 
         when (val match = RoomTagResolver.resolve(payload, flatId, s.rooms)) {
@@ -186,7 +202,7 @@ fun RoomTagScanScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (cameraGranted) {
-                    QrCameraView(torchOn = torch, onPayload = vm::onPayload, modifier = Modifier.fillMaxSize())
+                    QrCameraView(torchOn = torch, onRead = vm::onRead, modifier = Modifier.fillMaxSize())
                     ViewfinderFrame(found = state.status is ScanStatus.Found, modifier = Modifier.fillMaxSize())
                     FilledIconButton(
                         onClick = { torch = !torch },
@@ -244,6 +260,7 @@ private fun StatusCard(status: ScanStatus) {
         is ScanStatus.OtherFlat -> Triple(Icons.Outlined.WarningAmber, ResultColors.Uncertain, stringResource(R.string.scan_other_flat, status.flatId))
         is ScanStatus.UnknownRoom -> Triple(Icons.Outlined.WarningAmber, ResultColors.Uncertain, stringResource(R.string.scan_unknown_room, status.roomCode))
         ScanStatus.NotATag -> Triple(Icons.Outlined.WarningAmber, ResultColors.Uncertain, stringResource(R.string.scan_not_a_tag))
+        ScanStatus.OffCentre -> Triple(Icons.Outlined.Info, colors.onSurfaceVariant, stringResource(R.string.scan_off_centre))
     }
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(accent.copy(alpha = 0.12f)).padding(16.dp),

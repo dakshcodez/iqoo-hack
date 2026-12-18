@@ -96,7 +96,20 @@ object QrCodes {
         width: Int,
         height: Int,
         options: QrDecodeOptions = QrDecodeOptions.DEFAULT,
-    ): String? {
+    ): String? = decodeAimed(luminance, rowStride, width, height, options).payload
+
+    /**
+     * [decode], and also whether a room tag was in view but outside the aim zone, so the scan
+     * screen can ask the user to centre it instead of showing nothing.
+     */
+    fun decodeAimed(
+        luminance: ByteArray,
+        rowStride: Int,
+        width: Int,
+        height: Int,
+        options: QrDecodeOptions = QrDecodeOptions.DEFAULT,
+    ): QrRead {
+        var offCentreTag = false
         val hints = if (options.tryHarder) hardHints else fastHints
         val maxDist = if (options.aimRadius > 0f) options.aimRadius * minOf(width, height) else Float.MAX_VALUE
         var other: String? = null
@@ -116,6 +129,7 @@ object QrCodes {
                 val dx = (pts.map { it.x }.average().toFloat() - cx) * toFrame
                 val dy = (pts.map { it.y }.average().toFloat() - cy) * toFrame
                 val dist = kotlin.math.sqrt(dx * dx + dy * dy)
+                if (dist > maxDist && TagCodec.decode(r.text) != null) offCentreTag = true
                 if (dist > maxDist) null else r.text to dist
             }
             val tag = inView.filter { TagCodec.decode(it.first) != null }.minByOrNull { it.second }
@@ -124,24 +138,24 @@ object QrCodes {
         }
 
         val full = PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false)
-        pass(full)?.let { return it }
-        if (options.globalHistogramFallback) pass(full, global = true)?.let { return it }
-        if (options.invertedRetry) pass(full.invert())?.let { return it }
+        pass(full)?.let { return QrRead(it, false) }
+        if (options.globalHistogramFallback) pass(full, global = true)?.let { return QrRead(it, false) }
+        if (options.invertedRetry) pass(full.invert())?.let { return QrRead(it, false) }
         if (options.rotatedRetry) {
             val w = (width * options.rotatedRegion).toInt().coerceIn(2, width)
             val h = (height * options.rotatedRegion).toInt().coerceIn(2, height)
-            pass(rotated45(luminance, rowStride, (width - w) / 2, (height - h) / 2, w, h))?.let { return it }
+            pass(rotated45(luminance, rowStride, (width - w) / 2, (height - h) / 2, w, h))?.let { return QrRead(it, false) }
         }
         if (options.centreCropRetry) {
             val w = width * 3 / 5
             val h = height * 3 / 5
             val crop = PlanarYUVLuminanceSource(luminance, rowStride, height, (width - w) / 2, (height - h) / 2, w, h, false)
-            pass(crop)?.let { return it }
+            pass(crop)?.let { return QrRead(it, false) }
         }
         if (options.downscaleRetry && width >= 160 && height >= 120) {
-            pass(halfSize(luminance, rowStride, width, height), toFrame = 2f)?.let { return it }
+            pass(halfSize(luminance, rowStride, width, height), toFrame = 2f)?.let { return QrRead(it, false) }
         }
-        return other
+        return QrRead(other, offCentreTag && other == null)
     }
 
     private fun read(bitmap: BinaryBitmap, hints: Map<DecodeHintType, Any>, all: Boolean): List<Result> {
@@ -229,3 +243,6 @@ object RoomTagResolver {
         return TagMatch.Room(room)
     }
 }
+
+/** One frame's decode: the payload, if any, and whether a room tag was seen outside the aim zone. */
+data class QrRead(val payload: String?, val offCentreTag: Boolean)

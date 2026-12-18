@@ -8,7 +8,9 @@ package com.gharparakh.roomtag
  *
  * Pure logic with the clock passed in, so it is unit-tested on the JVM.
  */
-class StableReads(private val needed: Int = 2, private val maxGapMs: Long = 1_000) {
+// 2 s, not 1 s: in dim light or on a slow phone, successful decodes can land more than a second
+// apart, and a run that keeps restarting would never switch rooms.
+class StableReads(private val needed: Int = 2, private val maxGapMs: Long = 2_000) {
     init {
         require(needed >= 1)
     }
