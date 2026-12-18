@@ -80,7 +80,7 @@ class VisionSettings {
 /**
  * CameraX analyzer for VisionInspect (ARCHITECTURE.md 5.3). Runs on the single analysis executor
  * with STRATEGY_KEEP_ONLY_LATEST, so a slow frame never queues more work. Per frame: upright
- * bitmap, blur check, surface classifier (ok / crack / damp) over a tile grid, temporal smoothing.
+ * bitmap, blur check, surface classifier (ok / crack / damp / flaking) over a tile grid, temporal smoothing.
  * Damp tiles are shown as "possible damp", never as a diagnosis. Without a model file, or with
  * an older crack-only model, it runs the damp heuristic instead and reports what it used.
  */

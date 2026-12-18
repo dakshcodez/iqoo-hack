@@ -40,7 +40,7 @@ class CrackClassifier private constructor(
     /** Native time of the last inference, as LiteRT reports it. */
     val lastInferenceMs: Double get() = model.lastNativeInferenceDurationNanoseconds / 1e6
 
-    /** True when the model also scores damp (3-class model). Known after the first [scores] call. */
+    /** True when the model also scores damp (3- or 4-class model). Known after the first [scores] call. */
     var hasDamp: Boolean = false
         private set
 
@@ -144,5 +144,5 @@ class CrackClassifier private constructor(
     }
 }
 
-/** Softmax scores of one patch. They sum to 1 for the 3-class model. */
+/** Softmax scores of one patch. They sum to 1 for the 3- and 4-class models. */
 data class PatchScores(val ok: Float, val crack: Float, val damp: Float, val flaking: Float = 0f)
