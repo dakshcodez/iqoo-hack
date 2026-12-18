@@ -328,6 +328,9 @@
     <string name="hub_floor_plan_desc">See where each finding is, room by room</string>
     <string name="plan_open_hint">Each numbered pin is a finding. Tap a pin to open it.</string>
     <string name="plan_place_hint">Tap where the %1$s is in %2$s.</string>
+    <string name="plan_view_3d">3D view</string>
+    <string name="plan_view_2d">2D plan</string>
+    <string name="plan_3d_hint">Drag to turn, pinch to zoom, double-tap to reset. Each light is a finding: tap it to open. Schematic, not to scale.</string>
     <string name="plan_done">Done</string>
     <plurals name="plan_unplaced">
         <item quantity="one">%1$d hollow pin only shows the room. Open the finding and tap \"Place on floor plan\" to pin it.</item>

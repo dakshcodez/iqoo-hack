@@ -17,6 +17,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -171,7 +181,32 @@ fun FloorPlanScreen(
             if (state.rooms.isEmpty()) {
                 if (state.loaded) Text(stringResource(R.string.plan_no_rooms))
             } else {
-                PlanCanvas(
+                // Placing a pin needs the exact top-down plan; otherwise the 3D view is the default.
+                var show3d by rememberSaveable { mutableStateOf(true) }
+                if (placing == null) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(selected = show3d, onClick = { show3d = true }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.heightIn(min = 56.dp)) {
+                            Text(stringResource(R.string.plan_view_3d))
+                        }
+                        SegmentedButton(selected = !show3d, onClick = { show3d = false }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.heightIn(min = 56.dp)) {
+                            Text(stringResource(R.string.plan_view_2d))
+                        }
+                    }
+                }
+                if (show3d && placing == null) {
+                    Plan3DView(
+                        model = Plan3DModel(
+                            roomNames = state.rooms.map { it.name },
+                            roomHasFindings = state.rooms.map { r -> state.findings.any { it.roomId == r.id } },
+                            pins = state.pins,
+                            pinColors = state.pins.map { p -> PlanLayout.colorFor(state.findings[p.number - 1].type.name) },
+                        ),
+                        aspect = PlanLayout.aspect(state.rooms.size),
+                        onPinTap = { n -> state.findings.getOrNull(n - 1)?.let { onOpenFinding(it.id) } },
+                        modifier = Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)),
+                    )
+                    Text(stringResource(R.string.plan_3d_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else PlanCanvas(
                     state = state,
                     highlightRoom = placingRoom?.let { r -> state.rooms.indexOf(r) },
                     highlightFinding = placing?.id,
