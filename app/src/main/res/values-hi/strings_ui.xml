@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="room_status_none">अभी कुछ दर्ज नहीं</string>
+    <string name="room_status_review">जाँच करें</string>
+    <string name="review_by_severity">गंभीरता के अनुसार</string>
+    <string name="severity_unset_short">तय नहीं</string>
+    <string name="vision_in_view">अभी दिख रहा है</string>
+</resources>

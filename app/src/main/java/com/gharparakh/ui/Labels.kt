@@ -8,7 +8,7 @@ import androidx.compose.material.icons.outlined.Bed
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.FormatPaint
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Kitchen
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Straighten
@@ -52,5 +52,5 @@ fun roomIcon(code: String): ImageVector = when {
     code.startsWith("BR") -> Icons.Outlined.Bed
     code.startsWith("BA") && !code.startsWith("BAL") -> Icons.Outlined.Bathtub
     code.startsWith("BAL") -> Icons.Outlined.Balcony
-    else -> Icons.Outlined.MeetingRoom
+    else -> Icons.Outlined.Home
 }
