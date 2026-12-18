@@ -152,8 +152,14 @@ class TapPipeline(
          */
         const val LIVE_MIN_PEAK_DBFS = -40.0
 
-        /** UNVERIFIED on recorded knocks; see [minPeakOverFloorDb]. */
-        const val LIVE_MIN_PEAK_OVER_FLOOR_DB = 30.0
+        /**
+         * UNVERIFIED on recorded knocks; see [minPeakOverFloorDb]. 30 dB rejected a clean synthetic
+         * knock peaking at -26 dBFS over a -55 dBFS floor, and on a noisy site (a -36 dBFS floor) it
+         * would need a knock near clipping. At 20 dB this rule only stops sounds barely above the
+         * room; short noise bursts can still pass, so the start-up hold, the haptic mute and the
+         * knock-shape gate carry the "nobody knocking" case (docs/validation.md, 2026-12-18).
+         */
+        const val LIVE_MIN_PEAK_OVER_FLOOR_DB = 20.0
     }
 
     fun reset() {

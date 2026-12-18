@@ -146,12 +146,23 @@ class OnsetDetectorTest {
         assertTrue(detectAll(signal).isEmpty())
     }
 
-    /** iQOO Z10 capture start: ~285 ms of digital zeros, then live noise that begins with a pop. */
-    private fun startUp(): FloatArray {
+    /**
+     * Capture start as described for the iQOO Z10: digital zeros, then live noise with a settling
+     * pop [popAtMs] after the first live sample (after the detector's 100 ms warm-up, so only the
+     * start-up hold can stop it).
+     */
+    private fun startUp(popAtMs: Double = 300.0): FloatArray {
         val zeros = FloatArray((sr * 0.285).toInt())
         val live = Synth.noise(sr, 2.5, 0.0006)
-        for (i in 0 until 480) live[i] += (0.05 * kotlin.math.exp(-i / 120.0)).toFloat()
+        val at = (sr * popAtMs / 1000).toInt()
+        for (i in 0 until 480) live[at + i] += (0.05 * kotlin.math.exp(-i / 120.0)).toFloat()
         return zeros + live
+    }
+
+    @Test
+    fun captureStartPopFiresWithoutTheHold() {
+        // Guards the next test: without this, it would pass even if the hold did nothing.
+        assertEquals(1, detectAll(startUp(), config = OnsetConfig(sampleRate = sr, startupHoldMs = 0.0)).size)
     }
 
     @Test

@@ -144,15 +144,32 @@ class TapPipelineTest {
     ).let { p -> (signal.indices step 960).flatMap { p.process(signal, it, minOf(960, signal.size - it)) } }
 
     @Test
-    fun ambientBurstsNeverGetASolidOrHollowVerdictInTheApp() {
-        // Noise at -55 dBFS RMS with short bursts 12 dB above it: sharp enough to fire the onset
-        // detector, but far too quiet over the floor to be a knock.
+    fun steadyRoomNoiseNeverFiresInTheApp() {
+        // Noise at -55 dBFS RMS for 6 s, nobody knocking: no event at all, so no verdict.
+        assertTrue(live(Synth.noise(sr, 6.0, 0.0018)).isEmpty())
+    }
+
+    @Test
+    fun slowThumpsAreFoundButNeverGetAVerdictInTheApp() {
+        // Handling thumps loud enough to fire the onset detector; the knock gate must reject them.
         val signal = Synth.noise(sr, 6.0, 0.0018)
-        val burst = Synth.noise(sr, 0.02, 0.0072, seed = 7)
-        for (k in 0 until 5) Synth.mix(signal, burst, sr * (k + 1))
+        for (k in 0 until 5) Synth.mix(signal, handlingNoise(30.0, amplitude = 0.05), sr * (k + 1))
         val events = live(signal)
+        assertTrue("no events: the test would pass without exercising the gate", events.isNotEmpty())
         assertTrue("verdicts ${events.map { it.tap.verdict }}", events.all { it.notKnock && it.tap.verdict == TapVerdict.UNCERTAIN })
-        assertTrue(events.all { it.spot.verdict == TapVerdict.UNCERTAIN || it.spot.tapCount == 0 })
+        assertTrue(events.all { it.spot.verdict == TapVerdict.UNCERTAIN })
+    }
+
+    @Test
+    fun aKnockTwentyNineDbOverTheFloorGetsAVerdictInTheApp() {
+        // A 2 kHz knock peaking at -26 dBFS over a -55 dBFS floor. The 30 dB floor rule called this
+        // "not a knock"; real knocks in a noisy flat sit in this range.
+        val signal = Synth.noise(sr, 4.0, 0.0018)
+        Synth.mix(signal, Synth.tap(sr, 2000.0, 8.0, amplitude = 0.05), sr * 2)
+        val events = live(signal)
+        assertEquals(1, events.size)
+        assertTrue(!events.single().notKnock)
+        assertTrue(events.single().tap.verdict != TapVerdict.UNCERTAIN)
     }
 
     @Test
