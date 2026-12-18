@@ -11,9 +11,10 @@ Steps:
   3. dataset.py: one feature row per tap; clipped taps and handling noise are dropped as in the app.
   4. train.py --split loso: leave-one-spot-out evaluation of the default rule, the fitted rule and
      the logistic model, and final files fitted on all taps.
-  5. Copies the fitted rule to app/src/main/assets/models/tap-rule.txt. The logistic model is
-     copied only if it did at least as well as the fitted rule on held-out spots (--install auto);
-     otherwise any older tap-logreg.txt is removed, because the app prefers it over the rule.
+  5. Copies the fitted rule to app/src/main/assets/models/tap-rule.txt. The better of the two
+     logistic models (physics features only, or all features) is copied as tap-logreg.txt only if
+     it did at least as well as the fitted rule on held-out spots (--install auto); otherwise any
+     older tap-logreg.txt is removed, because the app prefers it over the rule.
 
 Rebuild and install the APK afterwards, and copy report.md into docs/validation.md with the
 recording conditions. Use --from-dir to skip adb and fit a folder already on the laptop, and
@@ -130,14 +131,16 @@ def install(model_dir: Path, mode: str) -> None:
         print(f"installed {ASSETS / 'tap-rule.txt'}")
     else:
         print("rule calibration failed (longer decay did not mean hollow on this data): tap-rule.txt NOT installed")
-    logreg_ok = mode == "both" or (mode == "auto" and acc["logreg"] >= acc["rule-calibrated"])
+    # The physics-only model wins ties: fewer weights to get wrong on spots it has not seen.
+    best = "logreg-physics" if acc.get("logreg-physics", -1.0) >= acc["logreg"] else "logreg"
+    logreg_ok = mode == "both" or (mode == "auto" and acc[best] >= acc["rule-calibrated"])
     target = ASSETS / "tap-logreg.txt"
     if logreg_ok:
-        shutil.copyfile(model_dir / "tap-logreg.txt", target)
-        print(f"installed {target}")
+        shutil.copyfile(model_dir / f"tap-{best}.txt", target)
+        print(f"installed {target} ({best})")
     else:
         why = "--install rule" if mode == "rule" else \
-            f"logreg {acc['logreg']:.3f} < fitted rule {acc['rule-calibrated']:.3f} on held-out spots"
+            f"{best} {acc[best]:.3f} < fitted rule {acc['rule-calibrated']:.3f} on held-out spots"
         print(f"logistic model NOT installed ({why})")
         if target.exists():
             target.unlink()
