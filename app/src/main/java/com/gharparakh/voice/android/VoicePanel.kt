@@ -300,6 +300,14 @@ private fun NoticeText(n: VoiceNotice) {
 }
 
 @Composable
+private fun importProblemText(f: LlmStatus.ImportFailed): String = when (f.problem) {
+    ImportProblem.NO_STORAGE -> stringResource(R.string.voice_llm_import_no_storage)
+    ImportProblem.NO_SPACE -> stringResource(R.string.voice_llm_import_no_space)
+    ImportProblem.WRONG_FILE -> stringResource(R.string.voice_llm_import_wrong_file)
+    ImportProblem.COPY -> stringResource(R.string.voice_llm_import_copy_failed, f.detail ?: "?")
+}
+
+@Composable
 private fun LlmSection(state: VoiceUiState, vm: VoiceViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(stringResource(R.string.voice_llm_switch), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -313,13 +321,14 @@ private fun LlmSection(state: VoiceUiState, vm: VoiceViewModel) {
         is LlmStatus.HashMismatch -> Text(stringResource(R.string.voice_llm_mismatch), style = small, color = MaterialTheme.colorScheme.error)
         is LlmStatus.Failed -> Text(stringResource(R.string.voice_llm_failed, l.message), style = small, color = MaterialTheme.colorScheme.error)
         is LlmStatus.Importing -> Text(stringResource(R.string.voice_llm_importing, l.percent), style = small)
+        is LlmStatus.ImportFailed -> Text(importProblemText(l), style = small, color = MaterialTheme.colorScheme.error)
         is LlmStatus.Ready -> {
             val loaded = l.loadMs?.let { " · " + stringResource(R.string.voice_llm_loaded, it) }.orEmpty()
             Text(stringResource(R.string.voice_llm_ready, state.llmLabel.orEmpty()) + loaded, style = small)
         }
     }
     val l = state.llm
-    if (l is LlmStatus.Missing || l is LlmStatus.HashMismatch || l is LlmStatus.Failed) {
+    if (l is LlmStatus.Missing || l is LlmStatus.HashMismatch || l is LlmStatus.Failed || l is LlmStatus.ImportFailed) {
         Text(stringResource(R.string.voice_llm_import_hint, VoiceLlmModel.FILE_NAME), style = small)
         BigButton(stringResource(R.string.voice_llm_import), { pickPack.launch(arrayOf("*/*")) }, primary = false)
     }

@@ -83,4 +83,8 @@
     <string name="voice_llm_importing">Copying the model file… %1$d%%</string>
     <string name="voice_llm_import">Import model file</string>
     <string name="voice_llm_import_hint">Or download %1$s from huggingface.co/litert-community/Qwen3-0.6B on this phone (about 340 MB, one time), then import it here. The app checks the file before using it.</string>
+    <string name="voice_llm_import_no_storage">The phone\'s app storage is not available, so the model file could not be copied.</string>
+    <string name="voice_llm_import_no_space">Not enough free space on the phone to copy the model file (about 340 MB). Free some space and try again.</string>
+    <string name="voice_llm_import_wrong_file">The picked file is not the expected model: its SHA-256 check failed, so it was not kept.</string>
+    <string name="voice_llm_import_copy_failed">Could not copy the model file: %1$s</string>
 </resources>
