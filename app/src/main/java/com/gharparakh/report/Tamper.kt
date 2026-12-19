@@ -6,7 +6,24 @@ package com.gharparakh.report
  */
 object Tamper {
 
-    data class Edit(val reportBytes: ByteArray, val field: String, val before: Char, val after: Char)
+    /** [index] is the changed character's position in the decoded report text. */
+    data class Edit(val reportBytes: ByteArray, val field: String, val before: Char, val after: Char, val index: Int)
+
+    /** A few characters either side of the change, to show it in place. */
+    data class Snippet(val prefix: String, val before: Char, val after: Char, val suffix: String)
+
+    /** The changed character with up to [radius] characters of the edited text on each side, on one line. */
+    fun snippet(edit: Edit, radius: Int = 16): Snippet {
+        val text = edit.reportBytes.decodeToString()
+        val i = edit.index.coerceIn(0, (text.length - 1).coerceAtLeast(0))
+        fun flat(s: String) = s.replace(Regex("\\s+"), " ")
+        return Snippet(
+            prefix = flat(text.substring((i - radius).coerceAtLeast(0), i)),
+            before = edit.before,
+            after = edit.after,
+            suffix = flat(text.substring((i + 1).coerceAtMost(text.length), (i + 1 + radius).coerceAtMost(text.length))),
+        )
+    }
 
     /** Changes the first letter or digit of the flat label, or failing that, of the start time. */
     fun changeOneCharacter(reportBytes: ByteArray): Edit? {
@@ -19,7 +36,7 @@ object Tamper {
                 if (c.isLetterOrDigit() && c.code < 128) {
                     val replacement = bump(c)
                     val changed = StringBuilder(text).apply { setCharAt(i, replacement) }.toString()
-                    return Edit(changed.toByteArray(), field, c, replacement)
+                    return Edit(changed.toByteArray(), field, c, replacement, i)
                 }
                 i++
             }

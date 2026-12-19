@@ -177,6 +177,16 @@
     <string name="verify_tamper_note">Changed %1$s: \'%2$s\' to \'%3$s\'. Only this copy is edited; the file is untouched.</string>
     <string name="verify_restore">Restore original</string>
     <string name="verify_edited_badge">Edited copy</string>
+    <string name="sign_sealed_in">Sealed with a key held in %1$s</string>
+    <string name="verify_hash_heading">Hash check</string>
+    <string name="verify_hash_signed">Hash sealed in the signature</string>
+    <string name="verify_hash_now">Hash of this copy</string>
+    <string name="verify_hash_match">Identical. Not one byte of the report has changed since it was signed.</string>
+    <plurals name="verify_hash_mismatch">
+        <item quantity="one">%1$d of 16 groups differs. Changing even one character gives a completely different hash.</item>
+        <item quantity="other">%1$d of 16 groups differ. Changing even one character gives a completely different hash.</item>
+    </plurals>
+    <string name="verify_tamper_diff">The one character that changed</string>
 
     <!-- Room tags -->
     <string name="scan_hint">Hold the QR code on the room\'s door frame inside the corner marks, or pick the room below.</string>

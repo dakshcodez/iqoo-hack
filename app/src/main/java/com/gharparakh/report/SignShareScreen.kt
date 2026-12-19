@@ -7,7 +7,6 @@ import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -83,6 +82,10 @@ data class SignUiState(
     val done: SignDone? = null,
     val error: String? = null,
     val pdf: PdfState = PdfState.Idle,
+    /** SHA-256 of report.json during signing, shown as it is computed. */
+    val hash: String? = null,
+    /** Signed in this visit and the seal has not played yet. */
+    val sealPending: Boolean = false,
 )
 
 /** Making the PDF copy for sharing. [Ready] is consumed once by the screen, which opens the share sheet. */
@@ -137,6 +140,8 @@ class SignShareViewModel(
 
     fun pdfShared() = _state.update { it.copy(pdf = PdfState.Idle) }
 
+    fun sealShown() = _state.update { it.copy(sealPending = false) }
+
     /** The user may add a fingerprint in Settings and come back, so this is re-read on resume. */
     fun refreshAvailability(availability: SigningAvailability) {
         _state.update { it.copy(availability = availability) }
@@ -144,12 +149,17 @@ class SignShareViewModel(
 
     fun sign(unlock: suspend (Signature) -> AuthOutcome) {
         if (_state.value.step != null) return
-        _state.update { it.copy(error = null) }
+        _state.update { it.copy(error = null, hash = null) }
         viewModelScope.launch {
-            val outcome = reports.sign(inspectionId, onStep = { step -> _state.update { it.copy(step = step) } }, unlock = unlock)
+            val outcome = reports.sign(
+                inspectionId,
+                onStep = { step -> _state.update { it.copy(step = step) } },
+                unlock = unlock,
+                onHash = { hash -> _state.update { it.copy(hash = hash) } },
+            )
             _state.update {
                 when (outcome) {
-                    is SignOutcome.Signed -> it.copy(step = null, done = SignDone(outcome.report, outcome.bundle))
+                    is SignOutcome.Signed -> it.copy(step = null, done = SignDone(outcome.report, outcome.bundle), sealPending = true)
                     SignOutcome.Cancelled -> it.copy(step = null)
                     is SignOutcome.Failed -> it.copy(step = null, error = outcome.message)
                 }
@@ -225,13 +235,13 @@ fun SignShareScreen(inspectionId: String, onBack: () -> Unit, onVerify: (uri: St
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (done != null) {
-                DoneCard(state.summary?.flatLabel.orEmpty(), done)
+                DoneCard(state.summary?.flatLabel.orEmpty(), done, animate = state.sealPending, onSealShown = vm::sealShown)
                 (state.pdf as? PdfState.Failed)?.let {
                     NoticeCard(Icons.Outlined.ErrorOutline, stringResource(R.string.pdf_failed, it.message), ResultColors.Defect)
                 }
             } else {
                 state.summary?.let { ReadyCard(it) }
-                state.step?.let { StepCard(it) }
+                state.step?.let { SigningProgress(it, state.hash) }
                 state.error?.let { NoticeCard(Icons.Outlined.ErrorOutline, stringResource(R.string.sign_failed) + ". " + it, ResultColors.Defect) }
                 if (!ready) {
                     val reason = when (state.availability) {
@@ -285,24 +295,6 @@ private fun HeroStat(value: String, label: String) {
 }
 
 @Composable
-private fun StepCard(step: SignStep) {
-    val text = when (step) {
-        SignStep.BUILDING -> R.string.sign_step_building
-        SignStep.CREATING_KEY -> R.string.sign_step_key
-        SignStep.WAITING_FOR_USER -> R.string.sign_step_user
-        SignStep.WRITING -> R.string.sign_step_writing
-    }
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        Spacer(Modifier.width(14.dp))
-        Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
-}
-
-@Composable
 private fun HowRow(icon: ImageVector, text: String) {
     val colors = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.Top) {
@@ -325,25 +317,38 @@ fun NoticeCard(icon: ImageVector, text: String, accent: Color) {
 }
 
 @Composable
-private fun DoneCard(flatLabel: String, done: SignDone) {
+private fun DoneCard(flatLabel: String, done: SignDone, animate: Boolean, onSealShown: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(ResultColors.Ok.copy(alpha = 0.14f)).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.size(64.dp).clip(MaterialTheme.shapes.extraLarge).background(ResultColors.Ok), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(Icons.Outlined.CheckCircle, null, tint = Color.White, modifier = Modifier.size(36.dp))
-            }
+            SealStamp(
+                animate = animate,
+                onLanded = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onSealShown()
+                },
+            )
             Text(stringResource(R.string.sign_done_title), style = MaterialTheme.typography.headlineSmall)
             Text(flatLabel, style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant)
+            Text(
+                stringResource(R.string.sign_sealed_in, stringResource(securityLevelLabel(done.report.keySecurityLevel))),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ResultColors.Ok,
+            )
         }
         Text(stringResource(R.string.sign_done_body), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.sign_detail_hash) + " · SHA-256", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            HashText(done.report.payloadSha256, animate = animate, durationMs = 1400)
+        }
         DetailRow(stringResource(R.string.sign_detail_time), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(done.report.signedAt)))
         DetailRow(stringResource(R.string.sign_detail_key), stringResource(securityLevelLabel(done.report.keySecurityLevel)))
-        DetailRow(stringResource(R.string.sign_detail_hash), shortHash(done.report.payloadSha256), mono = true)
         DetailRow(stringResource(R.string.sign_detail_file), "${done.file.name} · ${Formatter.formatShortFileSize(context, done.file.length())}")
     }
 }
