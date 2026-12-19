@@ -82,4 +82,8 @@
     <string name="voice_llm_importing">मॉडल फ़ाइल कॉपी हो रही है… %1$d%%</string>
     <string name="voice_llm_import">मॉडल फ़ाइल इम्पोर्ट करें</string>
     <string name="voice_llm_import_hint">या इसी फ़ोन पर huggingface.co/litert-community/Qwen3-0.6B से %1$s डाउनलोड करें (लगभग 340 MB, एक बार), फिर यहाँ इम्पोर्ट करें। ऐप इस्तेमाल से पहले फ़ाइल जाँचता है।</string>
+    <string name="voice_llm_import_no_storage">फ़ोन पर ऐप की स्टोरेज उपलब्ध नहीं है, इसलिए मॉडल फ़ाइल कॉपी नहीं हो सकी।</string>
+    <string name="voice_llm_import_no_space">मॉडल फ़ाइल (लगभग 340 MB) कॉपी करने के लिए फ़ोन में पर्याप्त जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें।</string>
+    <string name="voice_llm_import_wrong_file">चुनी गई फ़ाइल अपेक्षित मॉडल नहीं है: उसकी SHA-256 जांच फ़ेल हुई, इसलिए उसे रखा नहीं गया।</string>
+    <string name="voice_llm_import_copy_failed">मॉडल फ़ाइल कॉपी नहीं हो सकी: %1$s</string>
 </resources>

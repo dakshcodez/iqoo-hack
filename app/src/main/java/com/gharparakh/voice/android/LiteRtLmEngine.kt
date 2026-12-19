@@ -79,6 +79,12 @@ object ModelPackChecker {
         verified = key
         return ModelPackStatus.Ready(file, ms)
     }
+
+    /** Records [file] as checked, for a pack whose bytes were just hashed during an in-app import. */
+    @Synchronized
+    fun markVerified(file: File) {
+        verified = Triple(file.absolutePath, file.length(), file.lastModified())
+    }
 }
 
 /**
