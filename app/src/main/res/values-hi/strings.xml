@@ -177,6 +177,16 @@
     <string name="verify_tamper_note">%1$s में \'%2$s\' को \'%3$s\' किया। सिर्फ़ यह कॉपी बदली है; फ़ाइल वैसी ही है।</string>
     <string name="verify_restore">मूल वापस लाएँ</string>
     <string name="verify_edited_badge">बदली हुई कॉपी</string>
+    <string name="sign_sealed_in">%1$s में रखी कुंजी से सील किया गया</string>
+    <string name="verify_hash_heading">हैश जाँच</string>
+    <string name="verify_hash_signed">हस्ताक्षर में सील हैश</string>
+    <string name="verify_hash_now">इस कॉपी का हैश</string>
+    <string name="verify_hash_match">दोनों एक जैसे हैं। हस्ताक्षर के बाद रिपोर्ट का एक भी बाइट नहीं बदला।</string>
+    <plurals name="verify_hash_mismatch">
+        <item quantity="one">16 में से %1$d समूह अलग है। एक अक्षर बदलने पर भी हैश पूरी तरह बदल जाता है।</item>
+        <item quantity="other">16 में से %1$d समूह अलग हैं। एक अक्षर बदलने पर भी हैश पूरी तरह बदल जाता है।</item>
+    </plurals>
+    <string name="verify_tamper_diff">जो एक अक्षर बदला गया</string>
 
     <!-- Room tags -->
     <string name="scan_hint">कमरे के दरवाज़े की चौखट पर लगा QR कोड कोनों के निशानों के बीच रखें, या नीचे से कमरा चुनें।</string>

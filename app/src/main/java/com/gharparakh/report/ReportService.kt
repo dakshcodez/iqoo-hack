@@ -64,6 +64,8 @@ class ReportService(
         inspectionId: String,
         onStep: (SignStep) -> Unit,
         unlock: suspend (Signature) -> AuthOutcome,
+        /** The SHA-256 of the exact report.json bytes about to be signed, as soon as it is known. */
+        onHash: (String) -> Unit = {},
     ): SignOutcome {
         val signer = ReportSigner(context)
         val alias = "report-$inspectionId-${System.currentTimeMillis()}"
@@ -87,6 +89,7 @@ class ReportService(
             }
             val payloadHash = MessageDigest.getInstance("SHA-256").digest(reportBytes)
             val payloadHex = Hashing.sha256Hex(reportBytes)
+            onHash(payloadHex)
 
             // 2. A fresh hardware key, attested with this report's hash as the challenge.
             onStep(SignStep.CREATING_KEY)

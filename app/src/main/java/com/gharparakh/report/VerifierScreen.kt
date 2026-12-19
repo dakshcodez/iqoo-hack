@@ -7,6 +7,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +46,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -55,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.R
 import com.gharparakh.data.FindingType
+import com.gharparakh.data.Hashing
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.BigButton
@@ -94,6 +103,8 @@ data class VerifierUiState(
     /** Where the file came from, so the PDF copy can be made from it again. */
     val uri: Uri? = null,
     val pdf: PdfState = PdfState.Idle,
+    /** SHA-256 of the report.json now being checked: the file's, or the tamper test's edited copy's. */
+    val currentHash: String? = null,
 ) {
     val currentReportBytes: ByteArray? get() = tamper?.reportBytes ?: original?.reportBytes
 }
@@ -117,7 +128,15 @@ class VerifierViewModel(private val context: Context, initialUri: String?) : Vie
                 }
             }
             _state.value = loaded.fold(
-                onSuccess = { (name, contents, result) -> VerifierUiState(fileName = name, original = contents, result = result, uri = uri) },
+                onSuccess = { (name, contents, result) ->
+                    VerifierUiState(
+                        fileName = name,
+                        original = contents,
+                        result = result,
+                        uri = uri,
+                        currentHash = contents.reportBytes?.let(Hashing::sha256Hex),
+                    )
+                },
                 onFailure = { VerifierUiState(error = it.message ?: it.javaClass.simpleName) },
             )
         }
@@ -128,12 +147,14 @@ class VerifierViewModel(private val context: Context, initialUri: String?) : Vie
         val original = _state.value.original ?: return
         val edit = Tamper.changeOneCharacter(original.reportBytes ?: return) ?: return
         val result = ReportVerifier.verify(original.copy(reportBytes = edit.reportBytes))
-        _state.update { it.copy(tamper = edit, result = result, showRaw = true) }
+        _state.update { it.copy(tamper = edit, result = result, showRaw = true, currentHash = Hashing.sha256Hex(edit.reportBytes)) }
     }
 
     fun restore() {
         val original = _state.value.original ?: return
-        _state.update { it.copy(tamper = null, result = ReportVerifier.verify(original)) }
+        _state.update {
+            it.copy(tamper = null, result = ReportVerifier.verify(original), currentHash = original.reportBytes?.let(Hashing::sha256Hex))
+        }
     }
 
     fun toggleRaw() = _state.update { it.copy(showRaw = !it.showRaw) }
@@ -253,6 +274,12 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
             stringResource(R.string.verify_tamper_note, it.field, it.before.toString(), it.after.toString()),
             ResultColors.Uncertain,
         )
+        TamperDiff(Tamper.snippet(it))
+    }
+    val signedHash = signature?.payloadSha256
+    val currentHash = state.currentHash
+    if (signedHash != null && currentHash != null) {
+        HashCompare(signedHash, currentHash, animationKey = state.tamper?.index ?: -1)
     }
 
     SectionHeader(stringResource(R.string.verify_checks))
@@ -357,10 +384,36 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
 @Composable
 private fun Verdict(result: VerificationResult, edited: Boolean) {
     val valid = result.valid
-    val accent = if (valid) ResultColors.Ok else ResultColors.Defect
+    val accent by animateColorAsState(if (valid) ResultColors.Ok else ResultColors.Defect, tween(350), label = "verdict")
     val failure = result.firstFailure
+    // The tamper test's failure shakes the banner once, with a reject buzz, so it reads on camera.
+    val shake = remember { Animatable(0f) }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(valid, edited) {
+        if (edited && !valid) {
+            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            shake.animateTo(
+                0f,
+                keyframes {
+                    durationMillis = 480
+                    -22f at 60
+                    18f at 130
+                    -14f at 200
+                    10f at 270
+                    -5f at 340
+                },
+            )
+        } else if (valid) {
+            shake.snapTo(0f)
+        }
+    }
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(accent).padding(20.dp),
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { translationX = shake.value.dp.toPx() }
+            .clip(MaterialTheme.shapes.large)
+            .background(accent)
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
