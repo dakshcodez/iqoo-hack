@@ -68,6 +68,7 @@ data class TapUiState(
     val lastClipped: Boolean = false,
     /** The last sound rose too slowly to be a knock (handling noise?) and was not counted. */
     val lastNotKnock: Boolean = false,
+    val lastTooQuiet: Boolean = false,
     val spot: TapResult? = null,
     val tapsThisSession: Int = 0,
     val modelName: String = "",
@@ -179,7 +180,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 running = true, capture = info, modelName = classifier.modelName, modelVersion = classifier.modelVersion,
-                error = null, spot = null, lastTap = null, lastClipped = false, lastNotKnock = false, saveOutcome = null,
+                error = null, spot = null, lastTap = null, lastClipped = false, lastNotKnock = false, lastTooQuiet = false, saveOutcome = null,
             )
         }
         viewModelScope.launch(Dispatchers.Default) {
@@ -232,10 +233,10 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
             val rejected = e.clipped || e.notKnock
             Log.i(
                 LOG_TAG,
-                "tap event: at %.0f ms, peak %.1f dBFS, rise %.1f ms, floor %.1f dBFS, clipped=%b notKnock=%b, tap %s %.2f, spot %s".format(
+                "tap event: at %.0f ms, peak %.1f dBFS, rise %.1f ms, floor %.1f dBFS, clipped=%b notKnock=%b tooQuiet=%b, tap %s %.2f, spot %s".format(
                     e.window.onsetIndex * 1000.0 / sampleRate, TapKnockGate.peakDbfs(e.window.afterOnset()),
                     TapKnockGate.riseMs(e.window.afterOnset(), sampleRate), det.noiseFloorDbfs,
-                    e.clipped, e.notKnock, e.tap.verdict, e.tap.confidence, e.spot.verdict,
+                    e.clipped, e.notKnock, e.tooQuiet, e.tap.verdict, e.tap.confidence, e.spot.verdict,
                 ),
             )
             spectrogram.markTap()
@@ -269,6 +270,7 @@ class TapViewModel(app: Application) : AndroidViewModel(app) {
                     lastTap = latest.tap,
                     lastClipped = latest.clipped,
                     lastNotKnock = latest.notKnock,
+                    lastTooQuiet = latest.tooQuiet,
                     spot = latest.spot,
                     saveOutcome = null,
                     tapsThisSession = st.tapsThisSession + events.size,

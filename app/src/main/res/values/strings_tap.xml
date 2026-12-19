@@ -44,4 +44,5 @@
     <string name="tap_not_knock">That did not sound like a knock (the sound rose slowly, like a hand moving on the phone), so it was not counted. Hold the phone still and knock once, sharply.</string>
     <string name="tap_inconsistent">The taps at this spot disagree (some sound hollow, some solid), so there is no verdict yet. Tap the same spot a few more times. If you moved, press New spot.</string>
     <string name="tap_noisy_room">The room is noisy in bursts (talking, traffic?). Knocks can be missed or miscounted; tap when it is quieter.</string>
+    <string name="tap_too_quiet">That knock was too soft to judge, so it was not counted. Knock a little harder with a coin, near the phone.</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Panorama
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Straighten
@@ -117,6 +118,7 @@ fun RoomHubScreen(
     onMeasure: (roomId: String) -> Unit,
     onVoice: (roomId: String) -> Unit,
     onLiveScan: (roomId: String) -> Unit,
+    onPhotoRoom: (roomId: String) -> Unit,
     onOpenFinding: (findingId: String) -> Unit,
     onFloorPlan: () -> Unit,
     onFinish: () -> Unit,
@@ -240,6 +242,17 @@ fun RoomHubScreen(
                             trailing = { Pill(stringResource(R.string.room3d_preview), colors.tertiaryContainer, colors.onTertiaryContainer) },
                         )
                     }
+                }
+                item {
+                    ListRowCard(
+                        stringResource(R.string.photo_room_open),
+                        stringResource(R.string.photo_room_open_desc),
+                        Icons.Outlined.Panorama,
+                        colors.onSurfaceVariant,
+                        colors.surfaceVariant,
+                        { onPhotoRoom(room.id) },
+                        Modifier.padding(horizontal = PagePadding),
+                    )
                 }
             }
 
