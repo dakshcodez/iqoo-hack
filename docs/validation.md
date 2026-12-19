@@ -245,6 +245,10 @@ Setup: `livescan/core` at 423733e. Read `build/outputs/mapping/release/usage.txt
 Result: before the fix, R8 had removed `SamplerConfig.getTopK/getTopP/getTemperature/getSeed` and `LiteRtLmJniException`, which `liblitertlm_jni.so` looks up by name, and the `LiteRtException(int, String)` constructor that `liblitert_jni.so` throws with. The LiteRT-LM rule was found and added on `main` at the same time; this check adds the LiteRT rule (`com.google.ai.edge.litert.**`) to `app/proguard-rules.pro`. After the fix, the LLM parser turned "kitchen wall has a crack" into a Crack finding for the Kitchen wall in the release build, the audit's crack model ran through CompiledModel on CPU, and no screen crashed.
 Notes / failures: LLM times on this emulator (load 242 s, parse 797 s) come from a 3 GB emulator that was swapping, not from a phone. The arm64 release APK, run on the emulator through ARM translation, crashed natively in `LiteRtCreateCompiledModel` during the audit; the x86_64 build of the same code did not, so this is put down to the translation layer. To confirm on the iQOO Z10 with the arm64 APK. Signing itself was not run: enrolling an emulator fingerprint through Settings stalled. To repeat on a phone: sign, then Verifier.
 
+### Build: release APK size with ARCore added, flag off (2026-12-19, dev laptop, Daksh)
+Setup: `./gradlew assembleRelease` (arm64-v8a, R8, room3d flag off) on `main` at dd0b1ce and on `final/room3d` (#39) with main merged in. Sizes from `ls -l`; native libraries from `unzip -l`.
+Result: 39,323,031 bytes on main, 40,011,445 bytes with #39: **688,414 bytes (0.66 MB) larger** even though the 3D capture is switched off. Of that, ARCore's native libraries are 168,872 bytes (`libarcore_sdk_c.so` 68,072, `libarcore_sdk_jni.so` 100,800); the rest is ARCore's Java classes and #39's own code and strings, which R8 keeps because the flag is read at run time. The Round 2 APK is therefore not byte-for-byte unchanged; no ARCore code runs while the flag is off. Not measured: installed size on a phone.
+
 ## About screen
 
 ### About screen: models list and privacy note (2026-12-17, Android emulator Medium_Phone_API_37.0, Daksh)

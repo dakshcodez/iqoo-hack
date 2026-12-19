@@ -122,6 +122,8 @@ fun RoomHubScreen(
     onOpenFinding: (findingId: String) -> Unit,
     onFloorPlan: () -> Unit,
     onFinish: () -> Unit,
+    /** Final-round 3D capture; null hides the entry (the feature flag is off). */
+    onRoom3d: ((roomId: String) -> Unit)? = null,
 ) {
     val vm = appViewModel(key = inspectionId) { RoomHubViewModel(inspectionId, it.inspections, it.findings) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -227,6 +229,20 @@ fun RoomHubScreen(
                     }
                 }
                 item { LiveScanTile({ onLiveScan(room.id) }, Modifier.padding(horizontal = PagePadding)) }
+                if (onRoom3d != null) {
+                    item {
+                        ListRowCard(
+                            stringResource(R.string.hub_room3d),
+                            stringResource(R.string.hub_room3d_desc),
+                            Icons.Outlined.ViewInAr,
+                            colors.onTertiaryContainer,
+                            colors.tertiaryContainer,
+                            { onRoom3d(room.id) },
+                            Modifier.padding(horizontal = PagePadding),
+                            trailing = { Pill(stringResource(R.string.room3d_preview), colors.tertiaryContainer, colors.onTertiaryContainer) },
+                        )
+                    }
+                }
                 item {
                     ListRowCard(
                         stringResource(R.string.photo_room_open),

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Final-round 3D room capture (room3d/). Hidden behind a feature flag in release builds. -->
+<resources>
+    <string name="hub_room3d">Capture room in 3D</string>
+    <string name="hub_room3d_desc">Preview for the Final: the room\'s shape, with findings pinned on its walls</string>
+    <string name="room3d_title">Room in 3D</string>
+    <string name="room3d_preview">Preview</string>
+
+    <string name="room3d_none">No shape captured for this room yet.</string>
+    <string name="room3d_capture_ar">Capture with AR</string>
+    <string name="room3d_enter_sizes">Enter sizes by hand</string>
+    <string name="room3d_recapture_ar">Capture again with AR</string>
+    <string name="room3d_delete">Delete room shape</string>
+    <string name="room3d_area">Area %1$s m²</string>
+    <string name="room3d_perimeter">Walls %1$s m</string>
+    <string name="room3d_height">Ceiling %1$s m</string>
+    <string name="room3d_source_ar">Measured with AR</string>
+    <string name="room3d_source_manual">Typed in</string>
+    <string name="room3d_estimate_note">Sizes are estimates: AR tracking can drift and a tape has its own error. Check one wall with a tape before relying on them.</string>
+    <string name="room3d_in_report">The shape and the pins go into the signed report.</string>
+    <string name="room3d_signed_readonly">This inspection is signed, so the room shape can no longer change.</string>
+    <string name="room3d_view_hint">Drag to turn, pinch to zoom, tap a pin to open it.</string>
+
+    <string name="room3d_ar_checking">Checking for ARCore…</string>
+    <string name="room3d_ar_unsupported">This phone does not support ARCore. Enter the sizes by hand.</string>
+    <string name="room3d_ar_declined">ARCore was not installed. Enter the sizes by hand, or try AR again.</string>
+    <string name="room3d_ar_failed">AR could not start (%1$s). Enter the sizes by hand.</string>
+    <string name="room3d_ar_notice">AR capture uses Google Play Services for AR (ARCore), provided by Google and subject to the Google Terms of Service (policies.google.com/terms) and the Google Privacy Policy (google.com/policies/privacy).</string>
+    <string name="room3d_camera_permission">AR capture needs the camera.</string>
+    <string name="room3d_grant">Allow camera</string>
+
+    <string name="room3d_step_floor">Move the phone slowly over the floor until it is found. Then tap each corner of the room in turn.</string>
+    <string name="room3d_step_ceiling">Aim at the line where a wall meets the ceiling and tap it, or type the height.</string>
+    <string name="room3d_step_pins">Pick a finding, then tap where it is on a wall.</string>
+    <string name="room3d_tracking_lost">Tracking lost. Move the phone slowly and point at surfaces with some texture.</string>
+    <string name="room3d_status">Surfaces found: %1$d · Corners: %2$d</string>
+    <string name="room3d_no_floor_hit">No floor found there yet. Move the phone slowly over the floor and tap again.</string>
+    <string name="room3d_no_wall_hit">That tap did not meet a wall of the traced room.</string>
+    <string name="room3d_undo">Undo corner</string>
+    <string name="room3d_close_room">Close the room</string>
+    <string name="room3d_ceiling_value">Ceiling height: %1$s m</string>
+    <string name="room3d_next">Next</string>
+    <string name="room3d_save">Save</string>
+    <string name="room3d_cancel">Cancel</string>
+    <string name="room3d_pin_placed">Pinned on wall %1$d</string>
+    <string name="room3d_no_findings">This room has no findings to pin.</string>
+
+    <string name="room3d_problem_few">A room needs at least three corners.</string>
+    <string name="room3d_problem_cross">The walls cross each other. Undo and tap the corners in order around the room.</string>
+    <string name="room3d_problem_small">That outline is too small for a room.</string>
+    <string name="room3d_problem_large">A wall is longer than 30 m. Undo the last corner.</string>
+    <string name="room3d_problem_ceiling">Ceiling height must be between 1.8 and 6 m.</string>
+
+    <string name="room3d_manual_title">Room size</string>
+    <string name="room3d_manual_hint">Measure wall to wall at floor level. The room is drawn as a rectangle.</string>
+    <string name="room3d_length">Length (m)</string>
+    <string name="room3d_width">Width (m)</string>
+    <string name="room3d_ceiling_field">Ceiling height (m)</string>
+    <string name="room3d_side_range">Between 1 and 15 m</string>
+    <string name="room3d_height_range">Between 1.8 and 6 m</string>
+
+    <string name="room3d_pins_heading">Pins</string>
+    <string name="room3d_pin_finding">Pin on a wall</string>
+    <string name="room3d_move_pin">Move pin</string>
+    <string name="room3d_unpinned">Not pinned</string>
+    <string name="room3d_pinned_at">Wall %1$d, %2$s m along, %3$s m up</string>
+    <string name="room3d_wall_n">Wall %1$d</string>
+    <string name="room3d_along">Along the wall: %1$s m</string>
+    <string name="room3d_pin_height">Height: %1$s m</string>
+    <string name="room3d_remove_pin">Remove pin</string>
+    <string name="room3d_place_pin">Place pin</string>
+    <string name="room3d_ar_unknown">Could not check ARCore on this phone (it may be offline). You can still try AR, or enter the sizes by hand.</string>
+    <string name="room3d_ar_needs_install">AR needs Google Play Services for AR. It installs once from the Play Store, so the phone must be online for that one step.</string>
+</resources>

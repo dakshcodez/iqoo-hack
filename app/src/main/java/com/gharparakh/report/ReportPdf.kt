@@ -239,7 +239,11 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
         p.canvas?.drawRect(p.left, p.y, p.left + p.width, p.y + 1.2f, rule)
         p.y += 8f
         p.paragraph(room.name, roomTitle, after = 1f)
-        p.paragraph("${room.code} · ${s(tag)} · ${s(R.string.stat_findings)} $count", small, after = 8f)
+        p.paragraph("${room.code} · ${s(tag)} · ${s(R.string.stat_findings)} $count", small, after = if (room.roomGeometry == null) 8f else 2f)
+        room.roomGeometry?.let { g ->
+            val source = s(if (g.source == "ar") R.string.room_size_source_ar else R.string.room_size_source_manual)
+            p.paragraph(s(R.string.room_size_estimate, source, num(g.floorArea), num(g.ceilingHeight)), small, after = 8f)
+        }
     }
 
     private fun finding(p: Pager, number: Int, f: ReportFinding) {

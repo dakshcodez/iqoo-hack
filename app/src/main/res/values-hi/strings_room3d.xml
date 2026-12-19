@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Final-round 3D room capture (room3d/). Hidden behind a feature flag in release builds. -->
+<resources>
+    <string name="hub_room3d">कमरे को 3D में कैप्चर करें</string>
+    <string name="hub_room3d_desc">फ़ाइनल के लिए प्रीव्यू: कमरे का आकार, दीवारों पर खामियों के पिन के साथ</string>
+    <string name="room3d_title">कमरा 3D में</string>
+    <string name="room3d_preview">प्रीव्यू</string>
+
+    <string name="room3d_none">इस कमरे का आकार अभी कैप्चर नहीं हुआ है।</string>
+    <string name="room3d_capture_ar">AR से कैप्चर करें</string>
+    <string name="room3d_enter_sizes">नाप हाथ से भरें</string>
+    <string name="room3d_recapture_ar">AR से फिर कैप्चर करें</string>
+    <string name="room3d_delete">कमरे का आकार हटाएँ</string>
+    <string name="room3d_area">क्षेत्रफल %1$s m²</string>
+    <string name="room3d_perimeter">दीवारें %1$s m</string>
+    <string name="room3d_height">छत %1$s m</string>
+    <string name="room3d_source_ar">AR से नापा गया</string>
+    <string name="room3d_source_manual">हाथ से भरा गया</string>
+    <string name="room3d_estimate_note">नाप अनुमान हैं: AR ट्रैकिंग खिसक सकती है और टेप की भी अपनी गलती होती है। भरोसा करने से पहले एक दीवार टेप से जाँच लें।</string>
+    <string name="room3d_in_report">आकार और पिन साइन की गई रिपोर्ट में जाते हैं।</string>
+    <string name="room3d_signed_readonly">यह जाँच साइन हो चुकी है, इसलिए कमरे का आकार अब नहीं बदल सकता।</string>
+    <string name="room3d_view_hint">घुमाने के लिए खींचें, ज़ूम के लिए पिंच करें, खोलने के लिए पिन पर टैप करें।</string>
+
+    <string name="room3d_ar_checking">ARCore की जाँच हो रही है…</string>
+    <string name="room3d_ar_unsupported">यह फ़ोन ARCore सपोर्ट नहीं करता। नाप हाथ से भरें।</string>
+    <string name="room3d_ar_declined">ARCore इंस्टॉल नहीं हुआ। नाप हाथ से भरें, या AR फिर से आज़माएँ।</string>
+    <string name="room3d_ar_failed">AR शुरू नहीं हो सका (%1$s)। नाप हाथ से भरें।</string>
+    <string name="room3d_ar_notice">AR कैप्चर Google Play Services for AR (ARCore) का इस्तेमाल करता है, जो Google देता है और Google की सेवा की शर्तों (policies.google.com/terms) और Google निजता नीति (google.com/policies/privacy) के अधीन है।</string>
+    <string name="room3d_camera_permission">AR कैप्चर के लिए कैमरा चाहिए।</string>
+    <string name="room3d_grant">कैमरा की अनुमति दें</string>
+
+    <string name="room3d_step_floor">फ़ोन को फ़र्श पर धीरे-धीरे घुमाएँ जब तक फ़र्श मिल न जाए। फिर कमरे के हर कोने पर बारी-बारी टैप करें।</string>
+    <string name="room3d_step_ceiling">जहाँ दीवार छत से मिलती है उस रेखा पर निशाना लगाकर टैप करें, या ऊँचाई टाइप करें।</string>
+    <string name="room3d_step_pins">कोई खामी चुनें, फिर दीवार पर जहाँ वह है वहाँ टैप करें।</string>
+    <string name="room3d_tracking_lost">ट्रैकिंग छूट गई। फ़ोन धीरे घुमाएँ और कुछ बनावट वाली सतहों की ओर रखें।</string>
+    <string name="room3d_status">मिली सतहें: %1$d · कोने: %2$d</string>
+    <string name="room3d_no_floor_hit">वहाँ अभी फ़र्श नहीं मिला। फ़ोन को फ़र्श पर धीरे घुमाएँ और फिर टैप करें।</string>
+    <string name="room3d_no_wall_hit">यह टैप बनाए गए कमरे की किसी दीवार पर नहीं पड़ा।</string>
+    <string name="room3d_undo">आखिरी कोना हटाएँ</string>
+    <string name="room3d_close_room">कमरा पूरा करें</string>
+    <string name="room3d_ceiling_value">छत की ऊँचाई: %1$s m</string>
+    <string name="room3d_next">आगे</string>
+    <string name="room3d_save">सेव करें</string>
+    <string name="room3d_cancel">रद्द करें</string>
+    <string name="room3d_pin_placed">दीवार %1$d पर पिन लगा</string>
+    <string name="room3d_no_findings">इस कमरे में पिन करने के लिए कोई खामी नहीं है।</string>
+
+    <string name="room3d_problem_few">कमरे के लिए कम से कम तीन कोने चाहिए।</string>
+    <string name="room3d_problem_cross">दीवारें एक-दूसरे को काट रही हैं। कोना हटाएँ और कमरे के चारों ओर क्रम से कोनों पर टैप करें।</string>
+    <string name="room3d_problem_small">यह रूपरेखा कमरे के लिए बहुत छोटी है।</string>
+    <string name="room3d_problem_large">एक दीवार 30 m से लंबी है। आखिरी कोना हटाएँ।</string>
+    <string name="room3d_problem_ceiling">छत की ऊँचाई 1.8 और 6 m के बीच होनी चाहिए।</string>
+
+    <string name="room3d_manual_title">कमरे का नाप</string>
+    <string name="room3d_manual_hint">फ़र्श के पास दीवार से दीवार तक नापें। कमरा आयत के रूप में बनाया जाता है।</string>
+    <string name="room3d_length">लंबाई (m)</string>
+    <string name="room3d_width">चौड़ाई (m)</string>
+    <string name="room3d_ceiling_field">छत की ऊँचाई (m)</string>
+    <string name="room3d_side_range">1 से 15 m के बीच</string>
+    <string name="room3d_height_range">1.8 से 6 m के बीच</string>
+
+    <string name="room3d_pins_heading">पिन</string>
+    <string name="room3d_pin_finding">दीवार पर पिन करें</string>
+    <string name="room3d_move_pin">पिन की जगह बदलें</string>
+    <string name="room3d_unpinned">पिन नहीं लगा</string>
+    <string name="room3d_pinned_at">दीवार %1$d, %2$s m आगे, %3$s m ऊपर</string>
+    <string name="room3d_wall_n">दीवार %1$d</string>
+    <string name="room3d_along">दीवार के साथ: %1$s m</string>
+    <string name="room3d_pin_height">ऊँचाई: %1$s m</string>
+    <string name="room3d_remove_pin">पिन हटाएँ</string>
+    <string name="room3d_place_pin">पिन लगाएँ</string>
+    <string name="room3d_ar_unknown">इस फ़ोन पर ARCore की जांच नहीं हो सकी (शायद फ़ोन ऑफ़लाइन है)। आप फिर भी AR आज़मा सकते हैं, या आकार हाथ से लिखें।</string>
+    <string name="room3d_ar_needs_install">AR के लिए Google Play Services for AR चाहिए। यह एक बार Play Store से इंस्टॉल होता है, इसलिए उस एक कदम के लिए फ़ोन ऑनलाइन होना चाहिए।</string>
+</resources>

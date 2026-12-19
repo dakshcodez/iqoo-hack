@@ -150,7 +150,10 @@ media/<sha256>.wav   tap clips
   "app": {"version": "0.1.0", "build": 12},
   "device": {"manufacturer": "vivo", "model": "I2407", "android": "16", "sdk": 36},
   "language": "en",
-  "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual"}],
+  "rooms": [{"code": "BR2", "name": "Bedroom 2", "tag": "nfc|qr|manual",
+    "roomGeometry": {"version": 1, "source": "ar|manual", "estimate": true, "unit": "m",
+      "corners": [{"x": 0.0, "y": 0.0}, {"x": 4.21, "y": 0.0}, "..."], "ceilingHeight": 2.8, "floorArea": 13.05,
+      "pins": [{"findingId": "uuid", "wall": 1, "along": 1.2, "height": 0.4}]}}],
   "findings": [{
     "id": "uuid", "room": "BR2", "type": "hollow_tile", "originalType": "other (only if the user changed the type)", "source": "tap",
     "confidence": 0.82, "severity": "medium", "surface": "north wall",
@@ -164,6 +167,8 @@ media/<sha256>.wav   tap clips
   "disclaimer": "A signature proves this report was not changed after signing. It does not prove that a photo is genuine or that a finding is correct."
 }
 ```
+
+`roomGeometry` is optional (Final-round 3D capture, `room3d/`, behind a flag, and only read when the flag is on): metres and square metres rounded to 1 cm, corners counter-clockwise from above with wall *i* running from corner *i* to the next, pins placed by wall, distance along it and height above the floor. `estimate` is always true; the PDF and the Verifier show the same sizes as "an estimate". `source` is `ar` (tapped in AR) or `manual` (typed in). A room without one has no `roomGeometry` key, so reports without it are byte-for-byte as before.
 
 **Signing flow:**
 1. Build `report.json` once, write its bytes to disk, and compute `payloadSha256 = SHA-256(bytes)`. Media files are listed by name and SHA-256 inside it, so the signature covers them indirectly.

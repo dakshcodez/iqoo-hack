@@ -10,6 +10,8 @@ import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
 import com.gharparakh.data.MediaFileStore
 import com.gharparakh.data.SignedReport
+import com.gharparakh.room3d.Room3dFeature
+import com.gharparakh.room3d.RoomGeometryStore
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.telemetry.LatencyTracker
 import kotlinx.coroutines.Dispatchers
@@ -73,8 +75,15 @@ class ReportService(
             val snapshot = withContext(Dispatchers.IO) { inspections.snapshot(inspectionId) }
                 ?: return SignOutcome.Failed("Inspection not found")
             if (snapshot.inspection.status != InspectionStatus.DRAFT) return SignOutcome.Failed("Inspection is already signed")
+            // Room shapes from the Final-round 3D capture. With the feature off (Round 2 release),
+            // none are read, so a geometry file left by a debug install never reaches a signed report.
+            val geometry = if (!Room3dFeature.enabled) emptyMap() else withContext(Dispatchers.IO) {
+                RoomGeometryStore(context.filesDir).loadAll(inspectionId, snapshot.rooms.map { it.id })
+            }
             val reportBytes = withContext(Dispatchers.Default) {
-                ReportBuilder.encode(ReportBuilder.build(snapshot, appInfo(), deviceInfo(), disclaimer(snapshot.inspection.language), endedAt, zone))
+                ReportBuilder.encode(
+                    ReportBuilder.build(snapshot, appInfo(), deviceInfo(), disclaimer(snapshot.inspection.language), endedAt, zone, geometry),
+                )
             }
             val payloadHash = MessageDigest.getInstance("SHA-256").digest(reportBytes)
             val payloadHex = Hashing.sha256Hex(reportBytes)

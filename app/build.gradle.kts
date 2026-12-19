@@ -21,6 +21,11 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Final-round 3D room capture (room3d/): on in debug builds, off in release builds so the
+        // Round 2 app never shows it (the ARCore libraries still ship). Switch it on in a release build with -Pgharparakh.room3d=true.
+        val room3d = (findProperty("gharparakh.room3d") as String?)?.toBoolean() ?: false
+        buildConfigField("boolean", "ROOM_3D_RELEASE", room3d.toString())
     }
 
     buildTypes {
@@ -94,6 +99,9 @@ dependencies {
     implementation(libs.androidx.camera.view) // PreviewView, used by VisionInspect
     implementation(libs.androidx.biometric)
     implementation(libs.zxing.core)
+    // Final-round 3D room capture. Optional at runtime: the manifest marks ARCore "optional", so
+    // the app installs and runs without it and falls back to typed room sizes.
+    implementation(libs.arcore)
 
     // LiteRT 2.x: the classic CPU Interpreter (org.tensorflow.lite) plus CompiledModel/Accelerator
     // for GPU and NPU. The old org.tensorflow.lite.gpu.GpuDelegate is not in 2.x.
