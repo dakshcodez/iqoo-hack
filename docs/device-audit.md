@@ -199,3 +199,5 @@ For the Final-round 3D room capture (`room3d/`, behind a flag). Not measured yet
 | iQOO Z10 5G (I2407) | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Main demo phone |
 | Samsung Galaxy F34 5G (SM-E346B) | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Verifier phone |
 | iQOO 16 | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | UNVERIFIED | Final phone, day-zero audit |
+
+Still to check before the pitch says anything about offline AR: capture in airplane mode with Google Play Services for AR already installed (UNVERIFIED), and whether Play Services for AR sends anything over the network during a session (UNVERIFIED). Installing it needs the Play Store once, online; the app says so, and falls back to typed sizes if AR has not started after 20 s on screen.
