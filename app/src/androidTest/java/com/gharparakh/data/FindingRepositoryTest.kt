@@ -33,7 +33,7 @@ class FindingRepositoryTest {
         dir = File(context.cacheDir, "finding-test-${UUID.randomUUID()}").apply { mkdirs() }
         media = MediaFileStore(dir)
         findings = FindingRepository(db, media)
-        inspections = InspectionRepository(db)
+        inspections = InspectionRepository(db, dir)
     }
 
     @After

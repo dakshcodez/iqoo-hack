@@ -111,6 +111,7 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onFloorPlan = { nav.navigate(FloorPlanRoute(inspectionId)) },
                 onFinish = { nav.navigate(ReviewRoute(inspectionId)) },
                 onRoom3d = if (Room3dFeature.enabled) { roomId -> nav.navigate(Room3dRoute(inspectionId, roomId)) } else null,
+                onDeleted = { nav.popBackStack(HomeRoute, inclusive = false) },
             )
         }
         composable<RoomTagScanRoute> { e ->

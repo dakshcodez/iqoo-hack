@@ -237,6 +237,12 @@
     <string name="finding_delete_title">Delete this finding?</string>
     <string name="finding_delete_body">Its photos and recordings are removed from this phone too. This cannot be undone.</string>
     <string name="finding_delete_confirm">Delete</string>
+    <string name="inspection_delete">Delete inspection</string>
+    <string name="inspection_delete_desc">Remove this flat\'s findings, photos and reports from this phone</string>
+    <string name="inspection_delete_title">Delete %1$s?</string>
+    <string name="inspection_delete_body">Its findings, photos, recordings and room shapes are removed from this phone. This cannot be undone.</string>
+    <string name="inspection_delete_body_signed">Its findings, photos, recordings, room shapes and signed report file are removed from this phone. Report files you already shared stay valid. This cannot be undone.</string>
+    <string name="inspection_delete_failed">The inspection could not be deleted.</string>
     <string name="finding_signed_notice">This inspection is signed, so its findings can no longer be changed. Start a new inspection to record changes.</string>
     <string name="finding_change_refused">The inspection is signed. Nothing was changed.</string>
     <string name="review_hint">Tap a finding to check its evidence, set its severity, correct it or delete it.</string>

@@ -1,5 +1,7 @@
 package com.gharparakh.inspect
 
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Panorama
@@ -33,10 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,11 +58,13 @@ import com.gharparakh.data.Inspection
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
 import com.gharparakh.data.TagSource
+import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.ui.appViewModel
 import com.gharparakh.ui.components.ActionTile
 import com.gharparakh.ui.components.AppScaffold
 import com.gharparakh.ui.components.BigButton
 import com.gharparakh.ui.components.BottomActionBar
+import com.gharparakh.ui.components.DeleteInspectionDialog
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
 import com.gharparakh.ui.components.PagePadding
@@ -68,6 +77,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class RoomHubState(
     val inspection: Inspection? = null,
@@ -80,8 +90,8 @@ data class RoomHubState(
 }
 
 class RoomHubViewModel(
-    inspectionId: String,
-    inspections: InspectionRepository,
+    private val inspectionId: String,
+    private val inspections: InspectionRepository,
     findings: FindingRepository,
 ) : ViewModel() {
     private val selectedRoomId = MutableStateFlow<String?>(null)
@@ -102,6 +112,18 @@ class RoomHubViewModel(
 
     fun selectRoom(roomId: String) {
         selectedRoomId.value = roomId
+    }
+
+    fun delete(onDeleted: () -> Unit, onFailed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                inspections.delete(inspectionId)
+                onDeleted()
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "inspection delete failed", e)
+                onFailed()
+            }
+        }
     }
 }
 
@@ -124,6 +146,8 @@ fun RoomHubScreen(
     onFinish: () -> Unit,
     /** Final-round 3D capture; null hides the entry (the feature flag is off). */
     onRoom3d: ((roomId: String) -> Unit)? = null,
+    /** Called once the inspection is deleted, to leave this screen. */
+    onDeleted: () -> Unit = onBack,
 ) {
     val vm = appViewModel(key = inspectionId) { RoomHubViewModel(inspectionId, it.inspections, it.findings) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -131,6 +155,8 @@ fun RoomHubScreen(
     val colors = MaterialTheme.colorScheme
     // Keep the selected room's card in view, for example after a QR scan picks a room off-screen.
     val roomRowState = rememberLazyListState()
+    val context = LocalContext.current
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(room?.id, state.rooms.size) {
         val index = state.rooms.indexOfFirst { it.id == room?.id }
         if (index >= 0) roomRowState.animateScrollToItem(index)
@@ -276,7 +302,37 @@ fun RoomHubScreen(
             items(state.currentFindings, key = { it.id }) { finding ->
                 FindingRow(finding, onClick = { onOpenFinding(finding.id) }, Modifier.padding(horizontal = PagePadding))
             }
+
+            if (state.inspection != null) {
+                item { Spacer(Modifier.size(12.dp)) }
+                item {
+                    ListRowCard(
+                        stringResource(R.string.inspection_delete),
+                        stringResource(R.string.inspection_delete_desc),
+                        Icons.Outlined.Delete,
+                        colors.error,
+                        colors.errorContainer,
+                        { confirmDelete = true },
+                        Modifier.padding(horizontal = PagePadding),
+                    )
+                }
+            }
         }
+    }
+
+    val inspection = state.inspection
+    if (confirmDelete && inspection != null) {
+        DeleteInspectionDialog(
+            flatLabel = inspection.flatLabel,
+            signed = inspection.status == InspectionStatus.SIGNED,
+            onConfirm = {
+                confirmDelete = false
+                vm.delete(onDeleted) {
+                    Toast.makeText(context, R.string.inspection_delete_failed, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { confirmDelete = false },
+        )
     }
 }
 

@@ -24,7 +24,7 @@ class App : Application() {
 /** Hand-written dependency container. Small enough that a DI framework is not worth it. */
 class AppContainer(app: Application) {
     val database: GharParakhDatabase = GharParakhDatabase.create(app)
-    val inspections = InspectionRepository(database)
+    val inspections = InspectionRepository(database, app.filesDir)
     val mediaStore = MediaFileStore(app.filesDir)
     val findings = FindingRepository(database, mediaStore)
     val models = ModelRegistry(app)
