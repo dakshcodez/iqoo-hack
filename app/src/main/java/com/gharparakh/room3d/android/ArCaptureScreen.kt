@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gharparakh.R
 import com.gharparakh.room3d.CaptureFlow
 import com.gharparakh.room3d.CaptureMessage
@@ -63,10 +65,13 @@ import com.gharparakh.ui.components.BigButton
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** Why AR capture handed over to the typed room size. */
 enum class ArFallback { UNSUPPORTED, DECLINED, FAILED }
+
+private const val START_TIMEOUT_MS = 20_000L
 
 private sealed interface ArPhase {
     data object Starting : ArPhase
@@ -100,7 +105,8 @@ private class ArSessionHolder(private val flow: CaptureFlow) {
                 ArInstall.FAILED -> return ArFallback.FAILED to "install"
             }
             session = try {
-                Session(activity).also { s ->
+                val s = Session(activity)
+                try {
                     s.configure(
                         Config(s).apply {
                             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
@@ -109,7 +115,12 @@ private class ArSessionHolder(private val flow: CaptureFlow) {
                             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
                         },
                     )
+                } catch (e: Exception) {
+                    // A half-configured session still holds the camera; close it before falling back.
+                    s.close()
+                    throw e
                 }
+                s
             } catch (e: Exception) {
                 Log.w(LOG_TAG, "ARCore session not created", e)
                 return ArFallback.FAILED to e.javaClass.simpleName
@@ -121,6 +132,10 @@ private class ArSessionHolder(private val flow: CaptureFlow) {
         } catch (e: CameraNotAvailableException) {
             Log.w(LOG_TAG, "ARCore camera not available", e)
             return ArFallback.FAILED to "camera"
+        } catch (e: Exception) {
+            // resume() can also throw IllegalStateException or SecurityException; never crash the app.
+            Log.w(LOG_TAG, "ARCore session did not resume", e)
+            return ArFallback.FAILED to e.javaClass.simpleName
         }
         view?.onResume()
         return null
@@ -192,6 +207,16 @@ private fun ArCaptureContent(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             holder.close()
+        }
+    }
+
+    // If AR has not started after 20 s on screen (an install that cannot finish offline, a stuck
+    // camera), fall back to typed sizes instead of spinning forever. Time in the Play Store does not count.
+    LaunchedEffect(phase, lifecycleOwner) {
+        if (phase != ArPhase.Starting) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(START_TIMEOUT_MS)
+            if (phase == ArPhase.Starting) onFallback(ArFallback.FAILED, "timeout")
         }
     }
 

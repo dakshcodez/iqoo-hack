@@ -17,8 +17,14 @@ enum class ArAvailability {
     /** The phone supports ARCore, but Google Play Services for AR must be installed or updated. */
     NEEDS_INSTALL,
 
-    /** The phone cannot run ARCore, or the check failed. The manual size entry is the way in. */
+    /** The phone cannot run ARCore. The manual size entry is the way in. */
     UNSUPPORTED,
+
+    /**
+     * ARCore could not answer (an error, or still checking after the timeout, often when offline).
+     * Not reported as unsupported: the user may still try AR, and typed sizes always work.
+     */
+    UNKNOWN,
 }
 
 /** The answer to an install request. */
@@ -37,14 +43,15 @@ object ArSupport {
         while (true) {
             val a = runCatching { apk.checkAvailability(context) }.getOrElse {
                 Log.w(LOG_TAG, "ARCore availability check failed", it)
-                return ArAvailability.UNSUPPORTED
+                return ArAvailability.UNKNOWN
             }
             if (!a.isTransient || waited >= timeoutMs) {
                 Log.i(LOG_TAG, "ARCore availability: $a")
                 return when (a) {
                     ArCoreApk.Availability.SUPPORTED_INSTALLED -> ArAvailability.READY
                     ArCoreApk.Availability.SUPPORTED_NOT_INSTALLED, ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD -> ArAvailability.NEEDS_INSTALL
-                    else -> ArAvailability.UNSUPPORTED
+                    ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE -> ArAvailability.UNSUPPORTED
+                    else -> ArAvailability.UNKNOWN
                 }
             }
             delay(200)

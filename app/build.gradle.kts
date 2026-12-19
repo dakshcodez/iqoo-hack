@@ -23,7 +23,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Final-round 3D room capture (room3d/): on in debug builds, off in release builds so the
-        // Round 2 APK is unchanged. Switch it on in a release build with -Pgharparakh.room3d=true.
+        // Round 2 app never shows it (the ARCore libraries still ship). Switch it on in a release build with -Pgharparakh.room3d=true.
         val room3d = (findProperty("gharparakh.room3d") as String?)?.toBoolean() ?: false
         buildConfigField("boolean", "ROOM_3D_RELEASE", room3d.toString())
     }

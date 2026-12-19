@@ -2,7 +2,10 @@ package com.gharparakh.room3d.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +29,7 @@ import com.gharparakh.room3d.OrbitCamera
 import com.gharparakh.room3d.RoomGeometry
 import com.gharparakh.room3d.ScreenPoint
 import com.gharparakh.room3d.Vec3
+import kotlin.math.abs
 
 /** A finding pin to draw: [label] is its number, [color] its type colour. */
 data class Pin3d(val findingId: String, val label: String, val color: Color)
@@ -57,10 +62,37 @@ fun RoomView3d(
     Canvas(
         modifier
             .pointerInput(geometry) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    camera = camera
-                        .orbit(dYaw = -pan.x * 0.008, dPitch = pan.y * 0.006)
-                        .zoom(zoom.toDouble(), minDistance = span * 0.6, maxDistance = span * 6)
+                // As in the 3D plan: one finger turns the room only on a sideways drag, so an
+                // up-down drag still scrolls the page; two fingers turn, tilt and zoom.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var acc = Offset.Zero
+                    var mine: Boolean? = null
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        if (pressed.size >= 2) {
+                            mine = true
+                            val pan = event.calculatePan()
+                            camera = camera
+                                .orbit(dYaw = -pan.x * 0.008, dPitch = pan.y * 0.006)
+                                .zoom(event.calculateZoom().toDouble(), minDistance = span * 0.6, maxDistance = span * 6)
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
+                        val c = pressed.first()
+                        val d = c.positionChange()
+                        if (mine == null) {
+                            acc += d
+                            if (acc.getDistance() > viewConfiguration.touchSlop) mine = abs(acc.x) > abs(acc.y)
+                        }
+                        when (mine) {
+                            true -> { camera = camera.orbit(dYaw = -d.x * 0.008, dPitch = 0.0); c.consume() }
+                            false -> break
+                            null -> Unit
+                        }
+                    }
                 }
             }
             .pointerInput(pins) {

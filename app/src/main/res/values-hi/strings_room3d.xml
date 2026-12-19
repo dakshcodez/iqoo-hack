@@ -69,4 +69,6 @@
     <string name="room3d_pin_height">ऊँचाई: %1$s m</string>
     <string name="room3d_remove_pin">पिन हटाएँ</string>
     <string name="room3d_place_pin">पिन लगाएँ</string>
+    <string name="room3d_ar_unknown">इस फ़ोन पर ARCore की जांच नहीं हो सकी (शायद फ़ोन ऑफ़लाइन है)। आप फिर भी AR आज़मा सकते हैं, या आकार हाथ से लिखें।</string>
+    <string name="room3d_ar_needs_install">AR के लिए Google Play Services for AR चाहिए। यह एक बार Play Store से इंस्टॉल होता है, इसलिए उस एक कदम के लिए फ़ोन ऑनलाइन होना चाहिए।</string>
 </resources>

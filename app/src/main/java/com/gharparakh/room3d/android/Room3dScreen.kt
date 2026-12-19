@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,10 +145,10 @@ fun Room3dScreen(inspectionId: String, roomId: String, onBack: () -> Unit, onOpe
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var mode by remember { mutableStateOf(Mode.VIEW) }
+    var mode by rememberSaveable { mutableStateOf(Mode.VIEW) }
     var arAvailability by remember { mutableStateOf<ArAvailability?>(null) }
-    var notice by remember { mutableStateOf<Int?>(null) }
-    var noticeDetail by remember { mutableStateOf<String?>(null) }
+    var notice by rememberSaveable { mutableStateOf<Int?>(null) }
+    var noticeDetail by rememberSaveable { mutableStateOf<String?>(null) }
     var pinEditing by remember { mutableStateOf<Finding?>(null) }
 
     LaunchedEffect(Unit) { arAvailability = ArSupport.check(context) }
@@ -229,6 +230,8 @@ fun Room3dScreen(inspectionId: String, roomId: String, onBack: () -> Unit, onOpe
                             val unsupported = arAvailability == ArAvailability.UNSUPPORTED
                             if (arAvailability == null) Text(stringResource(R.string.room3d_ar_checking), style = MaterialTheme.typography.bodyMedium)
                             if (unsupported) Text(stringResource(R.string.room3d_ar_unsupported), style = MaterialTheme.typography.bodyMedium)
+                            if (arAvailability == ArAvailability.UNKNOWN) Text(stringResource(R.string.room3d_ar_unknown), style = MaterialTheme.typography.bodyMedium)
+                            if (arAvailability == ArAvailability.NEEDS_INSTALL) Text(stringResource(R.string.room3d_ar_needs_install), style = MaterialTheme.typography.bodyMedium)
                             BigButton(
                                 stringResource(if (g == null) R.string.room3d_capture_ar else R.string.room3d_recapture_ar),
                                 { mode = Mode.AR },
