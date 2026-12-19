@@ -3,8 +3,11 @@ package com.gharparakh.data
 import android.os.Build
 import androidx.room.withTransaction
 import com.gharparakh.BuildConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 data class RoomTemplate(val code: String, val name: String)
@@ -22,7 +25,11 @@ data class FindingWithEvidence(
     val measurements: List<Measurement>,
 )
 
-class InspectionRepository(private val db: GharParakhDatabase) {
+/**
+ * [filesDir] is the app's files directory, where an inspection's evidence
+ * (`inspections/<id>/`) and its signed bundles (`reports/`) live.
+ */
+class InspectionRepository(private val db: GharParakhDatabase, private val filesDir: File) {
 
     fun observeAll(): Flow<List<Inspection>> = db.inspections().observeAll()
     fun observeSummaries(): Flow<List<InspectionSummary>> = db.inspections().observeSummaries()
@@ -77,6 +84,26 @@ class InspectionRepository(private val db: GharParakhDatabase) {
 
     suspend fun latestReport(inspectionId: String): SignedReport? = db.reports().latestForInspection(inspectionId)
 
+    /**
+     * Deletes an inspection from this phone, signed or not: its rows (foreign keys cascade to
+     * rooms, findings, media, measurements and reports), then its folder of photos, recordings
+     * and room shapes, and its signed bundles with their PDF copies. Bundles already shared stay
+     * valid: they carry their own evidence and signature. Returns false if it was already gone.
+     */
+    suspend fun delete(inspectionId: String): Boolean {
+        val bundlePaths = db.withTransaction {
+            val inspection = db.inspections().get(inspectionId) ?: return@withTransaction null
+            val paths = db.reports().listForInspection(inspectionId).map { it.bundlePath }
+            db.inspections().delete(inspection)
+            paths
+        } ?: return false
+        // Rows first: if a file cannot be removed, a stray file is left, never a record without its evidence.
+        withContext(Dispatchers.IO) {
+            InspectionFiles.toDelete(filesDir, inspectionId, bundlePaths).forEach { it.deleteRecursively() }
+        }
+        return true
+    }
+
     /** Records the signed bundle and locks the inspection. After this, findings can no longer be added. */
     suspend fun markSigned(report: SignedReport, endedAt: Long) {
         db.withTransaction {
@@ -85,6 +112,27 @@ class InspectionRepository(private val db: GharParakhDatabase) {
             db.reports().insert(report)
             db.inspections().update(inspection.copy(status = InspectionStatus.SIGNED, endedAt = endedAt))
         }
+    }
+}
+
+/** Which files belong to one inspection, kept pure so it is tested on the JVM. */
+object InspectionFiles {
+    /**
+     * The inspection's own folder, and each signed bundle with its PDF copy (`<name>.pdf` next to
+     * it). Anything that would resolve outside [filesDir], such as a stored path with "..", is
+     * skipped, so a bad row can never make the app delete other files.
+     */
+    fun toDelete(filesDir: File, inspectionId: String, bundlePaths: List<String>): List<File> {
+        val root = filesDir.canonicalFile
+        fun inside(f: File) = f.canonicalFile.let { it != root && it.path.startsWith(root.path + File.separator) }
+        // The folder must sit directly in inspections/, so an id like ".." never names all of them.
+        val inspectionsDir = File(root, "inspections").canonicalFile
+        val folder = File(inspectionsDir, inspectionId).takeIf { it.canonicalFile.parentFile == inspectionsDir }
+        val bundles = bundlePaths.filter { it.isNotBlank() }.flatMap { path ->
+            val bundle = File(root, path)
+            listOf(bundle, File(bundle.parentFile, bundle.nameWithoutExtension + ".pdf"))
+        }
+        return (listOfNotNull(folder) + bundles).filter(::inside).distinctBy { it.canonicalPath }
     }
 }
 

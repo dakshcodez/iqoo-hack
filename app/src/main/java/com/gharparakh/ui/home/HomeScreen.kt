@@ -1,5 +1,7 @@
 package com.gharparakh.ui.home
 
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +34,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,6 +56,8 @@ import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.InspectionStatus
 import com.gharparakh.data.InspectionSummary
 import com.gharparakh.ui.appViewModel
+import com.gharparakh.telemetry.LOG_TAG
+import com.gharparakh.ui.components.DeleteInspectionDialog
 import com.gharparakh.ui.components.IconBadge
 import com.gharparakh.ui.components.ListRowCard
 import com.gharparakh.ui.components.PagePadding
@@ -62,12 +70,24 @@ import com.gharparakh.ui.theme.ResultColors
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-class HomeViewModel(inspections: InspectionRepository) : ViewModel() {
+class HomeViewModel(private val inspections: InspectionRepository) : ViewModel() {
     val recent: StateFlow<List<InspectionSummary>> = inspections.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun delete(inspectionId: String, onFailed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                inspections.delete(inspectionId)
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "inspection delete failed", e)
+                onFailed()
+            }
+        }
+    }
 }
 
 @Composable
@@ -81,6 +101,10 @@ fun HomeScreen(
     val vm = appViewModel { HomeViewModel(it.inspections) }
     val recent by vm.recent.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    // The row long-pressed for deleting, by id, so the dialog survives rotation.
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val deleting = recent.firstOrNull { it.inspection.id == deletingId }?.inspection
 
     Scaffold(containerColor = colors.background) { padding ->
         LazyColumn(
@@ -101,7 +125,11 @@ fun HomeScreen(
                 item { EmptyRecent() }
             }
             items(recent, key = { it.inspection.id }) { summary ->
-                RecentInspectionRow(summary, onClick = { onOpenInspection(summary.inspection.id) })
+                RecentInspectionRow(
+                    summary,
+                    onClick = { onOpenInspection(summary.inspection.id) },
+                    onLongClick = { deletingId = summary.inspection.id },
+                )
             }
 
             item { SectionHeader(stringResource(R.string.home_more)) }
@@ -136,6 +164,20 @@ fun HomeScreen(
                 )
             }
         }
+    }
+
+    if (deleting != null) {
+        DeleteInspectionDialog(
+            flatLabel = deleting.flatLabel,
+            signed = deleting.status == InspectionStatus.SIGNED,
+            onConfirm = {
+                deletingId = null
+                vm.delete(deleting.id) {
+                    Toast.makeText(context, R.string.inspection_delete_failed, Toast.LENGTH_LONG).show()
+                }
+            },
+            onDismiss = { deletingId = null },
+        )
     }
 }
 
@@ -218,7 +260,7 @@ private fun EmptyRecent() {
 }
 
 @Composable
-private fun RecentInspectionRow(summary: InspectionSummary, onClick: () -> Unit) {
+private fun RecentInspectionRow(summary: InspectionSummary, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val inspection = summary.inspection
     val signed = inspection.status == InspectionStatus.SIGNED
     val started = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(inspection.startedAt))
@@ -232,6 +274,8 @@ private fun RecentInspectionRow(summary: InspectionSummary, onClick: () -> Unit)
         accent = if (signed) colors.onPrimaryContainer else colors.onSecondaryContainer,
         accentContainer = if (signed) colors.primaryContainer else colors.secondaryContainer,
         onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = stringResource(R.string.inspection_delete),
         trailing = {
             if (signed) {
                 Pill(stringResource(R.string.status_signed), ResultColors.Ok.copy(alpha = 0.15f), ResultColors.Ok, icon = Icons.Outlined.CheckCircle)

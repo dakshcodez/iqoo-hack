@@ -2,6 +2,7 @@ package com.gharparakh.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -193,6 +194,9 @@ fun ListRowCard(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
+    /** A second action on long-press, such as delete; [onLongClickLabel] names it for TalkBack. */
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     val border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -225,7 +229,18 @@ fun ListRowCard(
             }
         }
     }
-    if (onClick != null) {
+    if (onClick != null && onLongClick != null) {
+        val shape = MaterialTheme.shapes.large
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
+            shape = shape,
+            colors = colors,
+            border = border,
+        ) { body() }
+    } else if (onClick != null) {
         Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = colors, border = border) { body() }
     } else {
         Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = colors, border = border) { body() }

@@ -237,6 +237,12 @@
     <string name="finding_delete_title">यह खामी हटाएँ?</string>
     <string name="finding_delete_body">इसकी फ़ोटो और रिकॉर्डिंग भी इस फ़ोन से हट जाएँगी। इसे वापस नहीं लाया जा सकता।</string>
     <string name="finding_delete_confirm">हटाएँ</string>
+    <string name="inspection_delete">जाँच हटाएँ</string>
+    <string name="inspection_delete_desc">इस फ़्लैट की खामियाँ, फ़ोटो और रिपोर्ट इस फ़ोन से हटाएँ</string>
+    <string name="inspection_delete_title">%1$s हटाएँ?</string>
+    <string name="inspection_delete_body">इसकी खामियाँ, फ़ोटो, रिकॉर्डिंग और कमरों के आकार इस फ़ोन से हट जाएँगे। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="inspection_delete_body_signed">इसकी खामियाँ, फ़ोटो, रिकॉर्डिंग, कमरों के आकार और हस्ताक्षरित रिपोर्ट फ़ाइल इस फ़ोन से हट जाएँगी। जो रिपोर्ट फ़ाइलें आप पहले भेज चुके हैं, वे मान्य रहेंगी। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="inspection_delete_failed">जाँच हटाई नहीं जा सकी।</string>
     <string name="finding_signed_notice">इस जाँच पर हस्ताक्षर हो चुके हैं, इसलिए इसकी खामियाँ अब बदली नहीं जा सकतीं। बदलाव दर्ज करने के लिए नई जाँच शुरू करें।</string>
     <string name="finding_change_refused">इस जाँच पर हस्ताक्षर हो चुके हैं। कुछ नहीं बदला गया।</string>
     <string name="review_hint">किसी खामी पर टैप करके उसका सबूत देखें, गंभीरता तय करें, उसे ठीक करें या हटाएँ।</string>

@@ -12,6 +12,9 @@ interface InspectionDao {
     @Insert suspend fun insert(inspection: Inspection)
     @Update suspend fun update(inspection: Inspection)
 
+    /** Rooms, findings, media rows, measurements and report rows go with it (foreign keys cascade). */
+    @Delete suspend fun delete(inspection: Inspection)
+
     @Query("SELECT * FROM inspections WHERE id = :id")
     suspend fun get(id: String): Inspection?
 
@@ -101,6 +104,9 @@ interface ReportDao {
 
     @Query("SELECT * FROM reports WHERE inspectionId = :inspectionId ORDER BY signedAt DESC LIMIT 1")
     suspend fun latestForInspection(inspectionId: String): SignedReport?
+
+    @Query("SELECT * FROM reports WHERE inspectionId = :inspectionId")
+    suspend fun listForInspection(inspectionId: String): List<SignedReport>
 }
 
 @Dao
