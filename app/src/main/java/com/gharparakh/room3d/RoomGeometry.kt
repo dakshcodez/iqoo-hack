@@ -25,7 +25,7 @@ data class Corner(val x: Double, val y: Double)
  */
 @Serializable
 data class WallPin(
-    @SerialName("finding_id") val findingId: String,
+    val findingId: String,
     val wall: Int,
     val along: Double,
     val height: Double,
@@ -52,7 +52,7 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
 /**
  * The shape of one room: its floor outline, its ceiling height and findings pinned on its walls.
  * Pure Kotlin, so the maths is tested on the JVM. Stored per room and written into report.json as
- * the room's optional `room_geometry`, which the report signature covers.
+ * the room's optional `roomGeometry` (rounded, marked as an estimate), which the signature covers.
  *
  * The outline is counter-clockwise seen from above. Measured sizes are estimates: AR tracking drifts
  * and a tape measure has its own error. The app says so where it shows them.
@@ -62,7 +62,7 @@ data class RoomGeometry(
     val version: Int = VERSION,
     val source: GeometrySource,
     val corners: List<Corner>,
-    @SerialName("ceiling_height") val ceilingHeight: Double,
+    val ceilingHeight: Double,
     val pins: List<WallPin> = emptyList(),
 ) {
     val walls: List<Wall>

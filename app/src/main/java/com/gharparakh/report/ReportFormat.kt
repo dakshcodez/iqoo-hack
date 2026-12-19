@@ -1,7 +1,6 @@
 package com.gharparakh.report
 
 import com.gharparakh.room3d.RoomGeometry
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -66,8 +65,50 @@ data class ReportRoom(
     val code: String,
     val name: String,
     val tag: String,
-    @SerialName("room_geometry") val roomGeometry: RoomGeometry? = null,
+    val roomGeometry: ReportRoomGeometry? = null,
 )
+
+/**
+ * A room's shape as signed into report.json. Lengths are metres and the area square metres, all
+ * rounded to 1 cm (0.01), because neither AR tracking nor a tape measure is better than that and
+ * raw doubles would read as more exact than they are. [estimate] is always true: the sizes are
+ * estimates and the PDF and the Verifier say so. [source] is "ar" (tapped in AR) or "manual"
+ * (typed in). Corners run counter-clockwise seen from above; wall i runs from corner i to the next.
+ */
+@Serializable
+data class ReportRoomGeometry(
+    val version: Int,
+    val source: String,
+    val estimate: Boolean = true,
+    val unit: String = "m",
+    val corners: List<ReportCorner>,
+    val ceilingHeight: Double,
+    val floorArea: Double,
+    val pins: List<ReportWallPin> = emptyList(),
+) {
+    companion object {
+        /** Rounds to whole centimetres; dividing by 100.0 gives the double that prints as e.g. 3.1. */
+        fun round(v: Double): Double = Math.round(v * 100) / 100.0
+
+        /** The signed form of [g], keeping only pins whose finding is in [findingIds]. */
+        fun of(g: RoomGeometry, findingIds: Set<String>): ReportRoomGeometry = ReportRoomGeometry(
+            version = g.version,
+            source = g.source.name.lowercase(),
+            corners = g.corners.map { ReportCorner(round(it.x), round(it.y)) },
+            ceilingHeight = round(g.ceilingHeight),
+            floorArea = round(g.area),
+            pins = g.pins.filter { it.findingId in findingIds }
+                .map { ReportWallPin(it.findingId, it.wall, round(it.along), round(it.height)) },
+        )
+    }
+}
+
+@Serializable
+data class ReportCorner(val x: Double, val y: Double)
+
+/** [along] is metres from the start of wall [wall]; [height] metres above the floor. */
+@Serializable
+data class ReportWallPin(val findingId: String, val wall: Int, val along: Double, val height: Double)
 
 @Serializable
 data class ReportFinding(

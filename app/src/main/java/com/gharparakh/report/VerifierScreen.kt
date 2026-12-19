@@ -80,6 +80,7 @@ import kotlinx.coroutines.withContext
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 data class VerifierUiState(
     val loading: Boolean = false,
@@ -306,6 +307,18 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
                 onClick = null,
                 trailing = { f.confidence?.let { ConfidenceChip(it, isDefect = true) } },
             )
+        }
+        // Room sizes from the Final-round 3D capture, worded as estimates exactly as in the PDF.
+        report.rooms.forEach { room ->
+            val g = room.roomGeometry ?: return@forEach
+            val source = stringResource(if (g.source == "ar") R.string.room_size_source_ar else R.string.room_size_source_manual)
+            val sizes = stringResource(
+                R.string.room_size_estimate,
+                source,
+                String.format(Locale.ROOT, "%.2f", g.floorArea),
+                String.format(Locale.ROOT, "%.2f", g.ceilingHeight),
+            )
+            Text("${room.name}: $sizes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 

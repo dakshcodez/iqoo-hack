@@ -170,14 +170,14 @@ class RoomGeometryTest {
         val g = RoomGeometry.rectangle(4.25, 3.1, 2.75, GeometrySource.AR)
             .withPin(WallPin("finding-1", 2, 1.2, 0.4))
         val text = RoomGeometryStore.encode(g)
-        assertTrue(text.contains("\"ceiling_height\""))
-        assertTrue(text.contains("\"finding_id\""))
+        assertTrue(text.contains("\"ceilingHeight\""))
+        assertTrue(text.contains("\"findingId\""))
         assertTrue(text.contains("\"source\":\"ar\""))
         assertEquals(g, RoomGeometryStore.decode(text))
     }
 
     @Test fun jsonIgnoresFieldsFromALaterVersion() {
-        val text = """{"version":2,"source":"manual","corners":[{"x":0,"y":0},{"x":3,"y":0},{"x":3,"y":3}],"ceiling_height":2.7,"doors":[]}"""
+        val text = """{"version":2,"source":"manual","corners":[{"x":0,"y":0},{"x":3,"y":0},{"x":3,"y":3}],"ceilingHeight":2.7,"doors":[]}"""
         val g = RoomGeometryStore.decode(text)
         assertEquals(2, g.version)
         assertEquals(4.5, g.area, eps)

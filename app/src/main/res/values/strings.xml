@@ -282,6 +282,9 @@
     <string name="pdf_tag_nfc">room set by NFC tag</string>
     <string name="pdf_tag_manual">room chosen by hand</string>
     <string name="pdf_room_empty">No findings recorded in this room.</string>
+    <string name="room_size_estimate">Room size, an estimate (%1$s): floor about %2$s m², ceiling about %3$s m</string>
+    <string name="room_size_source_ar">tapped in AR</string>
+    <string name="room_size_source_manual">typed in</string>
     <string name="pdf_found_by">%1$s</string>
     <string name="pdf_model">model %1$s</string>
     <string name="pdf_confidence">confidence %1$d%%</string>

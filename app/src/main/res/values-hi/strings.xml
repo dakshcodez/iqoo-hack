@@ -282,6 +282,9 @@
     <string name="pdf_tag_nfc">कमरा NFC टैग से चुना गया</string>
     <string name="pdf_tag_manual">कमरा हाथ से चुना गया</string>
     <string name="pdf_room_empty">इस कमरे में कोई कमी दर्ज नहीं हुई।</string>
+    <string name="room_size_estimate">कमरे का आकार, अनुमान (%1$s): फ़र्श लगभग %2$s m², छत लगभग %3$s m</string>
+    <string name="room_size_source_ar">AR में टैप करके</string>
+    <string name="room_size_source_manual">हाथ से लिखा गया</string>
     <string name="pdf_found_by">%1$s</string>
     <string name="pdf_model">मॉडल %1$s</string>
     <string name="pdf_confidence">भरोसा %1$d%%</string>

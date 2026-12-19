@@ -20,7 +20,7 @@ object ReportBuilder {
         disclaimer: String,
         endedAtMs: Long,
         zone: ZoneId,
-        /** Captured room shapes by room id. Rooms without one get no `room_geometry`. */
+        /** Captured room shapes by room id. Rooms without one get no `roomGeometry`. */
         roomGeometry: Map<String, RoomGeometry> = emptyMap(),
     ): ReportJson {
         val inspection = snapshot.inspection
@@ -37,8 +37,7 @@ object ReportBuilder {
             rooms = snapshot.rooms.map { room ->
                 // A pin for a finding that was deleted, or that is in another room, is left out.
                 val geometry = roomGeometry[room.id]?.let { g ->
-                    val ids = findingIdsByRoom[room.id].orEmpty().toSet()
-                    g.copy(pins = g.pins.filter { it.findingId in ids })
+                    ReportRoomGeometry.of(g, findingIdsByRoom[room.id].orEmpty().toSet())
                 }
                 ReportRoom(room.code, room.name, room.tagSource?.name?.lowercase() ?: "manual", geometry)
             },
