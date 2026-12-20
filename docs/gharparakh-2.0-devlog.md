@@ -45,3 +45,11 @@ One smartphone that helps homebuyers verify whether a newly constructed flat has
   - Added plumbing flow/leakage/drainage checks with photo, video keyframe (`MediaMetadataRetriever`), and audio evidence plus AI dampness visual assist.
   - Added appliance nameplate verification (`OfflineOcrEngine` + `ApplianceLabelParser` + `HouseholdDetector`) capturing brand, model number, and serial number and comparing against `PromiseRequirement` specifications.
   - Verified with `FixtureCheckTest` (4/4 JVM unit tests passing) and synced all malfunctions/mismatches automatically into `FindingRepository`.
+
+### Phase 7 — Spatial Evidence Timeline & NFC Readiness (2026-12-20)
+- **Chronological Room-wise Timeline (`inspect/SpatialTimeline.kt`, `inspect/FloorPlanScreen.kt`)**:
+  - Built unified 3D Floor Plan / 2D Floor Plan / Chronological Evidence Timeline experience showing timestamp (`HH:mm`), room, category, measurements, confidence chip, photo/audio counts, expected-vs-observed details, and user confirmation checkboxes.
+  - Added 4-pillar room-wise commissioning completion percentages (0–100%) rendered on 2D/3D plans, `RoomCard`, and room progress bars.
+- **NFC Reader & Sticker Writer Prepared for iQOO 16 (`roomtag/NfcRoomTagSupport.kt`, `RoomTagScanScreen.kt`)**:
+  - Added NFC Forum Well-Known Text NDEF codec (`NfcPayloadCodec`) and foreground `NfcAdapter.enableReaderMode` + NTAG213/215 writer on NFC-equipped phones while preserving full QR room tag fallback on non-NFC phones.
+  - Verified with `SpatialTimelineAndNfcTest` (3/3 JVM unit tests passing).
