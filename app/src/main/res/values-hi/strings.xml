@@ -416,8 +416,8 @@
     <string name="home_active_focus">शॉर्टकट %1$s खोलते हैं, जहाँ सबसे ज़्यादा जाँच बाकी है।</string>
     <string name="home_active_continue">निरीक्षण जारी रखें</string>
     <string name="home_action_tiles">टाइल स्कैन</string>
-    <string name="home_action_promise">PromiseCheck</string>
-    <string name="home_action_fixture">FixtureCheck</string>
+    <string name="home_action_promise">वादे</string>
+    <string name="home_action_fixture">फिटिंग</string>
     <string name="home_action_report">रिपोर्ट</string>
     <string name="geo_repeat_add">रीडिंग जोड़ें</string>
     <string name="geo_repeat_stats">%3$d रीडिंग का औसत %1$.2f° ± %2$.2f° (दायरा %4$.2f° से %5$.2f°)। यह फैलाव दोहराव की स्थिरता है, सटीकता नहीं।</string>

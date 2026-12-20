@@ -416,8 +416,8 @@
     <string name="home_active_focus">Shortcuts open %1$s, the room with the most left to check.</string>
     <string name="home_active_continue">Continue inspection</string>
     <string name="home_action_tiles">Tile scan</string>
-    <string name="home_action_promise">PromiseCheck</string>
-    <string name="home_action_fixture">FixtureCheck</string>
+    <string name="home_action_promise">Promises</string>
+    <string name="home_action_fixture">Fixtures</string>
     <string name="home_action_report">Report</string>
     <string name="geo_repeat_add">Add reading</string>
     <string name="geo_repeat_stats">Mean %1$.2f° ± %2$.2f° over %3$d readings (range %4$.2f° to %5$.2f°). The spread is repeatability, not accuracy.</string>

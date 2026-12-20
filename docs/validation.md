@@ -266,6 +266,11 @@ Setup: created every table and index of schema 2 from `app/schemas/.../2.json` i
 Result: 10 tables, 0 differences. No column in schema 3 declares a SQL default, so the `DEFAULT` clauses the migration adds to `tap_samples` are not compared by Room.
 Notes / failures: a simulation of Room's schema check, not Room itself. The real upgrade on a phone with version 2 data is still to be run (install the 2.0 build over the `main` build on the F34 and open an old inspection).
 
+### Database upgrade from version 2 to 3, on a phone (2026-12-20, Samsung Galaxy F34, Daksh)
+Setup: the 2.0 release APK (`feature/gharparakh-2.0-intelligent-inspection` at 89e676a) installed with `adb install -r` over the `main` build of 2026-12-19, which held one draft inspection ("bx209", 2 rooms) in database version 2. App opened from the launcher; home screen checked by screenshot; `logcat -b crash` read.
+Result: the app opened with no crash. "bx209" is still listed under Recent inspections (Dec 19, 2026, 2 rooms, 0 findings, In progress), and the new in-progress card shows it with 0/2 rooms complete, 0 findings and 0 checks pending. A second `install -r` of a rebuilt APK kept the data again.
+Notes / failures: the card's "PromiseCheck" and "FixtureCheck" shortcut labels were cut off at this phone's font size; renamed "Promises" and "Fixtures" (Hindi "वादे", "फिटिंग") with less button padding, then fit. Only one old inspection was on the phone, with no findings, so findings and media surviving the upgrade were not checked here. The iQOO Z10 upgrade was not run.
+
 
 ## About screen
 
