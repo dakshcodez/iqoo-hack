@@ -134,7 +134,7 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
                 c.drawRect(x + 1f, y + 1f, x + cell - 1f, y + cell - 1f, fill)
                 val label = if (t.baseline) "${t.number}*" else t.number
                 c.drawText(label, x + 4f, y + 12f, if (t.samples == 0) tileTextDark else tileText)
-                if (t.samples > 0) c.drawText("${(t.confidence * 100).toInt()}% · ${t.samples}", x + 4f, y + cell - 5f, if (t.samples == 0) tileTextDark else tileText)
+                if (t.samples > 0) c.drawText("${if (t.verdict == "uncertain") "?" else "${(t.confidence * 100).toInt()}%"} · ${t.samples}", x + 4f, y + cell - 5f, if (t.samples == 0) tileTextDark else tileText)
             }
         }
         p.y = top + gridH + 6f

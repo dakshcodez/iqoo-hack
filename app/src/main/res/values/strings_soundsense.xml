@@ -78,6 +78,7 @@
     <!-- Tap warnings and errors from the view model -->
     <string name="soundsense_warn_clipped">Clipped impact — tap slightly gentler.</string>
     <string name="soundsense_warn_too_quiet">Impact too soft — knock firmly with a coin.</string>
+    <string name="soundsense_warn_select_tile">Sound ignored: tap a tile on the map first, then knock on it.</string>
     <string name="soundsense_warn_not_knock">Slow rise rejected (handling noise). Hold still and knock sharply.</string>
     <string name="soundsense_warn_inconsistent">Taps on %1$s disagreed — tap again to confirm.</string>
     <string name="soundsense_err_mic">Microphone unavailable</string>

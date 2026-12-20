@@ -31,6 +31,24 @@ class TileIntegrityMapTest {
     }
 
     @Test
+    fun withoutAReferenceTileTheUncalibratedRuleCanOnlySayUncertain() {
+        val rule = RuleClassifier()
+        val hollowLike = extractor.extract(Synth.tap(sr, 650.0, 42.0, lengthMs = 200.0))
+        val solidLike = extractor.extract(Synth.tap(sr, 3100.0, 4.2, lengthMs = 200.0))
+        for (f in listOf(hollowLike, solidLike)) {
+            val eval = BaselineAnomalyScreener.evaluate(f, rule, null)
+            assertTrue("score=${eval.anomalyScore}", eval.anomalyScore > BaselineAnomalyScreener.SOLID_AT)
+            assertTrue("score=${eval.anomalyScore}", eval.anomalyScore < BaselineAnomalyScreener.ANOMALY_AT)
+        }
+        // Three such taps make an uncertain tile, never a red or green one.
+        val agg = ThreeTapTileAggregator(3)
+        var last = agg.addTap(hollowLike, BaselineAnomalyScreener.evaluate(hollowLike, rule, null).anomalyScore, 200.0, 1L)
+        repeat(2) { last = agg.addTap(hollowLike, BaselineAnomalyScreener.evaluate(hollowLike, rule, null).anomalyScore, 200.0, 2L + it) }
+        assertEquals(TileScreeningVerdict.UNCERTAIN, last.verdict)
+        assertEquals("an uncertain tile carries no confidence", 0.0, last.confidence, 0.0)
+    }
+
+    @Test
     fun threeTapAggregatorReducesOutlierAndFlagsDisagreement() {
         val feat = extractor.extract(Synth.tap(sr, 900.0, 35.0, lengthMs = 200.0))
         val agg = ThreeTapTileAggregator(3)

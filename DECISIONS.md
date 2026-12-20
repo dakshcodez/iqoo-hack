@@ -156,3 +156,7 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - An untested check opens with no status and 0 working points. Save needs a chosen status as well as the "I physically tested" tick, so a single tap cannot record an untested fixture as working. Choosing Working fills in all points as working, which the buyer can lower.
 - Checks link to promises through `promisedSpecFor`: a main door to the main entrance door promise, a room door to an internal door promise, never the other. Untested, unconfirmed checks refresh the link whenever their room is opened; a tested check keeps the link it was saved with.
 
+## 2026-12-20: Tile scan listens only after a tile is chosen
+- Knocks count for 15 s after the buyer taps a tile on the map, renewed by each accepted knock, and listening stops when the tile has its 3 taps or is retested. Before, any sharp room sound while the screen was open was recorded as a tap on the selected tile, and that could put an invented defect in a signed report.
+- Without a reference tile, the uncalibrated rule's score is held inside the uncertain band, so it can say "uncertain" but never "solid" or "acoustic anomaly". A tile is compared, not judged on its own, until the rule is fitted on real recordings.
+- An uncertain tile has confidence 0 and shows "?" on the map, the heatmap image and the PDF, instead of a percentage that read as certainty.

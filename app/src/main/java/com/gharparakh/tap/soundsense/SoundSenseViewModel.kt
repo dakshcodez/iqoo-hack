@@ -2,6 +2,7 @@ package com.gharparakh.tap.soundsense
 
 import android.Manifest
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.AndroidViewModel
@@ -308,6 +309,7 @@ class SoundSenseViewModel(
 
     fun selectTile(cellId: String) {
         pipeline?.newSpot()
+        armedUntilMs = SystemClock.elapsedRealtime() + TILE_LISTEN_MS
         _state.update { it.copy(selectedTileId = cellId, lastTapWarning = null, exportedToReport = false) }
     }
 
@@ -405,8 +407,12 @@ class SoundSenseViewModel(
                 e.clipped -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_clipped)) }
                 e.tooQuiet -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_too_quiet)) }
                 e.notKnock -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_not_knock)) }
+                // A knock counts only for a tile the buyer picked in the last few seconds; any other
+                // sound while the screen is open (talking, a fan, the phone being moved) is not a tap.
+                !tileArmed() -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_select_tile)) }
                 else -> {
                     p.muteUntil(samplesSeen + (sampleRate * HAPTIC_MUTE_MS / 1000.0).toLong())
+                    armedUntilMs = SystemClock.elapsedRealtime() + TILE_LISTEN_MS
                     haptics.onTapDetected()
                     handleValidTileTap(e)
                 }
@@ -425,6 +431,12 @@ class SoundSenseViewModel(
             )
         }
     }
+
+    /** Elapsed-realtime deadline until which knocks are recorded on the selected tile. */
+    private var armedUntilMs = 0L
+
+    private fun tileArmed(): Boolean =
+        _state.value.selectedTileId != null && SystemClock.elapsedRealtime() <= armedUntilMs
 
     private fun handleValidTileTap(event: TapEvent) {
         val st = _state.value
@@ -448,6 +460,9 @@ class SoundSenseViewModel(
         if (res.verdict == TileScreeningVerdict.ACOUSTIC_ANOMALY && res.sampleCount >= 3) {
             haptics.onResult(TapVerdict.HOLLOW)
         }
+        // A finished tile stops listening. The next tile is highlighted, but it records only once the
+        // buyer taps it, so sounds while they move to it are not filed under it.
+        if (res.sampleCount >= 3) armedUntilMs = 0L
 
         launchSafely {
             val wavBytes = Wav.toBytes(PcmAudio(event.window.sampleRate, event.window.samples))
@@ -489,6 +504,8 @@ class SoundSenseViewModel(
         if (_state.value.signed) return
         aggregators.remove(cell.id)
         pipeline?.newSpot()
+        // Clearing a tile does not start listening: the buyer taps the tile again when ready to knock.
+        armedUntilMs = 0L
         launchSafely {
             mutateCell(cell.roomId, cell.id) { current ->
                 current.copy(
@@ -499,6 +516,8 @@ class SoundSenseViewModel(
                     sampleCount = 0,
                     historyJson = "[]",
                     featuresJson = null,
+                    audioPath = null,
+                    audioSha256 = null,
                 )
             }
         }
@@ -531,7 +550,7 @@ class SoundSenseViewModel(
                 val conf = when (verdict) {
                     TileScreeningVerdict.ACOUSTIC_ANOMALY -> eval.anomalyScore
                     TileScreeningVerdict.SOLID_BASELINE -> 1.0 - eval.anomalyScore
-                    else -> 1.0 - abs(eval.anomalyScore - 0.5) * 2.0
+                    else -> 0.0
                 }
                 container.tileMaps.saveCell(other.copy(verdict = verdict.name, anomalyScore = eval.anomalyScore, confidence = conf))
             }
@@ -876,3 +895,6 @@ class SoundSenseViewModel(
         stopListening()
     }
 }
+
+/** How long after picking a tile, or after its last knock, knocks still count for it. */
+private const val TILE_LISTEN_MS = 15_000L

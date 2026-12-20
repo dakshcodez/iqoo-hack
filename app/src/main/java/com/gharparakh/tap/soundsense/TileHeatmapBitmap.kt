@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import com.gharparakh.data.TileInspectionCell
 import com.gharparakh.tap.RoomTileSummary
+import com.gharparakh.tap.TileScreeningVerdict
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -101,8 +102,8 @@ object TileHeatmapBitmap {
                 c.drawText(code, rect.centerX(), rect.centerY() - 12f, badgePaint)
                 c.drawText(statusWord, rect.centerX(), rect.centerY() + 15f, detailPaint)
                 if (cell != null && cell.sampleCount > 0) {
-                    val conf = (cell.confidence * 100).roundToInt()
-                    c.drawText("${conf}% · ${cell.sampleCount}x", rect.centerX(), rect.centerY() + 37f, detailPaint)
+                    val conf = if (cell.verdict == TileScreeningVerdict.UNCERTAIN.name) "?" else "${(cell.confidence * 100).roundToInt()}%"
+                    c.drawText("$conf · ${cell.sampleCount}x", rect.centerX(), rect.centerY() + 37f, detailPaint)
                 }
             }
         }

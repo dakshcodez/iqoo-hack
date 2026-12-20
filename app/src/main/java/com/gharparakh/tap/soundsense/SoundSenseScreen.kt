@@ -501,7 +501,7 @@ private fun TileHeatmapCell(
             }
             if (cell.sampleCount > 0) {
                 Text(
-                    "${(cell.confidence * 100).roundToInt()}%",
+                    if (cell.verdict == TileScreeningVerdict.UNCERTAIN.name) "?" else "${(cell.confidence * 100).roundToInt()}%",
                     style = MaterialTheme.typography.titleSmall,
                     color = fg,
                     textAlign = TextAlign.Center,

@@ -82,6 +82,8 @@ data class RoomBaselineProfile(
 object BaselineAnomalyScreener {
     const val ANOMALY_AT = 0.70
     const val SOLID_AT = 0.30
+    private const val UNCERTAIN_LOW = SOLID_AT + 0.01
+    private const val UNCERTAIN_HIGH = ANOMALY_AT - 0.01
 
     data class Evaluation(
         val anomalyScore: Double,
@@ -117,8 +119,10 @@ object BaselineAnomalyScreener {
         val modelP = classifier.pHollow(features)
         val isUncalibratedRule = classifier is RuleClassifier && !classifier.params.calibrated
         if (baseline == null) {
+            // An uncalibrated rule with no reference tile has nothing to compare against, so it may
+            // not call a tile solid or anomalous: its score is held inside the uncertain band.
             return Evaluation(
-                anomalyScore = modelP,
+                anomalyScore = if (isUncalibratedRule) modelP.coerceIn(UNCERTAIN_LOW, UNCERTAIN_HIGH) else modelP,
                 mode = if (isUncalibratedRule) "uncalibrated-physics-screening" else "${classifier.modelName}/${classifier.modelVersion}",
             )
         }
@@ -198,7 +202,8 @@ class ThreeTapTileAggregator(val targetSamples: Int = 3) {
         val confidence = when (verdict) {
             TileScreeningVerdict.ACOUSTIC_ANOMALY -> medScore
             TileScreeningVerdict.SOLID_BASELINE -> 1.0 - medScore
-            TileScreeningVerdict.UNCERTAIN -> 1.0 - kotlin.math.abs(medScore - 0.5) * 2.0
+            // No call was made, so there is no confidence to show (a score near 0.5 used to read as 100%).
+            TileScreeningVerdict.UNCERTAIN -> 0.0
             TileScreeningVerdict.UNTESTED -> 0.0
         }.coerceIn(0.0, 1.0)
         val medFeat = DoubleArray(TapFeatures.NAMES.size) { idx ->
