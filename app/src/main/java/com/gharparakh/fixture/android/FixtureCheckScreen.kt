@@ -183,8 +183,8 @@ fun FixtureCheckScreen(
                     Text(stringResource(R.string.fixture_hero_title), style = MaterialTheme.typography.headlineSmall, color = brand.onHero)
                     Text(stringResource(R.string.fixture_hero_body), style = MaterialTheme.typography.bodyMedium, color = brand.onHeroMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Pill("Tested: ${state.testedCount}/${state.items.size}", ResultColors.Ok, ResultColors.OnOk)
-                        Pill("Issues: ${state.issueCount}", ResultColors.Defect, ResultColors.OnDefect)
+                        Pill(stringResource(R.string.fixture_pill_tested, state.testedCount, state.items.size), ResultColors.Ok, ResultColors.OnOk)
+                        Pill(stringResource(R.string.fixture_pill_issues, state.issueCount), ResultColors.Defect, ResultColors.OnDefect)
                     }
                 }
             }
@@ -220,7 +220,7 @@ fun FixtureCheckScreen(
                             shape = SegmentedButtonDefaults.itemShape(idx, cats.size),
                             icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         ) {
-                            Text(cat.title.substringBefore(' '), maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(cat.shortTitleRes()), maxLines = 1, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -236,13 +236,13 @@ fun FixtureCheckScreen(
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.error, modifier = Modifier.size(26.dp))
                             Spacer(Modifier.width(10.dp))
-                            Text(FixtureCommissioningLogic.ELECTRICAL_SAFETY_RULE, style = MaterialTheme.typography.bodySmall, color = colors.onErrorContainer, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.fixture_electrical_safety), style = MaterialTheme.typography.bodySmall, color = colors.onErrorContainer, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             } else if (state.activeCategory == FixtureCategory.DOOR_WINDOW) {
                 item {
-                    Text(FixtureCommissioningLogic.LOCK_HONESTY_RULE, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.fixture_lock_honesty), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
 
@@ -301,7 +301,7 @@ fun FixtureCheckScreen(
                         OutlinedTextField(
                             value = newFixtureName,
                             onValueChange = { newFixtureName = it },
-                            label = { Text("Add ${state.activeCategory.title} item in ${state.activeRoom?.name.orEmpty()}") },
+                            label = { Text(stringResource(R.string.fixture_add_item_label, stringResource(state.activeCategory.titleRes()), state.activeRoom?.name.orEmpty())) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -313,13 +313,34 @@ fun FixtureCheckScreen(
                             enabled = newFixtureName.isNotBlank(),
                             modifier = Modifier.heightIn(min = 52.dp),
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Add")
+                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.fixture_add_cd))
                         }
                     }
                 }
             }
         }
     }
+}
+
+@androidx.annotation.StringRes
+private fun FixtureCategory.titleRes(): Int = when (this) {
+    FixtureCategory.ELECTRICAL -> R.string.fixture_cat_electrical
+    FixtureCategory.DOOR_WINDOW -> R.string.fixture_cat_door_window
+    FixtureCategory.PLUMBING -> R.string.fixture_cat_plumbing
+    FixtureCategory.APPLIANCE -> R.string.fixture_cat_appliance
+}
+
+@androidx.annotation.StringRes
+private fun FixtureCategory.shortTitleRes(): Int =
+    if (this == FixtureCategory.DOOR_WINDOW) R.string.fixture_cat_door_window_short else titleRes()
+
+@androidx.annotation.StringRes
+private fun FixtureOpStatus.labelRes(): Int = when (this) {
+    FixtureOpStatus.UNTESTED -> R.string.fixture_status_untested
+    FixtureOpStatus.WORKING -> R.string.fixture_status_working
+    FixtureOpStatus.NOT_WORKING -> R.string.fixture_status_not_working
+    FixtureOpStatus.INTERMITTENT -> R.string.fixture_status_intermittent
+    FixtureOpStatus.DAMAGED -> R.string.fixture_status_damaged
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -356,10 +377,10 @@ private fun FixtureItemCard(
                 Column(Modifier.weight(1f)) {
                     Text(item.fixtureName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     item.promisedSpec?.let { spec ->
-                        Text("Promised spec: $spec", style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                        Text(stringResource(R.string.fixture_promised_spec, spec), style = MaterialTheme.typography.labelSmall, color = colors.primary)
                     }
                 }
-                VerdictChip(curStatus.label, tone)
+                VerdictChip(stringResource(curStatus.labelRes()), tone)
             }
 
             if (curStatus != FixtureOpStatus.UNTESTED) {
@@ -394,11 +415,13 @@ private fun FixtureItemCard(
                         Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            when (item.category) {
-                                FixtureCategory.ELECTRICAL.name -> "Scan Switchboard"
-                                FixtureCategory.APPLIANCE.name -> "Scan Label OCR"
-                                else -> "Capture Photo"
-                            },
+                            stringResource(
+                                when (item.category) {
+                                    FixtureCategory.ELECTRICAL.name -> R.string.fixture_scan_switchboard
+                                    FixtureCategory.APPLIANCE.name -> R.string.fixture_scan_label
+                                    else -> R.string.fixture_capture_photo
+                                },
+                            ),
                         )
                     }
                     if (item.category == FixtureCategory.DOOR_WINDOW.name || item.category == FixtureCategory.PLUMBING.name) {
@@ -409,7 +432,7 @@ private fun FixtureItemCard(
                         ) {
                             Icon(Icons.Outlined.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isRecordingAudio) "Recording…" else "Record Audio")
+                            Text(stringResource(if (isRecordingAudio) R.string.fixture_recording else R.string.fixture_record_audio))
                         }
                     }
                 }
@@ -418,7 +441,7 @@ private fun FixtureItemCard(
                     OutlinedButton(onClick = onCaptureVideo, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
                         Icon(Icons.Outlined.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Record Flow / Leak Video Evidence")
+                        Text(stringResource(R.string.fixture_record_video))
                     }
                 }
 
@@ -426,24 +449,24 @@ private fun FixtureItemCard(
                     OutlinedButton(onClick = onPlayAudio, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Play Recorded Audio Evidence")
+                        Text(stringResource(R.string.fixture_play_audio))
                     }
                 }
 
-                Text("Operational Status", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.fixture_op_status), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(FixtureOpStatus.WORKING, FixtureOpStatus.NOT_WORKING, FixtureOpStatus.INTERMITTENT, FixtureOpStatus.DAMAGED).forEach { opt ->
                         FilterChip(
                             selected = status == opt,
                             onClick = { status = opt },
-                            label = { Text(opt.label) },
+                            label = { Text(stringResource(opt.labelRes())) },
                         )
                     }
                 }
 
                 if (item.category == FixtureCategory.ELECTRICAL.name) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Total electrical points:")
+                        Text(stringResource(R.string.fixture_total_points))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { if (totalPts > 1) { totalPts--; workingPts = minOf(workingPts, totalPts) } }) {
                                 Icon(Icons.Outlined.Remove, contentDescription = null)
@@ -453,7 +476,7 @@ private fun FixtureItemCard(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Working points:")
+                        Text(stringResource(R.string.fixture_working_points))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { if (workingPts > 0) workingPts-- }) { Icon(Icons.Outlined.Remove, contentDescription = null) }
                             Text("$workingPts / $totalPts", fontWeight = FontWeight.Bold)
@@ -466,7 +489,7 @@ private fun FixtureItemCard(
                     OutlinedTextField(
                         value = brand,
                         onValueChange = { brand = it },
-                        label = { Text("Brand (OCR or observed)") },
+                        label = { Text(stringResource(R.string.fixture_brand_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -477,14 +500,14 @@ private fun FixtureItemCard(
                         OutlinedTextField(
                             value = modelNo,
                             onValueChange = { modelNo = it },
-                            label = { Text("Model No.") },
+                            label = { Text(stringResource(R.string.fixture_model_no)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
                             value = serialNo,
                             onValueChange = { serialNo = it },
-                            label = { Text("Serial No.") },
+                            label = { Text(stringResource(R.string.fixture_serial_no)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -494,17 +517,17 @@ private fun FixtureItemCard(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Commissioning notes (leakage, lock feel, drainage)") },
+                    label = { Text(stringResource(R.string.fixture_notes_label)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
-                    Text("I physically tested and confirm this commissioning status", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.fixture_confirm_tested), style = MaterialTheme.typography.bodySmall)
                 }
 
                 BigButton(
-                    text = "Save Commissioning Result",
+                    text = stringResource(R.string.fixture_save_result),
                     onClick = {
                         onSave(
                             status,

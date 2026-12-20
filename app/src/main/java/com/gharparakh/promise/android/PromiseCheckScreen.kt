@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -184,7 +185,7 @@ fun PromiseCheckScreen(
                         shape = MaterialTheme.shapes.large,
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SectionHeader(stringResource(R.string.promise_ingest_heading), trailing = if (state.pageCount > 0) "${state.pageCount} pg" else null)
+                            SectionHeader(stringResource(R.string.promise_ingest_heading), trailing = if (state.pageCount > 0) pluralStringResource(R.plurals.promise_pages_short, state.pageCount, state.pageCount) else null)
                             Text(stringResource(R.string.promise_ingest_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -195,7 +196,7 @@ fun PromiseCheckScreen(
                                 ) {
                                     Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Upload PDF")
+                                    Text(stringResource(R.string.promise_upload_pdf))
                                 }
                                 Button(
                                     onClick = {
@@ -210,7 +211,7 @@ fun PromiseCheckScreen(
                                 ) {
                                     Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Scan Page")
+                                    Text(stringResource(R.string.promise_scan_page))
                                 }
                             }
 
@@ -222,7 +223,7 @@ fun PromiseCheckScreen(
                                 ) {
                                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Multi-page Photos")
+                                    Text(stringResource(R.string.promise_multi_photos))
                                 }
                                 OutlinedButton(
                                     onClick = vm::loadSampleSpec,
@@ -231,20 +232,20 @@ fun PromiseCheckScreen(
                                 ) {
                                     Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Sample RERA Spec")
+                                    Text(stringResource(R.string.promise_sample_spec))
                                 }
                             }
 
                             if (state.llmPackAvailable) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Use Qwen3-0.6B LLM + strict grounding validator", style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.promise_use_llm), style = MaterialTheme.typography.bodySmall)
                                     Switch(checked = state.useLlmWhenAvailable, onCheckedChange = vm::toggleUseLlm)
                                 }
                             }
 
                             state.lastOcrSource?.let { src ->
                                 Text(
-                                    "Source: $src · OCR confidence ${state.lastOcrConfidence ?: 0}%",
+                                    stringResource(R.string.promise_ocr_source, src, state.lastOcrConfidence ?: 0),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -254,14 +255,14 @@ fun PromiseCheckScreen(
                                 FilterChip(
                                     selected = showRawOcr,
                                     onClick = { showRawOcr = !showRawOcr },
-                                    label = { Text(if (showRawOcr) "Hide OCR text" else "Edit / Paste OCR text") },
+                                    label = { Text(stringResource(if (showRawOcr) R.string.promise_ocr_hide else R.string.promise_ocr_edit)) },
                                 )
                                 if (state.extractedJsonPreview.isNotBlank()) {
                                     FilterChip(
                                         selected = showJson,
                                         onClick = { showJson = !showJson },
                                         leadingIcon = { Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                        label = { Text("Structured JSON") },
+                                        label = { Text(stringResource(R.string.promise_structured_json)) },
                                     )
                                 }
                             }
@@ -270,13 +271,13 @@ fun PromiseCheckScreen(
                                 OutlinedTextField(
                                     value = state.rawDocumentText,
                                     onValueChange = vm::updateRawText,
-                                    label = { Text("Specification document text (Indian English)") },
+                                    label = { Text(stringResource(R.string.promise_raw_text_label)) },
                                     minLines = 5,
                                     maxLines = 10,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 BigButton(
-                                    text = "Extract Structured Requirements",
+                                    text = stringResource(R.string.promise_extract_btn),
                                     onClick = vm::extractSpecificationsFromText,
                                     icon = Icons.AutoMirrored.Outlined.FactCheck,
                                     enabled = state.rawDocumentText.isNotBlank() && !state.processingBusy,
@@ -308,42 +309,42 @@ fun PromiseCheckScreen(
                 item {
                     SectionHeader(
                         stringResource(R.string.promise_comparison_heading),
-                        trailing = "${state.requirements.size} items",
+                        trailing = pluralStringResource(R.plurals.promise_items_count, state.requirements.size, state.requirements.size),
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             FilterChip(
                                 selected = state.filterStatus == null,
                                 onClick = { vm.setFilter(status = null) },
-                                label = { Text("All (${state.requirements.size})") },
+                                label = { Text(stringResource(R.string.promise_filter_all, state.requirements.size)) },
                             )
                         }
                         item {
                             FilterChip(
                                 selected = state.filterStatus == PromiseStatus.MATCHED.name,
                                 onClick = { vm.setFilter(status = PromiseStatus.MATCHED.name) },
-                                label = { Text("Matched (${state.matchedCount})") },
+                                label = { Text(stringResource(R.string.promise_filter_matched, state.matchedCount)) },
                             )
                         }
                         item {
                             FilterChip(
                                 selected = state.filterStatus == PromiseStatus.POSSIBLE_MISMATCH.name,
                                 onClick = { vm.setFilter(status = PromiseStatus.POSSIBLE_MISMATCH.name) },
-                                label = { Text("Mismatch") },
+                                label = { Text(stringResource(R.string.promise_filter_mismatch)) },
                             )
                         }
                         item {
                             FilterChip(
                                 selected = state.filterStatus == PromiseStatus.MISSING.name,
                                 onClick = { vm.setFilter(status = PromiseStatus.MISSING.name) },
-                                label = { Text("Missing") },
+                                label = { Text(stringResource(R.string.promise_filter_missing)) },
                             )
                         }
                         item {
                             FilterChip(
                                 selected = state.filterStatus == PromiseStatus.REQUIRES_MANUAL_VERIFICATION.name,
                                 onClick = { vm.setFilter(status = PromiseStatus.REQUIRES_MANUAL_VERIFICATION.name) },
-                                label = { Text("Manual Check (${state.manualCount})") },
+                                label = { Text(stringResource(R.string.promise_filter_manual, state.manualCount)) },
                             )
                         }
                     }
@@ -380,6 +381,14 @@ fun PromiseCheckScreen(
     }
 }
 
+@androidx.annotation.StringRes
+private fun PromiseStatus.labelRes(): Int = when (this) {
+    PromiseStatus.MATCHED -> R.string.promise_status_matched
+    PromiseStatus.MISSING -> R.string.promise_status_missing
+    PromiseStatus.POSSIBLE_MISMATCH -> R.string.promise_status_possible_mismatch
+    PromiseStatus.REQUIRES_MANUAL_VERIFICATION -> R.string.promise_status_manual
+}
+
 @Composable
 private fun PromiseHeroBanner(state: PromiseCheckUiState) {
     val brand = GharParakhTheme.brand
@@ -402,9 +411,9 @@ private fun PromiseHeroBanner(state: PromiseCheckUiState) {
             color = brand.onHeroMuted,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill("Matched: ${state.matchedCount}", ResultColors.Ok, ResultColors.OnOk)
-            Pill("Discrepancies: ${state.mismatchCount}", ResultColors.Defect, ResultColors.OnDefect)
-            Pill("Manual: ${state.manualCount}", ResultColors.Uncertain, ResultColors.OnUncertain)
+            Pill(stringResource(R.string.promise_pill_matched, state.matchedCount), ResultColors.Ok, ResultColors.OnOk)
+            Pill(stringResource(R.string.promise_pill_discrepancies, state.mismatchCount), ResultColors.Defect, ResultColors.OnDefect)
+            Pill(stringResource(R.string.promise_pill_manual, state.manualCount), ResultColors.Uncertain, ResultColors.OnUncertain)
         }
     }
 }
@@ -438,19 +447,19 @@ private fun RequirementComparisonCard(
                     Text(req.roomName.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.primary)
                     Text(req.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
-                VerdictChip(status.label, tone)
+                VerdictChip(stringResource(status.labelRes()), tone)
             }
 
             // Contract vs Reality Table Row
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("PROMISED", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.promise_col_promised), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(PromiseComparator.formatPromised(req), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("OBSERVED", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.promise_col_observed), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(
-                        req.observedCondition.ifBlank { "Awaiting on-site check" },
+                        req.observedCondition.ifBlank { stringResource(R.string.promise_awaiting_check) },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -459,8 +468,8 @@ private fun RequirementComparisonCard(
             if (req.ocrLabelText != null || req.detectedObjects != null) {
                 Text(
                     listOfNotNull(
-                        req.detectedObjects?.let { "Vision: $it" },
-                        req.ocrLabelText?.let { "OCR: ${it.replace("\n", " ").take(70)}" },
+                        req.detectedObjects?.let { stringResource(R.string.promise_vision_detected, it) },
+                        req.ocrLabelText?.let { stringResource(R.string.promise_ocr_label_text, it.replace("\n", " ").take(70)) },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
@@ -477,7 +486,7 @@ private fun RequirementComparisonCard(
                 var confirmMat by remember(req.id) { mutableStateOf(false) }
                 var note by remember(req.id) { mutableStateOf("") }
 
-                Text("Document excerpt: \"${req.rawExcerpt}\"", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.promise_doc_excerpt, req.rawExcerpt), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
 
                 Button(
                     onClick = onCameraVerify,
@@ -485,19 +494,19 @@ private fun RequirementComparisonCard(
                 ) {
                     Icon(Icons.Outlined.CameraAlt, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Verify with Camera (Vision + Label OCR)")
+                    Text(stringResource(R.string.promise_verify_camera))
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = present, onCheckedChange = { present = it })
-                        Text("Item present in room", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.promise_item_present), style = MaterialTheme.typography.bodyMedium)
                     }
                     if (present) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { if (qty > 0) qty-- }) { Icon(Icons.Outlined.Remove, contentDescription = "Less") }
-                            Text("Qty: $qty", style = MaterialTheme.typography.titleSmall)
-                            IconButton(onClick = { qty++ }) { Icon(Icons.Outlined.Add, contentDescription = "More") }
+                            IconButton(onClick = { if (qty > 0) qty-- }) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.promise_qty_less)) }
+                            Text(stringResource(R.string.promise_qty, qty), style = MaterialTheme.typography.titleSmall)
+                            IconButton(onClick = { qty++ }) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.promise_qty_more)) }
                         }
                     }
                 }
@@ -506,13 +515,13 @@ private fun RequirementComparisonCard(
                     OutlinedTextField(
                         value = brandInput,
                         onValueChange = { brandInput = it },
-                        label = { Text("Observed brand (promised: ${req.expectedBrand})") },
+                        label = { Text(stringResource(R.string.promise_observed_brand, req.expectedBrand.orEmpty())) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmBrand, onCheckedChange = { confirmBrand = it })
-                        Text("I physically verified the promised brand engraving/box", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.promise_confirm_brand), style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -520,20 +529,20 @@ private fun RequirementComparisonCard(
                 if (present && matOrFin.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = confirmMat, onCheckedChange = { confirmMat = it })
-                        Text("I verified material/grade ($matOrFin) via physical check or invoice", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.promise_confirm_material, matOrFin), style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Verification note") },
+                    label = { Text(stringResource(R.string.promise_note_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 BigButton(
-                    text = "Update Verification Status",
+                    text = stringResource(R.string.promise_update_status),
                     onClick = {
                         onSaveManual(present, if (present) qty else 0, brandInput, confirmMat, confirmBrand, note)
                     },

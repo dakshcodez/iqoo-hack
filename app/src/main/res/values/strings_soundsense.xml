@@ -42,4 +42,70 @@
     <string name="waterflow_record_start">Record 4 s plumbing audio</string>
     <string name="waterflow_recording">Recording water flow / pipe sound…</string>
     <string name="waterflow_save">Confirm &amp; save plumbing evidence</string>
+
+    <!-- Acoustic monitor -->
+    <string name="soundsense_dsp_standby">Audio DSP standby</string>
+    <string name="soundsense_floor_dbfs">Floor %1$d dBFS</string>
+    <string name="soundsense_calibrating">Calibrating…</string>
+    <string name="tiletap_counts_line">Solid: %1$d · Uncertain: %2$d · Anomaly: %3$d</string>
+    <string name="tiletap_legend_solid">Solid baseline</string>
+    <string name="tiletap_legend_uncertain">Uncertain</string>
+    <string name="tiletap_legend_anomaly">Acoustic anomaly</string>
+    <string name="tiletap_mode_line">Mode: %1$s</string>
+    <string name="tiletap_mode_last_tap">Mode: %1$s · Last tap %2$d ms</string>
+    <string name="tiletap_baseline_cd">Baseline</string>
+    <string name="tiletap_cell_tap">Tap</string>
+    <string name="tiletap_inspector_title">Tile %1$s (%2$d/3 taps)</string>
+    <string name="tiletap_confidence_line">Screening confidence %1$d%% · Anomaly index %2$d%%</string>
+    <string name="tiletap_sample_line">Sample #%1$d · Anomaly %2$.0f%% · Decay %3$.1f ms · Dom %4$.0f Hz · BW %5$.0f Hz</string>
+    <string name="tiletap_pos_chip">Pos: %1$s</string>
+    <string name="tiletap_force_chip">Force: %1$s</string>
+    <plurals name="tiletap_saved_samples">
+        <item quantity="one">Saved %1$d physical tile sample in this session (grouped by tile ID for leak-free splits).</item>
+        <item quantity="other">Saved %1$d physical tile samples in this session (grouped by tile ID for leak-free splits).</item>
+    </plurals>
+    <string name="tiletap_type_vitrified">Vitrified 600x600</string>
+    <string name="tiletap_type_ceramic">Ceramic 300x450</string>
+    <string name="tiletap_type_porcelain">Porcelain 800x800</string>
+    <string name="tiletap_type_marble">Marble/Granite</string>
+    <string name="tiletap_pos_center">Center</string>
+    <string name="tiletap_pos_corner">Corner</string>
+    <string name="tiletap_pos_edge">Edge</string>
+    <string name="tiletap_force_soft">Soft</string>
+    <string name="tiletap_force_medium">Medium</string>
+    <string name="tiletap_force_firm">Firm</string>
+
+    <!-- Tap warnings and errors from the view model -->
+    <string name="soundsense_warn_clipped">Clipped impact — tap slightly gentler.</string>
+    <string name="soundsense_warn_too_quiet">Impact too soft — knock firmly with a coin.</string>
+    <string name="soundsense_warn_not_knock">Slow rise rejected (handling noise). Hold still and knock sharply.</string>
+    <string name="soundsense_warn_inconsistent">Taps on %1$s disagreed — tap again to confirm.</string>
+    <string name="soundsense_err_mic">Microphone unavailable</string>
+    <string name="doorcheck_default_label">Main entrance / Room door</string>
+    <string name="waterflow_default_label">Basin tap &amp; drain</string>
+
+    <!-- DoorCheck -->
+    <string name="doorcheck_unit_label">Door or Window Unit</string>
+    <string name="doorcheck_clip_metrics">Recorded %1$.1f s · Peak %2$.1f dBFS · Crest %3$.1f dB</string>
+    <string name="soundsense_play">Play</string>
+    <string name="doorcheck_toggle_smooth">Opens and closes smoothly without scraping</string>
+    <string name="doorcheck_toggle_lock">Latch / lock engages securely (user-confirmed)</string>
+    <string name="doorcheck_toggle_sound">Abnormal hinge squeak, rattle or frame rub heard</string>
+    <string name="doorcheck_toggle_damage">Visible frame, glass or hardware damage</string>
+    <string name="doorcheck_observation">Inspector observation</string>
+    <string name="soundsense_saved_to_report">Saved to room report</string>
+
+    <!-- WaterFlow -->
+    <string name="waterflow_point_label">Plumbing point / fixture</string>
+    <string name="waterflow_record_short">Record 4 s</string>
+    <string name="waterflow_clip_metrics">Audio %1$.1f s · RMS %2$.1f dBFS · ZCR %3$.0f Hz</string>
+    <string name="waterflow_condition_heading">Observed flow &amp; acoustic condition</string>
+    <string name="waterflow_cond_normal">Normal steady flow</string>
+    <string name="waterflow_cond_hammer">Audible water hammer / knock</string>
+    <string name="waterflow_cond_hiss">Hissing / suspected pipe leak</string>
+    <string name="waterflow_cond_gurgle">Slow drainage / gurgling</string>
+    <string name="waterflow_cond_lowpressure">Low pressure / sputter</string>
+    <string name="waterflow_toggle_leak">Visible water leakage or dripping observed</string>
+    <string name="waterflow_toggle_confirmed">I physically confirmed this plumbing observation</string>
+    <string name="waterflow_notes_builder">Notes for builder</string>
 </resources>

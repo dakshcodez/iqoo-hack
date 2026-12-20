@@ -7,4 +7,73 @@
     <string name="promise_ingest_body">Upload a specification PDF or photograph multiple pages. Text is extracted on-device using digital PDF streams and offline Tesseract OCR.</string>
     <string name="promise_comparison_heading">2. Contract vs Reality Verification</string>
     <string name="promise_honest_limit">PromiseCheck never claims material grade (e.g. granite vs quartz or SS 304) from camera appearance alone. Items with material specifications remain in Manual Verification until confirmed by the buyer or invoice.</string>
+
+    <!-- Screen -->
+    <string name="promise_upload_pdf">Upload PDF</string>
+    <string name="promise_scan_page">Scan Page</string>
+    <string name="promise_multi_photos">Multi-page Photos</string>
+    <string name="promise_sample_spec">Sample RERA Spec</string>
+    <string name="promise_use_llm">Use Qwen3-0.6B LLM + strict grounding validator</string>
+    <string name="promise_ocr_source">Source: %1$s · OCR confidence %2$d%%</string>
+    <string name="promise_ocr_hide">Hide OCR text</string>
+    <string name="promise_ocr_edit">Edit / Paste OCR text</string>
+    <string name="promise_structured_json">Structured JSON</string>
+    <string name="promise_raw_text_label">Specification document text (Indian English)</string>
+    <string name="promise_extract_btn">Extract Structured Requirements</string>
+    <plurals name="promise_pages_short">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="promise_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="promise_filter_all">All (%1$d)</string>
+    <string name="promise_filter_matched">Matched (%1$d)</string>
+    <string name="promise_filter_mismatch">Mismatch</string>
+    <string name="promise_filter_missing">Missing</string>
+    <string name="promise_filter_manual">Manual Check (%1$d)</string>
+    <string name="promise_pill_matched">Matched: %1$d</string>
+    <string name="promise_pill_discrepancies">Discrepancies: %1$d</string>
+    <string name="promise_pill_manual">Manual: %1$d</string>
+    <string name="promise_status_matched">Matched</string>
+    <string name="promise_status_missing">Missing</string>
+    <string name="promise_status_possible_mismatch">Possible mismatch</string>
+    <string name="promise_status_manual">Manual verification</string>
+    <string name="promise_col_promised">PROMISED</string>
+    <string name="promise_col_observed">OBSERVED</string>
+    <string name="promise_awaiting_check">Awaiting on-site check</string>
+    <string name="promise_vision_detected">Vision: %1$s</string>
+    <string name="promise_ocr_label_text">OCR: %1$s</string>
+    <string name="promise_doc_excerpt">Document excerpt: \"%1$s\"</string>
+    <string name="promise_verify_camera">Verify with Camera (Vision + Label OCR)</string>
+    <string name="promise_item_present">Item present in room</string>
+    <string name="promise_qty_less">Less</string>
+    <string name="promise_qty_more">More</string>
+    <string name="promise_qty">Qty: %1$d</string>
+    <string name="promise_observed_brand">Observed brand (promised: %1$s)</string>
+    <string name="promise_confirm_brand">I physically verified the promised brand engraving/box</string>
+    <string name="promise_confirm_material">I verified material/grade (%1$s) via physical check or invoice</string>
+    <string name="promise_note_label">Verification note</string>
+    <string name="promise_update_status">Update Verification Status</string>
+
+    <!-- Status / error messages from the view model -->
+    <string name="promise_busy_pdf">Reading PDF &amp; running offline OCR…</string>
+    <plurals name="promise_busy_pages">
+        <item quantity="one">Running offline OCR on %1$d page…</item>
+        <item quantity="other">Running offline OCR on %1$d pages…</item>
+    </plurals>
+    <string name="promise_busy_extract">Extracting structured specifications…</string>
+    <string name="promise_busy_vision">Running on-device Vision + Label OCR…</string>
+    <string name="promise_err_pdf">Could not read PDF: %1$s</string>
+    <string name="promise_err_no_text">No readable text found on page. Ensure sharp lighting and focus.</string>
+    <string name="promise_err_no_items">No recognizable specification items extracted. Edit text or add room headings.</string>
+    <string name="promise_err_photo">Could not open verification photo.</string>
+    <string name="promise_doc_sample">Sample RERA Annexure-B (Demo)</string>
+    <string name="promise_doc_pdf_default">Specification.pdf</string>
+    <plurals name="promise_doc_photographed">
+        <item quantity="one">Photographed Spec (%1$d page)</item>
+        <item quantity="other">Photographed Spec (%1$d pages)</item>
+    </plurals>
+    <string name="promise_doc_builder_spec">Builder specification</string>
 </resources>

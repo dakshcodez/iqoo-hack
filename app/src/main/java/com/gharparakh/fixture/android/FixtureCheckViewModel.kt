@@ -11,6 +11,7 @@ import androidx.annotation.RequiresPermission
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.App
+import com.gharparakh.R
 import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FixtureCommissionCheck
@@ -67,6 +68,7 @@ class FixtureCheckViewModel(
     initialRoomId: String?,
 ) : AndroidViewModel(app) {
     private val container = (app as App).container
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
     private val activeRoomId = MutableStateFlow(initialRoomId)
     private val _state = MutableStateFlow(FixtureCheckUiState(inspectionId = inspectionId))
     val state: StateFlow<FixtureCheckUiState> = _state.asStateFlow()
@@ -153,7 +155,7 @@ class FixtureCheckViewModel(
      */
     fun attachPhotoAndAnalyze(item: FixtureCommissionCheck, photoUri: Uri) {
         if (_state.value.signed) return
-        _state.update { it.copy(busyMessage = "Analyzing ${item.fixtureName} offline…") }
+        _state.update { it.copy(busyMessage = str(R.string.fixture_busy_analyzing, item.fixtureName)) }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val bmp = decodeBitmap(app, photoUri)
@@ -165,7 +167,7 @@ class FixtureCheckViewModel(
                 val jpg = bitmapToJpeg(bmp)
                 val stored = container.mediaStore.save(inspectionId, item.id, MediaKind.PHOTO, "jpg", jpg)
                 var updated = item.copy(photoPath = stored.path, photoSha256 = stored.sha256)
-                var aiHint = "Evidence photo saved (SHA-256 ${stored.sha256.take(8)}…)."
+                var aiHint = str(R.string.fixture_hint_photo_saved, stored.sha256.take(8))
 
                 when (item.category) {
                     FixtureCategory.ELECTRICAL.name -> {
@@ -196,19 +198,19 @@ class FixtureCheckViewModel(
                             serialNumber = parsed.serialNumber ?: updated.serialNumber,
                         )
                         aiHint = buildList {
-                            parsed.brand?.let { add("Brand: $it") }
-                            parsed.modelNumber?.let { add("Model: $it") }
-                            parsed.serialNumber?.let { add("S/N: $it") }
-                            if (seenObjs.isNotEmpty()) add("Detected: ${seenObjs.distinct().joinToString()}")
-                        }.joinToString(" · ").ifEmpty { "Nameplate photo captured; enter or verify brand/model below." }
+                            parsed.brand?.let { add(str(R.string.fixture_hint_brand, it)) }
+                            parsed.modelNumber?.let { add(str(R.string.fixture_hint_model, it)) }
+                            parsed.serialNumber?.let { add(str(R.string.fixture_hint_serial, it)) }
+                            if (seenObjs.isNotEmpty()) add(str(R.string.fixture_hint_detected, seenObjs.distinct().joinToString()))
+                        }.joinToString(" · ").ifEmpty { str(R.string.fixture_hint_nameplate) }
                     }
                     else -> {
                         // Visual moisture/crack assist for Plumbing & Door/Window (never auto-confirmed!)
                         var scoreNote: String? = null
                         CrackClassifier.load(container.models)?.use { clf ->
                             val scores = clf.scores(bmp)
-                            if (scores.damp >= 0.72f) scoreNote = "AI visual assist: possible moisture/stain cue (${(scores.damp * 100).toInt()}%) — user confirmation required."
-                            else if (scores.crack >= 0.65f) scoreNote = "AI visual assist: possible surface crack (${(scores.crack * 100).toInt()}%) — user confirmation required."
+                            if (scores.damp >= 0.72f) scoreNote = str(R.string.fixture_hint_moisture, (scores.damp * 100).toInt())
+                            else if (scores.crack >= 0.65f) scoreNote = str(R.string.fixture_hint_crack, (scores.crack * 100).toInt())
                         }
                         if (scoreNote != null) aiHint = scoreNote!!
                     }
@@ -227,7 +229,7 @@ class FixtureCheckViewModel(
     /** Extracts a hashed keyframe evidence photo from a plumbing video clip so PDF & .gpr bundle verify it. */
     fun attachPlumbingVideoKeyframe(item: FixtureCommissionCheck, videoUri: Uri) {
         if (_state.value.signed) return
-        _state.update { it.copy(busyMessage = "Extracting plumbing video keyframe evidence…") }
+        _state.update { it.copy(busyMessage = str(R.string.fixture_busy_keyframe)) }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val retriever = MediaMetadataRetriever()
@@ -242,7 +244,7 @@ class FixtureCheckViewModel(
                     _state.update { cur ->
                         cur.copy(
                             busyMessage = null,
-                            aiHintByItem = cur.aiHintByItem + (item.id to "Video frame hashed & attached (${stored.sha256.take(8)}…)."),
+                            aiHintByItem = cur.aiHintByItem + (item.id to str(R.string.fixture_hint_video_frame, stored.sha256.take(8))),
                         )
                     }
                 } else {
@@ -291,7 +293,7 @@ class FixtureCheckViewModel(
             _state.update { cur ->
                 cur.copy(
                     recordingForId = null,
-                    aiHintByItem = cur.aiHintByItem + (item.id to "Recorded 3.5s audio evidence (SHA-256 ${stored.sha256.take(8)}…)."),
+                    aiHintByItem = cur.aiHintByItem + (item.id to str(R.string.fixture_hint_audio_saved, stored.sha256.take(8))),
                 )
             }
         }
