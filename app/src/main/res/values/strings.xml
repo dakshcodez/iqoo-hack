@@ -419,4 +419,14 @@
     <string name="home_action_promise">PromiseCheck</string>
     <string name="home_action_fixture">FixtureCheck</string>
     <string name="home_action_report">Report</string>
+    <string name="geo_repeat_add">Add reading</string>
+    <string name="geo_repeat_stats">Mean %1$.2f° ± %2$.2f° over %3$d readings (range %4$.2f° to %5$.2f°). The spread is repeatability, not accuracy.</string>
+    <string name="geo_calib_heading">Calibrate this phone (flip test)</string>
+    <string name="geo_calib_step1">Lay the phone on a steady spot and record. Any spot works; it does not need to be level.</string>
+    <string name="geo_calib_step2">Now turn the phone half a turn (180°) on the same spot, edges in the same place, and record again.</string>
+    <string name="geo_calib_done">Calibrated: this phone reads %1$.2f° and %2$.2f° off on a level surface. Floor readings are corrected for it.</string>
+    <string name="geo_calib_rejected">The two readings differ by more than a sensor error can explain. The phone probably moved; try again.</string>
+    <string name="geo_calib_record1">Record position 1</string>
+    <string name="geo_calib_record2">Record position 2</string>
+    <string name="geo_calib_clear">Clear calibration</string>
 </resources>

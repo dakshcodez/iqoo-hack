@@ -419,4 +419,14 @@
     <string name="home_action_promise">PromiseCheck</string>
     <string name="home_action_fixture">FixtureCheck</string>
     <string name="home_action_report">रिपोर्ट</string>
+    <string name="geo_repeat_add">रीडिंग जोड़ें</string>
+    <string name="geo_repeat_stats">%3$d रीडिंग का औसत %1$.2f° ± %2$.2f° (दायरा %4$.2f° से %5$.2f°)। यह फैलाव दोहराव की स्थिरता है, सटीकता नहीं।</string>
+    <string name="geo_calib_heading">इस फ़ोन को कैलिब्रेट करें (पलट जाँच)</string>
+    <string name="geo_calib_step1">फ़ोन को किसी स्थिर जगह पर रखकर रिकॉर्ड करें। जगह समतल होना ज़रूरी नहीं।</string>
+    <string name="geo_calib_step2">अब फ़ोन को उसी जगह आधा घुमाएँ (180°), किनारे उसी जगह रखें, और फिर रिकॉर्ड करें।</string>
+    <string name="geo_calib_done">कैलिब्रेट हो गया: समतल सतह पर यह फ़ोन %1$.2f° और %2$.2f° हटकर पढ़ता है। फ़र्श की रीडिंग में इसे सुधारा जाता है।</string>
+    <string name="geo_calib_rejected">दोनों रीडिंग में इतना अंतर है जो सेंसर की गलती से नहीं आता। शायद फ़ोन हिल गया; फिर कोशिश करें।</string>
+    <string name="geo_calib_record1">पहली स्थिति रिकॉर्ड करें</string>
+    <string name="geo_calib_record2">दूसरी स्थिति रिकॉर्ड करें</string>
+    <string name="geo_calib_clear">कैलिब्रेशन हटाएँ</string>
 </resources>
