@@ -41,6 +41,27 @@ class FixtureCheckTest {
     }
 
     @Test
+    fun aMainDoorIsComparedWithTheMainDoorPromiseNotAnInternalDoor() {
+        fun promise(id: String, item: String, brand: String? = null) = PromiseRequirement(
+            id = id, inspectionId = "i1", roomId = "r1", roomName = "Living room", itemName = item, expectedBrand = brand,
+        )
+        // Extraction order puts the internal door's Godrej latch first in this room.
+        val promises = listOf(promise("p1", "Internal door", "Godrej"), promise("p2", "Main entrance door"))
+        val checks = FixtureCommissioningLogic.defaultChecksForRoom("i1", "r1", "LIV", promises)
+        assertEquals("Main entrance door", checks.first { it.fixtureName.contains("entrance") }.promisedSpec)
+
+        assertEquals(
+            "Internal door [Godrej]",
+            FixtureCommissioningLogic.promisedSpecFor(FixtureCategory.DOOR_WINDOW, "Room door, hinges & latch", promises),
+        )
+        // No internal door promise: a room door is left unlinked rather than given the main door's.
+        assertEquals(
+            null,
+            FixtureCommissioningLogic.promisedSpecFor(FixtureCategory.DOOR_WINDOW, "Room door, hinges & latch", listOf(promise("p2", "Main entrance door"))),
+        )
+    }
+
+    @Test
     fun findingTriggerDetectsShortfallMalfunctionAndBrandMismatch() {
         val okSwitch = FixtureCommissionCheck(
             id = "f1", inspectionId = "i1", roomId = "r1", category = FixtureCategory.ELECTRICAL.name,

@@ -406,11 +406,14 @@ private fun FixtureItemCard(
             if (expanded && !signed) {
                 HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(vertical = 4.dp))
 
+                // An untested item starts with nothing chosen: the buyer picks what they saw.
                 var status by remember(item.id, item.status) {
-                    mutableStateOf(if (curStatus == FixtureOpStatus.UNTESTED) FixtureOpStatus.WORKING else curStatus)
+                    mutableStateOf(if (curStatus == FixtureOpStatus.UNTESTED) null else curStatus)
                 }
                 var totalPts by remember(item.id, item.totalPoints) { mutableStateOf(item.totalPoints ?: 4) }
-                var workingPts by remember(item.id, item.workingPoints) { mutableStateOf(item.workingPoints ?: item.totalPoints ?: 4) }
+                var workingPts by remember(item.id, item.workingPoints) {
+                    mutableStateOf(if (curStatus == FixtureOpStatus.UNTESTED) 0 else item.workingPoints ?: item.totalPoints ?: 4)
+                }
                 var brand by remember(item.id, item.brand) { mutableStateOf(item.brand.orEmpty()) }
                 var modelNo by remember(item.id, item.modelNumber) { mutableStateOf(item.modelNumber.orEmpty()) }
                 var serialNo by remember(item.id, item.serialNumber) { mutableStateOf(item.serialNumber.orEmpty()) }
@@ -466,7 +469,10 @@ private fun FixtureItemCard(
                     listOf(FixtureOpStatus.WORKING, FixtureOpStatus.NOT_WORKING, FixtureOpStatus.INTERMITTENT, FixtureOpStatus.DAMAGED).forEach { opt ->
                         FilterChip(
                             selected = status == opt,
-                            onClick = { status = opt },
+                            onClick = {
+                                status = opt
+                                if (opt == FixtureOpStatus.WORKING && workingPts == 0) workingPts = totalPts
+                            },
                             label = { Text(stringResource(opt.labelRes())) },
                         )
                     }
@@ -537,8 +543,9 @@ private fun FixtureItemCard(
                 BigButton(
                     text = stringResource(R.string.fixture_save_result),
                     onClick = {
+                        val chosen = status ?: return@BigButton
                         onSave(
-                            status,
+                            chosen,
                             if (item.category == FixtureCategory.ELECTRICAL.name) totalPts else item.totalPoints,
                             if (item.category == FixtureCategory.ELECTRICAL.name) workingPts else item.workingPoints,
                             brand,
@@ -549,7 +556,7 @@ private fun FixtureItemCard(
                         )
                     },
                     icon = Icons.Outlined.CheckCircle,
-                    enabled = confirmed,
+                    enabled = confirmed && status != null,
                 )
             }
         }

@@ -152,3 +152,7 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - When the specification is read again, a saved promise is removed if its sentence is in the text, the new reading does not produce it, and it has no evidence (no photo, observation or finding). Anything with evidence stays. Promises from sentences not in the current text are kept, because the text is not restored when the screen reopens.
 - The rule-based extractor splits a clause at "and" / "with" only when each side names a different item, so "CP fittings and wall mixer taps" stays one promise.
 
+## 2026-12-20: FixtureCheck starts an untested check with nothing chosen
+- An untested check opens with no status and 0 working points. Save needs a chosen status as well as the "I physically tested" tick, so a single tap cannot record an untested fixture as working. Choosing Working fills in all points as working, which the buyer can lower.
+- Checks link to promises through `promisedSpecFor`: a main door to the main entrance door promise, a room door to an internal door promise, never the other. Untested, unconfirmed checks refresh the link whenever their room is opened; a tested check keeps the link it was saved with.
+

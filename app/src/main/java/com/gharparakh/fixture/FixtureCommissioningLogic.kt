@@ -45,12 +45,12 @@ object FixtureCommissioningLogic {
         "Microphone audio documents hinge squeaks, frame scraping, or latch clicks as evidence; " +
             "it cannot independently certify lock security. User confirmation is mandatory."
 
-    fun defaultChecksForRoom(
-        inspectionId: String,
-        roomId: String,
-        roomCode: String,
-        roomPromises: List<PromiseRequirement> = emptyList(),
-    ): List<FixtureCommissionCheck> {
+    /**
+     * The room's promise that a check should be compared against, as one line ("6x Electrical
+     * points [Havells / Legrand]"), or null if the room has none for it. A main door is matched to
+     * the main entrance door promise and a room door to an internal door, never the other way.
+     */
+    fun promisedSpecFor(category: FixtureCategory, fixtureName: String, roomPromises: List<PromiseRequirement>): String? {
         fun matchSpec(keyword: String): String? =
             roomPromises.firstOrNull { it.itemName.contains(keyword, ignoreCase = true) }?.let { p ->
                 listOfNotNull(
@@ -60,7 +60,24 @@ object FixtureCommissioningLogic {
                     p.expectedMaterial,
                 ).joinToString(" ")
             }
+        return when (category) {
+            FixtureCategory.ELECTRICAL -> matchSpec("electrical") ?: matchSpec("switch")
+            FixtureCategory.DOOR_WINDOW -> when {
+                fixtureName.contains("window", true) -> matchSpec("window")
+                fixtureName.contains("entrance", true) -> matchSpec("main entrance door")
+                else -> matchSpec("internal door")
+            }
+            FixtureCategory.PLUMBING -> matchSpec("tap") ?: matchSpec("sink") ?: matchSpec("commode")
+            FixtureCategory.APPLIANCE -> matchSpec("fan") ?: matchSpec("chimney") ?: matchSpec("geyser")
+        }
+    }
 
+    fun defaultChecksForRoom(
+        inspectionId: String,
+        roomId: String,
+        roomCode: String,
+        roomPromises: List<PromiseRequirement> = emptyList(),
+    ): List<FixtureCommissionCheck> {
         val code = roomCode.uppercase(Locale.US)
         val templates = buildList {
             // Electrical in every room
@@ -90,12 +107,7 @@ object FixtureCommissioningLogic {
 
         val now = System.currentTimeMillis()
         return templates.map { (cat, name, pts) ->
-            val specHint = when (cat) {
-                FixtureCategory.ELECTRICAL -> matchSpec("electrical") ?: matchSpec("switch")
-                FixtureCategory.DOOR_WINDOW -> if (name.contains("window", true)) matchSpec("window") else matchSpec("door")
-                FixtureCategory.PLUMBING -> matchSpec("tap") ?: matchSpec("sink") ?: matchSpec("commode")
-                FixtureCategory.APPLIANCE -> matchSpec("fan") ?: matchSpec("chimney") ?: matchSpec("geyser")
-            }
+            val specHint = promisedSpecFor(cat, name, roomPromises)
             FixtureCommissionCheck(
                 id = UUID.randomUUID().toString(),
                 inspectionId = inspectionId,

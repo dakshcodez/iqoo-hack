@@ -137,11 +137,23 @@ class FixtureCheckViewModel(
     private fun observeRoomFixtures(room: FlatRoom) {
         viewModelScope.launch {
             val existing = container.fixtures.listForRoom(room.id)
-            if (existing.isEmpty() && !_state.value.signed) {
+            if (!_state.value.signed) {
                 val promises = container.promises.listForInspection(inspectionId)
                     .filter { it.roomId == room.id || it.roomName.equals(room.name, ignoreCase = true) }
-                val defaults = FixtureCommissioningLogic.defaultChecksForRoom(inspectionId, room.id, room.code, promises)
-                runCatching { container.fixtures.saveAll(inspectionId, defaults) }.getOrNull()
+                if (existing.isEmpty()) {
+                    val defaults = FixtureCommissioningLogic.defaultChecksForRoom(inspectionId, room.id, room.code, promises)
+                    runCatching { container.fixtures.saveAll(inspectionId, defaults) }.getOrNull()
+                } else {
+                    // Promises may have been read after these checks were made: bring the link up to
+                    // date on checks nobody has tested yet. A tested check keeps what it was saved with.
+                    existing.filter { it.status == FixtureOpStatus.UNTESTED.name && !it.userConfirmed }.forEach { item ->
+                        val category = runCatching { FixtureCategory.valueOf(item.category) }.getOrNull() ?: return@forEach
+                        val spec = FixtureCommissioningLogic.promisedSpecFor(category, item.fixtureName, promises)
+                        if (spec != item.promisedSpec) {
+                            runCatching { mutate(item.id) { cur -> if (cur.status == FixtureOpStatus.UNTESTED.name && !cur.userConfirmed) cur.copy(promisedSpec = spec) else cur } }
+                        }
+                    }
+                }
             }
             container.fixtures.observeForRoom(room.id).collect { list ->
                 _state.update { cur ->
