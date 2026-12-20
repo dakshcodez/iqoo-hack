@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_soundsense">SoundSense Acoustic Suite</string>
+    <string name="soundsense_tab_tiletap">TileTap Map</string>
+    <string name="soundsense_tab_door">DoorCheck</string>
+    <string name="soundsense_tab_water">WaterFlow</string>
+
+    <!-- TileTap -->
+    <string name="tiletap_guide_baseline">Step 1: Select a known firm tile, tap 3 times with a coin, and mark it as Solid Baseline so room acoustics are calibrated.</string>
+    <string name="tiletap_guide_active">Tap tile %1$s three times (~1 s apart) with a coin or small mallet. Three-tap aggregation filters stray impacts.</string>
+    <string name="tiletap_grid_size">Grid layout</string>
+    <string name="tiletap_tile_type">Tile specification</string>
+    <string name="tiletap_room_anomaly">Room anomaly rate</string>
+    <string name="tiletap_tested_count">%1$d / %2$d tiles screened</string>
+    <string name="tiletap_verdict_solid">Similar to solid baseline</string>
+    <string name="tiletap_verdict_uncertain">Uncertain — retest recommended</string>
+    <string name="tiletap_verdict_anomaly">Hollow-like acoustic anomaly</string>
+    <string name="tiletap_verdict_untested">Not yet tapped</string>
+    <string name="tiletap_set_baseline">Set as solid baseline</string>
+    <string name="tiletap_unset_baseline">Remove baseline ref</string>
+    <string name="tiletap_retest">Retest tile</string>
+    <string name="tiletap_play">Play impact WAV</string>
+    <string name="tiletap_export_report">Export tile map &amp; anomalies to report</string>
+    <string name="tiletap_exported">Tile map and acoustic evidence saved to report</string>
+    <string name="tiletap_disclaimer">Acoustic anomaly screening compares tile flexural ringing and decay. It does not definitively certify mortar debonding; verify flagged tiles physically.</string>
+    <string name="tiletap_dataset_heading">Physical Tile Dataset Labelling (No-Leakage ID: %1$s)</string>
+    <string name="tiletap_label_solid">Record as Solid Sample</string>
+    <string name="tiletap_label_hollow">Record as Hollow Sample</string>
+
+    <!-- DoorCheck -->
+    <string name="doorcheck_title">Guided Door &amp; Window Operation Audio</string>
+    <string name="doorcheck_subtitle">Record opening, closing and latching sound while confirming physical alignment and lock operation.</string>
+    <string name="doorcheck_record_start">Record 4 s operation clip</string>
+    <string name="doorcheck_recording">Recording door/window operation…</string>
+    <string name="doorcheck_disclaimer">The microphone documents squeaks, scraping or slamming evidence. It cannot independently certify a working lock; user confirmation is required.</string>
+    <string name="doorcheck_save">Confirm &amp; save door/window evidence</string>
+
+    <!-- WaterFlow -->
+    <string name="waterflow_title">Guided Plumbing &amp; Flow Acoustic Check</string>
+    <string name="waterflow_subtitle">Record tap flow, flush or pipe noise, or emit a controlled stereo speaker sweep, then associate with your observation.</string>
+    <string name="waterflow_ping">Stereo speaker acoustic sweep</string>
+    <string name="waterflow_record_start">Record 4 s plumbing audio</string>
+    <string name="waterflow_recording">Recording water flow / pipe sound…</string>
+    <string name="waterflow_save">Confirm &amp; save plumbing evidence</string>
+</resources>

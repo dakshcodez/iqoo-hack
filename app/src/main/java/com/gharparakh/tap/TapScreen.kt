@@ -1,27 +1,13 @@
 package com.gharparakh.tap
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.gharparakh.R
-import com.gharparakh.tap.android.TapFindingWriter
-import com.gharparakh.tap.android.TapPanel
-import com.gharparakh.tap.android.TapViewModel
-import com.gharparakh.ui.appContainer
-import com.gharparakh.ui.components.AppScaffold
+import com.gharparakh.tap.soundsense.SoundSenseScreen
 
-/** Entry point for the tap screen, called from navigation. Findings are saved to [roomId]. */
+/**
+ * Entry point for acoustic inspection from navigation: opens the upgraded SoundSense suite
+ * (Acoustic Tile Integrity Mapping, DoorCheck, and WaterFlow) while preserving all TapPipeline DSP.
+ */
 @Composable
 fun TapScreen(inspectionId: String, roomId: String, onBack: () -> Unit) {
-    val container = appContainer()
-    val vm: TapViewModel = viewModel()
-    LaunchedEffect(vm, inspectionId, roomId) {
-        vm.findingSink = TapFindingWriter(container.findings, container.mediaStore, inspectionId, roomId)
-    }
-    AppScaffold(stringResource(R.string.title_tap), onBack) { padding ->
-        TapPanel(vm, Modifier.padding(padding))
-    }
+    SoundSenseScreen(inspectionId = inspectionId, initialRoomId = roomId, onBack = onBack)
 }

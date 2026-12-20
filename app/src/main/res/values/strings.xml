@@ -219,6 +219,9 @@
     <string name="source_measure">From GeoMeasure</string>
     <string name="source_voice">From a voice note</string>
     <string name="source_manual">Added by hand</string>
+    <string name="source_promise">From PromiseCheck</string>
+    <string name="source_fixture">From FixtureCheck</string>
+    <string name="source_soundsense">From SoundSense</string>
     <string name="finding_model">Model: %1$s</string>
     <string name="finding_severity_heading">Severity</string>
     <string name="finding_severity_help">You decide how serious this is. The app never sets severity for you.</string>

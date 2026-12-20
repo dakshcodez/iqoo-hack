@@ -17,6 +17,9 @@ data class InspectionSnapshot(
     val inspection: Inspection,
     val rooms: List<FlatRoom>,
     val findings: List<FindingWithEvidence>,
+    val tileCells: List<TileInspectionCell> = emptyList(),
+    val promiseRequirements: List<PromiseRequirement> = emptyList(),
+    val fixtureChecks: List<FixtureCommissionCheck> = emptyList(),
 )
 
 data class FindingWithEvidence(
@@ -70,6 +73,9 @@ class InspectionRepository(private val db: GharParakhDatabase, private val files
             findings = db.findings().listForInspection(inspectionId).map { f ->
                 FindingWithEvidence(f, db.media().listForFinding(f.id), db.measurements().listForFinding(f.id))
             },
+            tileCells = db.tileCells().listForInspection(inspectionId),
+            promiseRequirements = db.promises().listForInspection(inspectionId),
+            fixtureChecks = db.fixtures().listForInspection(inspectionId),
         )
     }
 
@@ -207,6 +213,19 @@ class FindingRepository(private val db: GharParakhDatabase, private val mediaSto
             media.filter { db.media().countWithPath(it.path) == 0 }
         }
         orphans.forEach { mediaStore.resolve(it).delete() }
+    }
+
+    suspend fun setConfirmed(findingId: String, confirmed: Boolean) {
+        db.withTransaction {
+            val finding = checkNotNull(db.findings().get(findingId)) { "Finding not found" }
+            requireDraft(finding.inspectionId)
+            db.findings().update(
+                finding.copy(
+                    userConfirmed = confirmed,
+                    verificationStatus = if (confirmed) "confirmed" else finding.verificationStatus,
+                ),
+            )
+        }
     }
 
     private suspend fun requireDraft(inspectionId: String) {

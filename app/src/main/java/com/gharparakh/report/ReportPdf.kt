@@ -384,6 +384,9 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
         "tap" -> R.string.source_tap
         "measure" -> R.string.source_measure
         "voice" -> R.string.source_voice
+        "promise" -> R.string.source_promise
+        "fixture" -> R.string.source_fixture
+        "soundsense" -> R.string.source_soundsense
         else -> R.string.source_manual
     }
 

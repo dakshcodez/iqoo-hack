@@ -36,12 +36,14 @@ class TapFeatures(val values: DoubleArray) {
     val attackCentroidHz get() = values[index("attack_centroid_hz")]
     val peakQ get() = values[index("peak_q")]
     val centroidShiftOct get() = values[index("centroid_shift_oct")]
+    val bandwidthHz get() = values[index("bandwidth_hz")]
+    val flatnessDb get() = values[index("flatness_db")]
 
     override fun toString(): String =
         NAMES.zip(values.toList()).joinToString(prefix = "TapFeatures(", postfix = ")") { (n, v) -> "$n=${"%.3f".format(v)}" }
 
     companion object {
-        const val VERSION = "tapfeat-v3"
+        const val VERSION = "tapfeat-v4"
         const val BAND_COUNT = 8
         const val MFCC_COUNT = 13
 
@@ -50,7 +52,7 @@ class TapFeatures(val values: DoubleArray) {
             for (i in 0 until BAND_COUNT) add("band$i")
             for (i in 0 until MFCC_COUNT) add("mfcc$i")
             for (i in 0 until MFCC_COUNT) add("dmfcc$i")
-            addAll(listOf("attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"))
+            addAll(listOf("attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct", "bandwidth_hz", "flatness_db"))
         }
 
         private val indexByName = NAMES.withIndex().associate { (i, n) -> n to i }
@@ -175,6 +177,32 @@ class TapFeatureExtractor(val sampleRate: Int) {
         val cEarly = spectrum(early).let { (p, b) -> centroid(p, b) }
         val cLate = if (late.isNotEmpty()) spectrum(late).let { (p, b) -> centroid(p, b) } else cEarly
         v[i + 3] = ln((cLate + 1.0) / (cEarly + 1.0)) / ln(2.0)
+
+        var varSum = 0.0
+        for (k in power.indices) {
+            val m = sqrt(power[k])
+            val df = k * binHz - v[4]
+            varSum += m * df * df
+        }
+        v[i + 4] = if (magSum > 0.0) sqrt(varSum / magSum) else 0.0
+
+        var flatArith = 0.0
+        var flatLogGeom = 0.0
+        var flatCount = 0
+        for (k in power.indices) {
+            val f = k * binHz
+            if (f >= DOMINANT_MIN_HZ && f < hiEdge) {
+                val pk = power[k] + EPS
+                flatArith += pk
+                flatLogGeom += ln(pk)
+                flatCount++
+            }
+        }
+        v[i + 5] = if (flatCount > 0 && flatArith > 0.0) {
+            10.0 * ((flatLogGeom / flatCount) / ln(10.0) - log10(flatArith / flatCount))
+        } else {
+            0.0
+        }
         return TapFeatures(v)
     }
 

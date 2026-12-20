@@ -2,9 +2,12 @@ package com.gharparakh
 
 import android.app.Application
 import com.gharparakh.data.FindingRepository
+import com.gharparakh.data.FixtureRepository
 import com.gharparakh.data.GharParakhDatabase
 import com.gharparakh.data.InspectionRepository
 import com.gharparakh.data.MediaFileStore
+import com.gharparakh.data.PromiseRepository
+import com.gharparakh.data.TileMapRepository
 import com.gharparakh.ml.ModelRegistry
 import com.gharparakh.report.ReportService
 import com.gharparakh.room3d.RoomGeometryStore
@@ -27,6 +30,9 @@ class AppContainer(app: Application) {
     val inspections = InspectionRepository(database, app.filesDir)
     val mediaStore = MediaFileStore(app.filesDir)
     val findings = FindingRepository(database, mediaStore)
+    val tileMaps = TileMapRepository(database)
+    val promises = PromiseRepository(database)
+    val fixtures = FixtureRepository(database)
     val models = ModelRegistry(app)
     val telemetry = Telemetry(app)
     val reports = ReportService(app, inspections, mediaStore)

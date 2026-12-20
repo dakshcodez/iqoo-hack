@@ -466,6 +466,9 @@ private fun sourceLabel(source: FindingSource): Int = when (source) {
     FindingSource.MEASURE -> R.string.source_measure
     FindingSource.VOICE -> R.string.source_voice
     FindingSource.MANUAL -> R.string.source_manual
+    FindingSource.PROMISE -> R.string.source_promise
+    FindingSource.FIXTURE -> R.string.source_fixture
+    FindingSource.SOUNDSENSE -> R.string.source_soundsense
 }
 
 private fun hashLabel(kind: MediaKind): Int = when (kind) {

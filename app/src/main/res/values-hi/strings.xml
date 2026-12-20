@@ -219,6 +219,9 @@
     <string name="source_measure">GeoMeasure से</string>
     <string name="source_voice">आवाज़ नोट से</string>
     <string name="source_manual">हाथ से जोड़ा गया</string>
+    <string name="source_promise">प्रॉमिसचेक से</string>
+    <string name="source_fixture">फ़िक्सचरचेक से</string>
+    <string name="source_soundsense">साउंडसेंस से</string>
     <string name="finding_model">मॉडल: %1$s</string>
     <string name="finding_severity_heading">गंभीरता</string>
     <string name="finding_severity_help">यह कितना गंभीर है, यह आप तय करते हैं। ऐप खुद गंभीरता तय नहीं करता।</string>

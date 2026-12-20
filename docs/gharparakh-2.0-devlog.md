@@ -13,3 +13,15 @@ One smartphone that helps homebuyers verify whether a newly constructed flat has
 - Created `feature/gharparakh-2.0-intelligent-inspection` from `main` (`7874474`).
 - Audited all existing packages (`tap`, `vision`, `geo`, `voice`, `roomtag`, `livescan`, `room3d`, `report`, `data`, `ml`, `telemetry`, `audit`, `inspect`, `ui`), Room schema v2, LiteRT models, and Python training pipelines (`ml/tap`, `ml/vision`).
 - Fixed cross-platform path separator assertion in `InspectionFilesTest` (`invariantSeparatorsPath` instead of OS-dependent `path`) so the entire 356-test JVM suite passes cleanly on Windows as well as Linux.
+
+### Phase 2, 3 & 6 — Room v3 Commissioning Schema, TapSound Multi-Model Upgrade & SoundSense Suite (2026-12-20)
+- **Room Database v3 (`MIGRATION_2_3`)**: Added `tile_cells`, `promise_requirements`, and `fixture_checks` tables, extended `findings` with `userConfirmed`, `verificationStatus`, `expectedSpec`, and `observedCondition`, and extended `tap_samples` with physical tile metadata (`tileType`, `tapPosition`, `tapForce`, `ambientCondition`). Exported Room schema `3.json`.
+- **TapSound `tapfeat-v4` (48 features)**: Added spectral bandwidth (`bandwidth_hz`) and spectral flatness (`flatness_db`) in exact 1e-6 parity between Kotlin (`TapFeatures.kt`) and Python (`ml/tap/features.py`), verified by `TapFeatureParityTest`.
+- **Multi-Model Classifier Evaluation (`ml/tap/compare_models.py` & `TapClassifier.kt`)**:
+  - Audited open repositories (Zenodo, Figshare, Mendeley, Hugging Face, IEEE DataPort) — confirmed no openly licensed labelled ceramic hollow-tile tap WAV dataset exists; preserved strict physical-tile separation so no unrelated dataset or synthetic weights are shipped as real accuracy.
+  - Added Kotlin runtime parsers & evaluators for Random Forest / Gradient Boosted Trees (`TreeEnsembleTapClassifier`) and single-hidden-layer ReLU Neural Networks (`MlpTapClassifier`) alongside `LogisticTapClassifier` and `RuleClassifier`.
+  - Benchmarked 8 classifier families on 627 taps across 90 physical spots (`5-fold StratifiedGroupKFold` by physical spot, synthetic physics benchmark): `gradient-boosting` achieved F1 = 0.878 (ROC-AUC = 0.953, 0.0047 ms/tap), `mlp-small` achieved ROC-AUC = 0.958 (F1 = 0.872, 0.0022 ms/tap), and `random-forest` achieved 0.958 decided accuracy.
+- **Acoustic Tile Integrity Mapping & SoundSense (`tap/TileIntegrityMap.kt`, `tap/soundsense/`)**:
+  - Built room-calibrated `BaselineAnomalyScreener` (comparing tile decay, dominant frequency, attack centroid, low-band attack share, peak Q, and tonal flatness against solid baseline reference tiles in the same room) + `ThreeTapTileAggregator` (3-tap median + disagreement guard).
+  - Built interactive visual Tile Integrity Heatmap (`3x3` to `6x4`), per-tile tap history, WAV playback, retest, physical-tile dataset labelling, room-level anomaly percentage, and SHA-256-hashed PNG heatmap + WAV export to findings.
+  - Integrated **DoorCheck** (guided door/window operation audio recording + user lock/alignment confirmation) and **WaterFlow** (plumbing flow audio recording + controlled stereo speaker chirp sweep via `AudioTrack`).

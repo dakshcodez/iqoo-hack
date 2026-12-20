@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_soundsense">साउंडसेंस ध्वनि जाँच</string>
+    <string name="soundsense_tab_tiletap">टाइलटैप नक़्शा</string>
+    <string name="soundsense_tab_door">डोरचेक</string>
+    <string name="soundsense_tab_water">वॉटरफ़्लो</string>
+
+    <string name="tiletap_guide_baseline">चरण 1: किसी ठोस टाइल को चुनें, सिक्के से 3 बार ठोकें और कमरे के आधार (Solid Baseline) के रूप में चिह्नित करें।</string>
+    <string name="tiletap_guide_active">टाइल %1$s को सिक्के या हथौड़ी से 3 बार (~1 सेकंड के अंतर पर) ठोकें। तीन-टैप औसत ग़लत आवाज़ों को छान देता है।</string>
+    <string name="tiletap_grid_size">ग्रिड आकार</string>
+    <string name="tiletap_tile_type">टाइल प्रकार</string>
+    <string name="tiletap_room_anomaly">कमरे में ध्वनि विसंगति दर</string>
+    <string name="tiletap_tested_count">%1$d / %2$d टाइल जाँची गईं</string>
+    <string name="tiletap_verdict_solid">ठोस आधार के समान</string>
+    <string name="tiletap_verdict_uncertain">अनिश्चित — दोबारा जाँचें</string>
+    <string name="tiletap_verdict_anomaly">खोखली जैसी ध्वनि विसंगति</string>
+    <string name="tiletap_verdict_untested">अभी जाँची नहीं गई</string>
+    <string name="tiletap_set_baseline">ठोस आधार चिह्नित करें</string>
+    <string name="tiletap_unset_baseline">ठोस आधार हटाएँ</string>
+    <string name="tiletap_retest">दोबारा ठोकें</string>
+    <string name="tiletap_play">टैप रिकॉर्डिंग सुनें</string>
+    <string name="tiletap_export_report">टाइल नक़्शा और सबूत रिपोर्ट में जोड़ें</string>
+    <string name="tiletap_exported">टाइल नक़्शा और ध्वनि सबूत रिपोर्ट में सहेजे गए</string>
+    <string name="tiletap_disclaimer">यह ध्वनि विसंगति स्क्रीनिंग है, अंतिम ढाँचागत प्रमाण नहीं; चिह्नित टाइलों की भौतिक जाँच करें।</string>
+    <string name="tiletap_dataset_heading">भौतिक टाइल डेटासेट लेबलिंग (ID: %1$s)</string>
+    <string name="tiletap_label_solid">ठोस नमूना सहेजें</string>
+    <string name="tiletap_label_hollow">खोखला नमूना सहेजें</string>
+
+    <string name="doorcheck_title">दरवाज़ा और खिड़की संचालन ध्वनि जाँच</string>
+    <string name="doorcheck_subtitle">खोलने, बंद करने और कुंडी लगाने की आवाज़ रिकॉर्ड करें और हाथ से पुष्टि करें।</string>
+    <string name="doorcheck_record_start">4 सेकंड की आवाज़ रिकॉर्ड करें</string>
+    <string name="doorcheck_recording">दरवाज़े/खिड़की की आवाज़ रिकॉर्ड हो रही है…</string>
+    <string name="doorcheck_disclaimer">माइक्रोफ़ोन केवल रगड़ या चरमराहट का सबूत रिकॉर्ड करता है; ताले के सही होने की पुष्टि उपयोगकर्ता करता है।</string>
+    <string name="doorcheck_save">पुष्टि करें और सबूत सहेजें</string>
+
+    <string name="waterflow_title">प्लंबिंग और पानी के बहाव की ध्वनि जाँच</string>
+    <string name="waterflow_subtitle">नल, फ़्लश या पाइप की आवाज़ रिकॉर्ड करें या स्टीरियो स्पीकर स्वीप चलाएँ।</string>
+    <string name="waterflow_ping">स्टीरियो स्पीकर ध्वनि स्वीप</string>
+    <string name="waterflow_record_start">4 सेकंड प्लंबिंग ऑडियो रिकॉर्ड करें</string>
+    <string name="waterflow_recording">पानी के बहाव की आवाज़ रिकॉर्ड हो रही है…</string>
+    <string name="waterflow_save">पुष्टि करें और प्लंबिंग सबूत सहेजें</string>
+</resources>
