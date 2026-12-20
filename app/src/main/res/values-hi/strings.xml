@@ -406,4 +406,17 @@
     <string name="verify_checks_promises">PromiseCheck: %1$d वादे</string>
     <string name="verify_checks_fixtures">FixtureCheck: %1$d जाँच</string>
     <string name="verify_checks_fixtures_detail">%1$d चालू · %2$d में समस्या</string>
+    <string name="home_active_label">चल रहा निरीक्षण</string>
+    <string name="home_active_last">आखिरी काम %1$s</string>
+    <string name="home_active_rooms_done">कमरे पूरे</string>
+    <string name="home_active_findings">खामियाँ</string>
+    <string name="home_active_findings_high">खामियाँ, %1$d गंभीर</string>
+    <string name="home_active_pending">जाँच बाकी</string>
+    <string name="home_active_progress">निरीक्षण %1$d प्रतिशत पूरा</string>
+    <string name="home_active_focus">शॉर्टकट %1$s खोलते हैं, जहाँ सबसे ज़्यादा जाँच बाकी है।</string>
+    <string name="home_active_continue">निरीक्षण जारी रखें</string>
+    <string name="home_action_tiles">टाइल स्कैन</string>
+    <string name="home_action_promise">PromiseCheck</string>
+    <string name="home_action_fixture">FixtureCheck</string>
+    <string name="home_action_report">रिपोर्ट</string>
 </resources>

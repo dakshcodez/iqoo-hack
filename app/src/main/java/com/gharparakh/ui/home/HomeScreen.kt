@@ -67,16 +67,53 @@ import com.gharparakh.ui.components.Pill
 import com.gharparakh.ui.components.SectionHeader
 import com.gharparakh.ui.theme.GharParakhTheme
 import com.gharparakh.ui.theme.ResultColors
+import com.gharparakh.data.FindingRepository
+import com.gharparakh.data.FixtureRepository
+import com.gharparakh.data.PromiseRepository
+import com.gharparakh.data.TileMapRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-class HomeViewModel(private val inspections: InspectionRepository) : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModel(
+    private val inspections: InspectionRepository,
+    findings: FindingRepository,
+    tiles: TileMapRepository,
+    promises: PromiseRepository,
+    fixtures: FixtureRepository,
+) : ViewModel() {
     val recent: StateFlow<List<InspectionSummary>> = inspections.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The newest unsigned inspection, summarised for the dashboard card; null when there is none. */
+    val active: StateFlow<ActiveInspection?> = recent
+        .map { list -> list.firstOrNull { it.inspection.status == InspectionStatus.DRAFT }?.inspection }
+        .distinctUntilChanged()
+        .flatMapLatest { inspection ->
+            if (inspection == null) {
+                flowOf(null)
+            } else {
+                val id = inspection.id
+                combine(
+                    inspections.observeRooms(id),
+                    findings.observeForInspection(id),
+                    tiles.observeInspectionTiles(id),
+                    promises.observeForInspection(id),
+                    fixtures.observeForInspection(id),
+                ) { rooms, f, t, p, x -> HomeDashboard.compute(inspection, rooms, f, t, p, x) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun delete(inspectionId: String, onFailed: () -> Unit) {
         viewModelScope.launch {
@@ -97,9 +134,14 @@ fun HomeScreen(
     onVerify: () -> Unit,
     onAudit: () -> Unit,
     onAbout: () -> Unit,
+    onTileScan: (inspectionId: String, roomId: String) -> Unit = { id, _ -> onOpenInspection(id) },
+    onPromiseCheck: (inspectionId: String) -> Unit = onOpenInspection,
+    onFixtureCheck: (inspectionId: String, roomId: String) -> Unit = { id, _ -> onOpenInspection(id) },
+    onReport: (inspectionId: String) -> Unit = onOpenInspection,
 ) {
-    val vm = appViewModel { HomeViewModel(it.inspections) }
+    val vm = appViewModel { HomeViewModel(it.inspections, it.findings, it.tileMaps, it.promises, it.fixtures) }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val active by vm.active.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     // The row long-pressed for deleting, by id, so the dialog survives rotation.
@@ -119,6 +161,18 @@ fun HomeScreen(
         ) {
             item { BrandHeader() }
             item { HeroCard(onNewInspection) }
+            active?.let { a ->
+                item(key = "active-${a.inspection.id}") {
+                    ActiveInspectionCard(
+                        a,
+                        onContinue = { onOpenInspection(a.inspection.id) },
+                        onTileScan = a.focusRoomId?.let { room -> { onTileScan(a.inspection.id, room) } },
+                        onPromiseCheck = { onPromiseCheck(a.inspection.id) },
+                        onFixtureCheck = a.focusRoomId?.let { room -> { onFixtureCheck(a.inspection.id, room) } },
+                        onReport = { onReport(a.inspection.id) },
+                    )
+                }
+            }
 
             item { SectionHeader(stringResource(R.string.home_recent)) }
             if (recent.isEmpty()) {

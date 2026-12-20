@@ -406,4 +406,17 @@
     <string name="verify_checks_promises">PromiseCheck: %1$d promises</string>
     <string name="verify_checks_fixtures">FixtureCheck: %1$d tests</string>
     <string name="verify_checks_fixtures_detail">%1$d working · %2$d with a problem</string>
+    <string name="home_active_label">Inspection in progress</string>
+    <string name="home_active_last">Last activity %1$s</string>
+    <string name="home_active_rooms_done">rooms complete</string>
+    <string name="home_active_findings">findings</string>
+    <string name="home_active_findings_high">findings, %1$d high</string>
+    <string name="home_active_pending">checks pending</string>
+    <string name="home_active_progress">%1$d percent of the inspection done</string>
+    <string name="home_active_focus">Shortcuts open %1$s, the room with the most left to check.</string>
+    <string name="home_active_continue">Continue inspection</string>
+    <string name="home_action_tiles">Tile scan</string>
+    <string name="home_action_promise">PromiseCheck</string>
+    <string name="home_action_fixture">FixtureCheck</string>
+    <string name="home_action_report">Report</string>
 </resources>

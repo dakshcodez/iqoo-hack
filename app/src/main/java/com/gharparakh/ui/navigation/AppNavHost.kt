@@ -86,6 +86,10 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onVerify = { nav.navigate(VerifierRoute()) },
                 onAudit = { nav.navigate(AuditRoute) },
                 onAbout = { nav.navigate(AboutRoute) },
+                onTileScan = { id, room -> nav.navigate(TapRoute(id, room)) },
+                onPromiseCheck = { id -> nav.navigate(PromiseCheckRoute(id)) },
+                onFixtureCheck = { id, room -> nav.navigate(FixtureCheckRoute(id, room)) },
+                onReport = { id -> nav.navigate(ReviewRoute(id)) },
             )
         }
         composable<NewInspectionRoute> {
