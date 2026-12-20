@@ -10,6 +10,7 @@ import androidx.camera.core.ImageProxy
 import com.gharparakh.vision.ArgbImage
 import com.gharparakh.vision.BlurMeter
 import com.gharparakh.vision.DampHeuristic
+import com.gharparakh.vision.DampEvidence
 import com.gharparakh.vision.DefectClass
 import com.gharparakh.vision.Detection
 import com.gharparakh.vision.ExposureFilter
@@ -202,7 +203,14 @@ class VisionAnalyzer(
                     val dampJudged = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, ones, surfaces, DefectClass.POSSIBLE_DAMP), img).count { it > 0f }
                     wholeDamp = TileMerger.isWholeViewDamp(wet, settings.dampThreshold, dampJudged)
                     // A patch must stand out from clean wall around it; a whole view of "damp" is the wall's colour or the light.
-                    if (!wholeDamp) raw += TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false)
+                    // ...and must be visibly darker than the wall around it (DampEvidence): a model
+                    // score alone marked plain walls as damp on the F34.
+                    if (!wholeDamp) {
+                        raw += DampEvidence.filter(
+                            TileMerger.merge(tiles, wet, settings.dampThreshold, DefectClass.POSSIBLE_DAMP, modelLabel, dropBusy = false),
+                            img,
+                        )
+                    }
                 }
                 if (classifier.hasFlaking) {
                     val flake = ExposureFilter.gate(tiles, SurfaceFilter.gate(tiles, FloatArray(all.size) { all[it].flaking }, surfaces, DefectClass.POSSIBLE_FLAKING), img)

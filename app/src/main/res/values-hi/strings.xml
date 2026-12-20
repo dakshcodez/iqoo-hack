@@ -90,7 +90,7 @@
     <string name="hub_rooms_heading">कमरे</string>
     <string name="hub_tools">इस कमरे की जाँच करें</string>
     <string name="tool_tap_desc">ठोककर खोखली टाइल सुनें</string>
-    <string name="tool_vision_desc">दरारें और सीलन पहचानें</string>
+    <string name="tool_vision_desc">दरार और सीलन की प्रायोगिक जाँच</string>
     <string name="tool_measure_desc">लेवल, झुकाव और दरार की चौड़ाई</string>
     <string name="tool_voice_desc">बोलकर खामी दर्ज करें</string>
     <string name="tool_live_desc">कैमरा, लेवल और आवाज़ एक साथ</string>
