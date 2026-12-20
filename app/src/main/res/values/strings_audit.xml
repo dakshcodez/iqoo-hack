@@ -21,6 +21,7 @@
     <string name="audit_section_audio">Audio</string>
     <string name="audit_section_haptics">Vibration</string>
     <string name="audit_section_nfc">NFC</string>
+    <string name="audit_section_connectivity">Connectivity and location</string>
     <string name="audit_section_keystore">Fingerprint and keystore</string>
     <string name="audit_section_ml">On-device AI</string>
     <string name="audit_section_thermal">Temperature</string>
