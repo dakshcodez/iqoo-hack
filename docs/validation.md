@@ -196,6 +196,12 @@ Notes / failures:
 - Indian-home tiles come from lived-in rooms and may hold a few unlabelled defects.
 - None of this is our own phone footage of a new flat; the on-phone check on real walls is still to do.
 
+### VisionInspect: damp evidence rule on synthetic walls (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `DampEvidenceTest` on 80x60 synthetic grey walls (luma 200 with ±6 noise): a plain wall, a darker patch at 150, a soft shadow at 190, a box covering 99 % of the frame, and a mixed list of detections.
+Result: 5 of 5 pass. Plain wall and the 95 % shadow are dropped, the 75 % patch is kept, a box with no wall around it is dropped, and crack detections are never touched by the rule.
+Notes / failures: synthetic images only; this checks the rule does what it says, not how many real damp patches it keeps. The 0.90 ratio is UNVERIFIED on phone photos.
+
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
@@ -223,6 +229,12 @@ Setup: release build. Inspection "F34 phone check" with 4 findings after review 
 Result: key generated in the TEE in 285 ms with a 5-certificate chain; signing 16 ms after the fingerprint; report.json 4,035 bytes; bundle 4.0 MB; PDF copy made in 527 ms, 264 kB. Verifier: Valid, all checks pass, evidence 3/3 unchanged, key in secure hardware (TEE), signing phone samsung SM-E346B. Tamper test ('F' to 'G' in the flat label): Invalid, hash and signature checks fail, evidence still 3/3.
 Notes / failures: the PDF could not be pulled to the laptop (app-private storage in a release build), so its layout was not re-checked on the phone. The second phone as the verifier is still to do.
 
+### TrustReport: commissioning sections in report.json (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `ReportCommissioningTest` builds report.json from a snapshot with a 2x2 tile map (one reference tile, one hollow-like tile with a WAV, one untested, one uncertain), one PromiseCheck item and one FixtureCheck item with a nameplate photo, signs it with a software EC P-256 key, writes and reads the bundle, and verifies it.
+Result: 4 of 4 tests pass. A report with no checks has no `tileMaps`, `promiseChecks` or `fixtureChecks` key. The Verifier counts 3 media files and passes; with the tap WAV removed, or the nameplate photo's bytes changed, the media check fails. The existing report golden tests still pass.
+Notes / failures: JVM only. Signing with the Keystore key on a phone, and the PDF's new tile grid and tables, are not checked yet.
+
+
 ## Build
 
 ### Build: release APK shrunk with R8 (2026-12-17, dev laptop + Android emulator Medium_Phone_API_37.0, Daksh)
@@ -248,6 +260,12 @@ Notes / failures: LLM times on this emulator (load 242 s, parse 797 s) come from
 ### Build: release APK size with ARCore added, flag off (2026-12-19, dev laptop, Daksh)
 Setup: `./gradlew assembleRelease` (arm64-v8a, R8, room3d flag off) on `main` at dd0b1ce and on `final/room3d` (#39) with main merged in. Sizes from `ls -l`; native libraries from `unzip -l`.
 Result: 39,323,031 bytes on main, 40,011,445 bytes with #39: **688,414 bytes (0.66 MB) larger** even though the 3D capture is switched off. Of that, ARCore's native libraries are 168,872 bytes (`libarcore_sdk_c.so` 68,072, `libarcore_sdk_jni.so` 100,800); the rest is ARCore's Java classes and #39's own code and strings, which R8 keeps because the flag is read at run time. The Round 2 APK is therefore not byte-for-byte unchanged; no ARCore code runs while the flag is off. Not measured: installed size on a phone.
+
+### Database upgrade from version 2 to 3, simulated (2026-12-20, Python sqlite3 on the dev laptop, Daksh)
+Setup: created every table and index of schema 2 from `app/schemas/.../2.json` in an in-memory SQLite database, ran the 18 SQL statements of `MIGRATION_2_3` as written in `GharParakhDatabase.kt`, and compared each table's `PRAGMA table_info` (name, type, not null, primary key), `foreign_key_list` and `index_list`/`index_info` with a fresh database built from `3.json`.
+Result: 10 tables, 0 differences. No column in schema 3 declares a SQL default, so the `DEFAULT` clauses the migration adds to `tap_samples` are not compared by Room.
+Notes / failures: a simulation of Room's schema check, not Room itself. The real upgrade on a phone with version 2 data is still to be run (install the 2.0 build over the `main` build on the F34 and open an old inspection).
+
 
 ## About screen
 
@@ -387,6 +405,12 @@ Result:
 - mm per metre is tan(angle) × 1000. It was checked again and is correct: 1 in 100 gives 10 mm per metre.
 
 Notes / failures: simulated noise only. The still limit (0.08 m/s² standard deviation per axis), the 1 s window and the noise figures are UNVERIFIED. Next: log a still phone's raw sensor for a minute on both phones to get the real noise, then compare against a spirit level. Sensor offset and the camera bump are not reduced by averaging; a reading taken twice with the phone turned 180° would cancel them, and is not built.
+
+### GeoMeasure: flip-test calibration maths (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `ReversalCalibrationTest` simulates a flat phone on a surface tilted 1.2° and 0.7° with a sensor bias of 0.42° and -0.31°, read once and again after a 180° turn about vertical; checks the slope formula against `Level.floorSlopeDeg` on four gravity vectors up to about 10°; and the repeated-readings statistics.
+Result: the bias is recovered to within 0.001° and the corrected tilt to within 0.01°. The per-axis slope equals `floorSlopeDeg` to 1e-9 (a first version using tangents was off by 0.05° at 9° and was replaced). 4 of 4 tests pass.
+Notes / failures: synthetic, so it checks the maths only. Not yet compared with a spirit level or a known-angle board on a phone; no accuracy figure exists for the level.
+
 
 ## VoiceGuide
 
