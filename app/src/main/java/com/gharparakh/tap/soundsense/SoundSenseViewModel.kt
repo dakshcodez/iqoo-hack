@@ -7,6 +7,7 @@ import androidx.annotation.RequiresPermission
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.App
+import com.gharparakh.R
 import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
@@ -177,7 +178,13 @@ class SoundSenseViewModel(
     val waveform = WaveformHistory()
     val spectrogram = SpectrogramHistory()
 
-    private val _state = MutableStateFlow(SoundSenseUiState(inspectionId = inspectionId))
+    private val _state = MutableStateFlow(
+        SoundSenseUiState(
+            inspectionId = inspectionId,
+            doorFixtureLabel = app.getString(R.string.doorcheck_default_label),
+            waterFixtureLabel = app.getString(R.string.waterflow_default_label),
+        ),
+    )
     val state: StateFlow<SoundSenseUiState> = _state.asStateFlow()
 
     private val activeRoomId = MutableStateFlow(initialRoomId)
@@ -288,7 +295,7 @@ class SoundSenseViewModel(
             cap.start()
         } catch (e: Exception) {
             ch.close()
-            _state.update { it.copy(error = e.message ?: "Microphone unavailable") }
+            _state.update { it.copy(error = e.message ?: getApplication<Application>().getString(R.string.soundsense_err_mic)) }
             return
         }
         blocks = ch
@@ -352,9 +359,9 @@ class SoundSenseViewModel(
         for (e in events) {
             spectrogram.markTap()
             when {
-                e.clipped -> _state.update { it.copy(lastTapWarning = "Clipped impact — tap slightly gentler.") }
-                e.tooQuiet -> _state.update { it.copy(lastTapWarning = "Impact too soft — knock firmly with a coin.") }
-                e.notKnock -> _state.update { it.copy(lastTapWarning = "Slow rise rejected (handling noise). Hold still and knock sharply.") }
+                e.clipped -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_clipped)) }
+                e.tooQuiet -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_too_quiet)) }
+                e.notKnock -> _state.update { it.copy(lastTapWarning = getApplication<Application>().getString(R.string.soundsense_warn_not_knock)) }
                 else -> {
                     p.muteUntil(samplesSeen + (sampleRate * HAPTIC_MUTE_MS / 1000.0).toLong())
                     haptics.onTapDetected()
@@ -425,7 +432,7 @@ class SoundSenseViewModel(
                 cur.copy(
                     selectedTileId = nextId,
                     screeningModeLabel = eval.mode,
-                    lastTapWarning = if (res.inconsistent) "Taps on ${cell.tileNumber} disagreed — tap again to confirm." else null,
+                    lastTapWarning = if (res.inconsistent) getApplication<Application>().getString(R.string.soundsense_warn_inconsistent, cell.tileNumber) else null,
                     lastLatencyMs = latencyMs,
                     exportedToReport = false,
                 )

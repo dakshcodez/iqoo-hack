@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -246,12 +247,12 @@ private fun AcousticMonitorCard(state: SoundSenseUiState, vm: SoundSenseViewMode
                             .background(if (state.listening && !state.micSilenced) Color(0xFF3DDC84) else ResultColors.Defect),
                     )
                     Text(
-                        text = state.capture?.let { "${it.source} · ${it.sampleRate / 1000} kHz" } ?: "Audio DSP standby",
+                        text = state.capture?.let { "${it.source} · ${it.sampleRate / 1000} kHz" } ?: stringResource(R.string.soundsense_dsp_standby),
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                     )
                 }
-                val floorText = state.noiseFloorDbfs.takeIf { it.isFinite() }?.let { "Floor ${it.roundToInt()} dBFS" } ?: "Calibrating…"
+                val floorText = state.noiseFloorDbfs.takeIf { it.isFinite() }?.let { stringResource(R.string.soundsense_floor_dbfs, it.roundToInt()) } ?: stringResource(R.string.soundsense_calibrating)
                 Text(floorText, style = MaterialTheme.typography.labelSmall, color = Color(0xFFB0BEC5))
             }
 
@@ -339,7 +340,7 @@ private fun TileTapSection(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Solid: ${summary.solidCount} · Uncertain: ${summary.uncertainCount} · Anomaly: ${summary.anomalyCount}",
+                    stringResource(R.string.tiletap_counts_line, summary.solidCount, summary.uncertainCount, summary.anomalyCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = brand.onHeroMuted,
                 )
@@ -376,10 +377,11 @@ private fun TileTapSection(
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Vitrified 600x600", "Ceramic 300x450", "Porcelain 800x800", "Marble/Granite").forEach { kind ->
+            val kindLabel = stringResource(tileTypeRes(kind))
             FilterChip(
                 selected = state.tileType == kind,
                 onClick = { vm.setTileMeta(tileType = kind) },
-                label = { Text(kind) },
+                label = { Text(kindLabel) },
             )
         }
     }
@@ -410,9 +412,9 @@ private fun TileTapSection(
             }
             // Legend
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LegendDot(ResultColors.Ok, "Solid baseline")
-                LegendDot(ResultColors.Uncertain, "Uncertain")
-                LegendDot(ResultColors.Defect, "Acoustic anomaly")
+                LegendDot(ResultColors.Ok, stringResource(R.string.tiletap_legend_solid))
+                LegendDot(ResultColors.Uncertain, stringResource(R.string.tiletap_legend_uncertain))
+                LegendDot(ResultColors.Defect, stringResource(R.string.tiletap_legend_anomaly))
             }
         }
     }
@@ -440,7 +442,8 @@ private fun TileTapSection(
     }
 
     Text(
-        text = "Mode: ${state.screeningModeLabel}" + (state.lastLatencyMs?.let { " · Last tap ${it.roundToInt()} ms" } ?: ""),
+        text = state.lastLatencyMs?.let { stringResource(R.string.tiletap_mode_last_tap, state.screeningModeLabel, it.roundToInt()) }
+            ?: stringResource(R.string.tiletap_mode_line, state.screeningModeLabel),
         style = MaterialTheme.typography.labelSmall,
         color = colors.onSurfaceVariant,
     )
@@ -483,7 +486,7 @@ private fun TileHeatmapCell(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(cell.tileNumber, style = MaterialTheme.typography.labelLarge, color = fg, fontWeight = FontWeight.Bold)
                 if (cell.isBaseline) {
-                    Icon(Icons.Outlined.Star, contentDescription = "Baseline", tint = fg, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Outlined.Star, contentDescription = stringResource(R.string.tiletap_baseline_cd), tint = fg, modifier = Modifier.size(14.dp))
                 }
             }
             if (cell.sampleCount > 0) {
@@ -494,7 +497,7 @@ private fun TileHeatmapCell(
                     textAlign = TextAlign.Center,
                 )
             } else {
-                Text("Tap", style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.75f))
+                Text(stringResource(R.string.tiletap_cell_tap), style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.75f))
             }
             // 3-tap progress dots
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -549,7 +552,7 @@ private fun SelectedTileInspector(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Tile ${cell.tileNumber} (${cell.sampleCount}/3 taps)", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.tiletap_inspector_title, cell.tileNumber, cell.sampleCount), style = MaterialTheme.typography.titleLarge)
                 if (cell.verdict != TileScreeningVerdict.UNTESTED.name) {
                     VerdictChip(verdictLabel, tone)
                 }
@@ -558,7 +561,7 @@ private fun SelectedTileInspector(
             if (cell.sampleCount > 0) {
                 ConfidenceBar(
                     cell.confidence.toFloat(),
-                    "Screening confidence ${(cell.confidence * 100).roundToInt()}% · Anomaly index ${(cell.anomalyScore * 100).roundToInt()}%",
+                    stringResource(R.string.tiletap_confidence_line, (cell.confidence * 100).roundToInt(), (cell.anomalyScore * 100).roundToInt()),
                     tone,
                     Modifier.fillMaxWidth(),
                 )
@@ -568,9 +571,8 @@ private fun SelectedTileInspector(
             if (history.isNotEmpty()) {
                 history.forEach { h ->
                     Text(
-                        text = String.format(
-                            Locale.US,
-                            "Sample #%d · Anomaly %.0f%% · Decay %.1f ms · Dom %.0f Hz · BW %.0f Hz",
+                        text = stringResource(
+                            R.string.tiletap_sample_line,
                             h.sampleNumber,
                             h.anomalyScore * 100,
                             h.decayMs,
@@ -615,10 +617,12 @@ private fun SelectedTileInspector(
                 SectionHeader(stringResource(R.string.tiletap_dataset_heading, sampleId))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Center", "Corner", "Edge").forEach { pos ->
-                        FilterChip(selected = state.tapPosition == pos, onClick = { vm.setTileMeta(tapPosition = pos) }, label = { Text("Pos: $pos") })
+                        val posLabel = stringResource(tapPositionRes(pos))
+                        FilterChip(selected = state.tapPosition == pos, onClick = { vm.setTileMeta(tapPosition = pos) }, label = { Text(stringResource(R.string.tiletap_pos_chip, posLabel)) })
                     }
                     listOf("Soft", "Medium", "Firm").forEach { force ->
-                        FilterChip(selected = state.tapForce == force, onClick = { vm.setTileMeta(tapForce = force) }, label = { Text("Force: $force") })
+                        val forceLabel = stringResource(tapForceRes(force))
+                        FilterChip(selected = state.tapForce == force, onClick = { vm.setTileMeta(tapForce = force) }, label = { Text(stringResource(R.string.tiletap_force_chip, forceLabel)) })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -631,7 +635,7 @@ private fun SelectedTileInspector(
                 }
                 if (state.labelledSampleCount > 0) {
                     Text(
-                        "Saved ${state.labelledSampleCount} physical tile samples in this session (grouped by tile ID for leak-free splits).",
+                        pluralStringResource(R.plurals.tiletap_saved_samples, state.labelledSampleCount, state.labelledSampleCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = ResultColors.Ok,
                     )
@@ -661,7 +665,7 @@ private fun DoorCheckSection(
             OutlinedTextField(
                 value = state.doorFixtureLabel,
                 onValueChange = { vm.updateDoorForm(label = it) },
-                label = { Text("Door or Window Unit") },
+                label = { Text(stringResource(R.string.doorcheck_unit_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -684,34 +688,34 @@ private fun DoorCheckSection(
             state.clipMetrics?.let { m ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        String.format(Locale.US, "Recorded %.1fs · Peak %.1f dBFS · Crest %.1f dB", m.durationSec, m.peakDbfs, m.crestDb),
+                        stringResource(R.string.doorcheck_clip_metrics, m.durationSec, m.peakDbfs, m.crestDb),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     state.clipWavBytes?.let { bytes ->
                         OutlinedButton(onClick = { onPlayBytes(bytes) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Play")
+                            Text(stringResource(R.string.soundsense_play))
                         }
                     }
                 }
             }
 
-            CheckToggleRow("Opens and closes smoothly without scraping", state.doorSmoothOperation) { vm.updateDoorForm(smooth = it) }
-            CheckToggleRow("Latch / lock engages securely (user-confirmed)", state.doorLockConfirmed) { vm.updateDoorForm(lockOk = it) }
-            CheckToggleRow("Abnormal hinge squeak, rattle or frame rub heard", state.doorAbnormalSound) { vm.updateDoorForm(abnormalSound = it) }
-            CheckToggleRow("Visible frame, glass or hardware damage", state.doorVisibleDamage) { vm.updateDoorForm(damage = it) }
+            CheckToggleRow(stringResource(R.string.doorcheck_toggle_smooth), state.doorSmoothOperation) { vm.updateDoorForm(smooth = it) }
+            CheckToggleRow(stringResource(R.string.doorcheck_toggle_lock), state.doorLockConfirmed) { vm.updateDoorForm(lockOk = it) }
+            CheckToggleRow(stringResource(R.string.doorcheck_toggle_sound), state.doorAbnormalSound) { vm.updateDoorForm(abnormalSound = it) }
+            CheckToggleRow(stringResource(R.string.doorcheck_toggle_damage), state.doorVisibleDamage) { vm.updateDoorForm(damage = it) }
 
             OutlinedTextField(
                 value = state.doorNote,
                 onValueChange = { vm.updateDoorForm(note = it) },
-                label = { Text("Inspector observation") },
+                label = { Text(stringResource(R.string.doorcheck_observation)) },
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Text(stringResource(R.string.doorcheck_disclaimer), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
 
             BigButton(
-                text = if (state.doorSaved) "Saved to room report" else stringResource(R.string.doorcheck_save),
+                text = if (state.doorSaved) stringResource(R.string.soundsense_saved_to_report) else stringResource(R.string.doorcheck_save),
                 onClick = vm::saveDoorCheckFinding,
                 icon = if (state.doorSaved) Icons.Outlined.CheckCircle else Icons.Outlined.Save,
                 enabled = !state.signed && !state.doorSaved,
@@ -741,7 +745,7 @@ private fun WaterFlowSection(
             OutlinedTextField(
                 value = state.waterFixtureLabel,
                 onValueChange = { vm.updateWaterForm(label = it) },
-                label = { Text("Plumbing point / fixture") },
+                label = { Text(stringResource(R.string.waterflow_point_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -763,7 +767,7 @@ private fun WaterFlowSection(
                 ) {
                     Icon(Icons.Outlined.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Record 4 s")
+                    Text(stringResource(R.string.waterflow_record_short))
                 }
             }
 
@@ -774,19 +778,19 @@ private fun WaterFlowSection(
             state.clipMetrics?.let { m ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        String.format(Locale.US, "Audio %.1fs · RMS %.1f dBFS · ZCR %.0f Hz", m.durationSec, m.rmsDbfs, m.zeroCrossingsHz),
+                        stringResource(R.string.waterflow_clip_metrics, m.durationSec, m.rmsDbfs, m.zeroCrossingsHz),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     state.clipWavBytes?.let { bytes ->
                         OutlinedButton(onClick = { onPlayBytes(bytes) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Play")
+                            Text(stringResource(R.string.soundsense_play))
                         }
                     }
                 }
             }
 
-            Text("Observed flow & acoustic condition", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.waterflow_condition_heading), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     "Normal steady flow",
@@ -795,32 +799,66 @@ private fun WaterFlowSection(
                     "Slow drainage / gurgling",
                     "Low pressure / sputter",
                 ).forEach { cond ->
+                    val condLabel = stringResource(waterConditionRes(cond))
                     FilterChip(
                         selected = state.waterCondition == cond,
                         onClick = { vm.updateWaterForm(condition = cond) },
-                        label = { Text(cond) },
+                        label = { Text(condLabel) },
                     )
                 }
             }
 
-            CheckToggleRow("Visible water leakage or dripping observed", state.waterLeakObserved) { vm.updateWaterForm(leak = it) }
-            CheckToggleRow("I physically confirmed this plumbing observation", state.waterUserConfirmed) { vm.updateWaterForm(confirmed = it) }
+            CheckToggleRow(stringResource(R.string.waterflow_toggle_leak), state.waterLeakObserved) { vm.updateWaterForm(leak = it) }
+            CheckToggleRow(stringResource(R.string.waterflow_toggle_confirmed), state.waterUserConfirmed) { vm.updateWaterForm(confirmed = it) }
 
             OutlinedTextField(
                 value = state.waterNote,
                 onValueChange = { vm.updateWaterForm(note = it) },
-                label = { Text("Notes for builder") },
+                label = { Text(stringResource(R.string.waterflow_notes_builder)) },
                 modifier = Modifier.fillMaxWidth(),
             )
 
             BigButton(
-                text = if (state.waterSaved) "Saved to room report" else stringResource(R.string.waterflow_save),
+                text = if (state.waterSaved) stringResource(R.string.soundsense_saved_to_report) else stringResource(R.string.waterflow_save),
                 onClick = vm::saveWaterFlowFinding,
                 icon = if (state.waterSaved) Icons.Outlined.CheckCircle else Icons.Outlined.Save,
                 enabled = !state.signed && state.waterUserConfirmed && !state.waterSaved,
             )
         }
     }
+}
+
+// Stored values (tile type, tap position/force, water condition) stay as the English keys used in the
+// dataset and report; only the label shown to the user is localised.
+@androidx.annotation.StringRes
+private fun tileTypeRes(kind: String): Int = when (kind) {
+    "Vitrified 600x600" -> R.string.tiletap_type_vitrified
+    "Ceramic 300x450" -> R.string.tiletap_type_ceramic
+    "Porcelain 800x800" -> R.string.tiletap_type_porcelain
+    else -> R.string.tiletap_type_marble
+}
+
+@androidx.annotation.StringRes
+private fun tapPositionRes(pos: String): Int = when (pos) {
+    "Corner" -> R.string.tiletap_pos_corner
+    "Edge" -> R.string.tiletap_pos_edge
+    else -> R.string.tiletap_pos_center
+}
+
+@androidx.annotation.StringRes
+private fun tapForceRes(force: String): Int = when (force) {
+    "Soft" -> R.string.tiletap_force_soft
+    "Firm" -> R.string.tiletap_force_firm
+    else -> R.string.tiletap_force_medium
+}
+
+@androidx.annotation.StringRes
+private fun waterConditionRes(cond: String): Int = when (cond) {
+    "Audible water hammer / knock" -> R.string.waterflow_cond_hammer
+    "Hissing / suspected pipe leak" -> R.string.waterflow_cond_hiss
+    "Slow drainage / gurgling" -> R.string.waterflow_cond_gurgle
+    "Low pressure / sputter" -> R.string.waterflow_cond_lowpressure
+    else -> R.string.waterflow_cond_normal
 }
 
 @Composable

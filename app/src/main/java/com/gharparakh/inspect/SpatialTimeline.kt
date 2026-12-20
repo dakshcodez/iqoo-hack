@@ -1,5 +1,7 @@
 package com.gharparakh.inspect
 
+import androidx.annotation.StringRes
+import com.gharparakh.R
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
 import com.gharparakh.data.FindingWithEvidence
@@ -11,11 +13,17 @@ import com.gharparakh.data.TileInspectionCell
 import com.gharparakh.fixture.FixtureOpStatus
 import com.gharparakh.promise.PromiseStatus
 import com.gharparakh.tap.TileScreeningVerdict
+import com.gharparakh.ui.labelRes
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+
+/** Resolves a string resource to text; the screen backs it with Android resources, tests with a fake. */
+fun interface TimelineText {
+    fun get(@StringRes id: Int, vararg args: Any): String
+}
 
 /** One chronological event in the Spatial Evidence Timeline (Phase 7). */
 data class SpatialTimelineEntry(
@@ -59,6 +67,7 @@ object SpatialTimelineBuilder {
     fun buildTimeline(
         rooms: List<FlatRoom>,
         findings: List<FindingWithEvidence>,
+        text: TimelineText,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<SpatialTimelineEntry> {
         val roomMap = rooms.associateBy { it.id }
@@ -68,7 +77,7 @@ object SpatialTimelineBuilder {
                 val f = item.finding
                 val room = roomMap[f.roomId]
                 val timeStr = Instant.ofEpochMilli(f.createdAt).atZone(zone).format(TIME_FMT)
-                val cat = categoryName(f.source, f.type)
+                val cat = categoryName(text, f.source, f.type)
                 val meas = item.measurements.firstOrNull()?.let { m ->
                     if (m.low != m.high) {
                         String.format(Locale.US, "%.2f %s (%.2f–%.2f)", m.value, m.unit, m.low, m.high)
@@ -76,20 +85,19 @@ object SpatialTimelineBuilder {
                         String.format(Locale.US, "%.2f %s", m.value, m.unit)
                     }
                 }
-                val headline = buildHeadline(f.source, f.type, f.surfaceLabel, f.note, meas)
+                val headline = buildHeadline(text, f.source, f.type, f.surfaceLabel, f.note, meas)
                 val detail = buildList {
-                    f.expectedSpec?.takeIf { it.isNotBlank() }?.let { add("Expected: $it") }
-                    f.observedCondition?.takeIf { it.isNotBlank() }?.let { add("Observed: $it") }
+                    f.expectedSpec?.takeIf { it.isNotBlank() }?.let { add(text.get(R.string.timeline_expected, it)) }
+                    f.observedCondition?.takeIf { it.isNotBlank() }?.let { add(text.get(R.string.timeline_observed, it)) }
                     if (isEmpty() && f.note.isNotBlank()) add(f.note)
                 }.joinToString(" · ")
 
-                val status = f.verificationStatus?.replace('_', ' ')?.replaceFirstChar { it.uppercase() }
-                    ?: if (f.userConfirmed) "Confirmed" else "Recorded"
+                val status = statusLabel(text, f.verificationStatus, f.userConfirmed)
 
                 SpatialTimelineEntry(
                     findingId = f.id,
                     roomId = f.roomId,
-                    roomName = room?.name ?: "Unknown room",
+                    roomName = room?.name ?: text.get(R.string.timeline_unknown_room),
                     roomCode = room?.code ?: "?",
                     timestampMs = f.createdAt,
                     formattedTime = timeStr,
@@ -162,37 +170,56 @@ object SpatialTimelineBuilder {
         }
     }
 
-    private fun categoryName(source: FindingSource, type: FindingType): String = when (source) {
-        FindingSource.TAP -> "TileTap Acoustic"
-        FindingSource.PROMISE -> "PromiseCheck"
-        FindingSource.FIXTURE -> "FixtureCheck"
-        FindingSource.SOUNDSENSE -> "SoundSense"
-        FindingSource.MEASURE -> "GeoMeasure"
-        FindingSource.VISION -> "VisionInspect"
-        FindingSource.VOICE -> "VoiceGuide"
-        FindingSource.MANUAL -> type.name.lowercase(Locale.US).replace('_', ' ')
+    private fun categoryName(text: TimelineText, source: FindingSource, type: FindingType): String = when (source) {
+        FindingSource.TAP -> text.get(R.string.timeline_cat_tap)
+        FindingSource.PROMISE -> text.get(R.string.timeline_cat_promise)
+        FindingSource.FIXTURE -> text.get(R.string.timeline_cat_fixture)
+        FindingSource.SOUNDSENSE -> text.get(R.string.timeline_cat_soundsense)
+        FindingSource.MEASURE -> text.get(R.string.timeline_cat_measure)
+        FindingSource.VISION -> text.get(R.string.timeline_cat_vision)
+        FindingSource.VOICE -> text.get(R.string.timeline_cat_voice)
+        FindingSource.MANUAL -> text.get(type.labelRes())
+    }
+
+    /** Known verification codes get a translated label; anything else falls back to the raw code, spaced out. */
+    private fun statusLabel(text: TimelineText, code: String?, userConfirmed: Boolean): String = when (code) {
+        null -> text.get(if (userConfirmed) R.string.timeline_status_confirmed else R.string.timeline_status_recorded)
+        "confirmed" -> text.get(R.string.timeline_status_confirmed)
+        "manual_verification", "requires_manual_verification" -> text.get(R.string.timeline_status_manual)
+        "screening" -> text.get(R.string.timeline_status_screening)
+        "possible_mismatch" -> text.get(R.string.timeline_status_possible_mismatch)
+        "matched" -> text.get(R.string.timeline_status_matched)
+        "missing" -> text.get(R.string.timeline_status_missing)
+        else -> code.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
 
     private fun buildHeadline(
+        text: TimelineText,
         source: FindingSource,
         type: FindingType,
         surface: String?,
         note: String,
         meas: String?,
     ): String = when (source) {
-        FindingSource.MEASURE -> "${surface?.replaceFirstChar { it.uppercase() } ?: "Surface"} inclination/dimension recorded${meas?.let { " ($it)" }.orEmpty()}."
-        FindingSource.TAP -> {
-            if (surface != null && surface.startsWith("Tile ", ignoreCase = true)) {
-                "${surface.substringBefore('(').trim()} acoustic anomaly recorded."
-            } else {
-                "Tile acoustic anomaly recorded${surface?.let { " ($it)" }.orEmpty()}."
-            }
+        FindingSource.MEASURE -> {
+            val name = surface?.replaceFirstChar { it.uppercase() } ?: text.get(R.string.timeline_surface_default)
+            if (meas != null) text.get(R.string.timeline_hl_measure_meas, name, meas) else text.get(R.string.timeline_hl_measure, name)
         }
-        FindingSource.PROMISE -> "Specification discrepancy${surface?.let { ": ${it.substringAfter("— ").trim()}" }.orEmpty()}."
-        FindingSource.FIXTURE -> "${surface ?: "Fixture"} commissioning anomaly reported."
-        FindingSource.SOUNDSENSE -> "${surface ?: "Acoustic"} operation evidence recorded."
-        FindingSource.VISION -> "${type.name.lowercase(Locale.US).replace('_', ' ').replaceFirstChar { it.uppercase() }} captured${surface?.let { " on $it" }.orEmpty()}."
-        FindingSource.VOICE -> note.take(72).ifBlank { "Voice finding logged." }
-        FindingSource.MANUAL -> note.take(72).ifBlank { "Manual finding recorded." }
+        FindingSource.TAP -> when {
+            surface != null && surface.startsWith("Tile ", ignoreCase = true) ->
+                text.get(R.string.timeline_hl_tap_tile, surface.substringBefore('(').trim())
+            surface != null -> text.get(R.string.timeline_hl_tap_surface, surface)
+            else -> text.get(R.string.timeline_hl_tap)
+        }
+        FindingSource.PROMISE ->
+            if (surface != null) text.get(R.string.timeline_hl_promise_item, surface.substringAfter("— ").trim())
+            else text.get(R.string.timeline_hl_promise)
+        FindingSource.FIXTURE -> text.get(R.string.timeline_hl_fixture, surface ?: text.get(R.string.timeline_fixture_default))
+        FindingSource.SOUNDSENSE -> text.get(R.string.timeline_hl_sound, surface ?: text.get(R.string.timeline_sound_default))
+        FindingSource.VISION ->
+            if (surface != null) text.get(R.string.timeline_hl_vision_on, text.get(type.labelRes()), surface)
+            else text.get(R.string.timeline_hl_vision, text.get(type.labelRes()))
+        FindingSource.VOICE -> note.take(72).ifBlank { text.get(R.string.timeline_hl_voice_default) }
+        FindingSource.MANUAL -> note.take(72).ifBlank { text.get(R.string.timeline_hl_manual_default) }
     }
 }

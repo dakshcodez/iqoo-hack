@@ -10,6 +10,7 @@ import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
 import android.os.Bundle
+import com.gharparakh.R
 import java.nio.charset.StandardCharsets
 
 enum class NfcAvailability { AVAILABLE_ENABLED, AVAILABLE_DISABLED, NOT_SUPPORTED }
@@ -77,7 +78,7 @@ object NfcRoomTagHardware {
         val callback = NfcAdapter.ReaderCallback { tag: Tag ->
             val toWrite = pendingWritePayload()
             if (toWrite != null) {
-                val (ok, msg) = writeTag(tag, toWrite)
+                val (ok, msg) = writeTag(activity, tag, toWrite)
                 onWriteResult(ok, msg)
             } else {
                 readTagPayload(tag)?.let(onPayloadRead)
@@ -110,7 +111,7 @@ object NfcRoomTagHardware {
         return null
     }
 
-    private fun writeTag(tag: Tag, payload: String): Pair<Boolean, String> {
+    private fun writeTag(context: Context, tag: Tag, payload: String): Pair<Boolean, String> {
         val record = NdefRecord(
             NdefRecord.TNF_WELL_KNOWN,
             NdefRecord.RTD_TEXT,
@@ -122,11 +123,11 @@ object NfcRoomTagHardware {
         if (ndef != null) {
             return runCatching {
                 ndef.connect()
-                if (!ndef.isWritable) return false to "NFC tag is read-only"
-                if (ndef.maxSize < message.byteArrayLength) return false to "NFC tag capacity too small"
+                if (!ndef.isWritable) return false to context.getString(R.string.nfc_write_read_only)
+                if (ndef.maxSize < message.byteArrayLength) return false to context.getString(R.string.nfc_write_too_small)
                 ndef.writeNdefMessage(message)
-                true to "Wrote $payload to NFC sticker"
-            }.getOrElse { false to (it.message ?: "NFC write failed") }
+                true to context.getString(R.string.nfc_write_done, payload)
+            }.getOrElse { false to (it.message ?: context.getString(R.string.nfc_write_failed)) }
                 .also { runCatching { ndef.close() }.getOrNull() }
         }
         val formatable = NdefFormatable.get(tag)
@@ -134,10 +135,10 @@ object NfcRoomTagHardware {
             return runCatching {
                 formatable.connect()
                 formatable.format(message)
-                true to "Formatted and wrote $payload to NFC sticker"
-            }.getOrElse { false to (it.message ?: "NFC format failed") }
+                true to context.getString(R.string.nfc_write_formatted, payload)
+            }.getOrElse { false to (it.message ?: context.getString(R.string.nfc_format_failed)) }
                 .also { runCatching { formatable.close() }.getOrNull() }
         }
-        return false to "Tag does not support NDEF"
+        return false to context.getString(R.string.nfc_no_ndef)
     }
 }

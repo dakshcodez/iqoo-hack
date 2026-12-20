@@ -283,10 +283,10 @@ fun RoomTagScanScreen(
             // NFC Hardware Readiness & Writer Status (prepared for iQOO 16, QR fallback preserved)
             val nfcBanner = when (nfcAvailability) {
                 NfcAvailability.AVAILABLE_ENABLED ->
-                    if (pendingNfcWriteRoomCode != null) "Tap a blank NTAG213/215 NFC sticker now to program room $pendingNfcWriteRoomCode…"
-                    else "NFC Reader Active: tap an NFC room sticker or scan QR above."
-                NfcAvailability.AVAILABLE_DISABLED -> "NFC hardware present (disabled in system settings) — using QR room tag fallback."
-                NfcAvailability.NOT_SUPPORTED -> "NFC not present on this device — using QR room tag fallback (NFC ready for iQOO 16)."
+                    pendingNfcWriteRoomCode?.let { stringResource(R.string.nfc_banner_writing, it) }
+                        ?: stringResource(R.string.nfc_banner_active)
+                NfcAvailability.AVAILABLE_DISABLED -> stringResource(R.string.nfc_banner_disabled)
+                NfcAvailability.NOT_SUPPORTED -> stringResource(R.string.nfc_banner_unsupported)
             }
             Text(nfcBanner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             nfcWriteFeedback?.let { msg ->
@@ -298,10 +298,10 @@ fun RoomTagScanScreen(
             state.rooms.forEach { room ->
                 ListRowCard(
                     title = room.name,
-                    subtitle = buildString {
-                        append(room.code)
-                        if (room.tagSource == TagSource.NFC) append(" · Confirmed by NFC")
-                        else if (room.tagSource == TagSource.QR) append(" · Confirmed by QR")
+                    subtitle = when (room.tagSource) {
+                        TagSource.NFC -> stringResource(R.string.nfc_room_confirmed_nfc, room.code)
+                        TagSource.QR -> stringResource(R.string.nfc_room_confirmed_qr, room.code)
+                        else -> room.code
                     },
                     icon = roomIcon(room.code),
                     accent = colors.onPrimaryContainer,
@@ -310,7 +310,7 @@ fun RoomTagScanScreen(
                     onLongClick = if (nfcAvailability == NfcAvailability.AVAILABLE_ENABLED) {
                         { pendingNfcWriteRoomCode = room.code; nfcWriteFeedback = null }
                     } else null,
-                    onLongClickLabel = "Program NFC sticker",
+                    onLongClickLabel = stringResource(R.string.nfc_program_sticker),
                     trailing = {
                         if (room.tagSource == TagSource.QR || room.tagSource == TagSource.NFC) {
                             Icon(Icons.Outlined.QrCode2, stringResource(R.string.room_tagged_qr), tint = colors.primary)

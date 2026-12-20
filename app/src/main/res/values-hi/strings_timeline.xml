@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="timeline_overall">कुल जाँच प्रगति: %1$d%% · %2$s में · %3$s।</string>
+    <plurals name="timeline_rooms_count">
+        <item quantity="one">%1$d कमरा</item>
+        <item quantity="other">%1$d कमरे</item>
+    </plurals>
+    <plurals name="timeline_events_logged">
+        <item quantity="one">%1$d दर्ज सबूत प्रविष्टि</item>
+        <item quantity="other">%1$d दर्ज सबूत प्रविष्टियाँ</item>
+    </plurals>
+    <plurals name="timeline_events_count">
+        <item quantity="one">%1$d प्रविष्टि</item>
+        <item quantity="other">%1$d प्रविष्टियाँ</item>
+    </plurals>
+    <string name="timeline_tab">समयरेखा (%1$d)</string>
+    <string name="timeline_progress_heading">कमरेवार जाँच प्रगति</string>
+    <string name="timeline_progress_total">कुल %1$d%%</string>
+    <string name="timeline_heading">स्थान-आधारित सबूत समयरेखा</string>
+    <string name="timeline_all_rooms">सभी कमरे</string>
+    <string name="timeline_empty">इस चयन के लिए अभी कोई जाँच सबूत दर्ज नहीं है। TileTap, PromiseCheck, FixtureCheck या GeoMeasure चलाएँ।</string>
+    <string name="timeline_tag_verified">टैग सत्यापित</string>
+    <string name="timeline_tiles_progress">टाइलें %1$d/%2$d</string>
+    <string name="timeline_fixtures_progress">फ़िटिंग %1$d/%2$d</string>
+    <string name="timeline_specs_progress">स्पेसिफ़िकेशन %1$d/%2$d</string>
+    <plurals name="timeline_findings_count">
+        <item quantity="one">%1$d निष्कर्ष</item>
+        <item quantity="other">%1$d निष्कर्ष</item>
+    </plurals>
+    <plurals name="timeline_photo_count">
+        <item quantity="one">%1$d फ़ोटो</item>
+        <item quantity="other">%1$d फ़ोटो</item>
+    </plurals>
+    <plurals name="timeline_audio_count">
+        <item quantity="one">%1$d ऑडियो क्लिप</item>
+        <item quantity="other">%1$d ऑडियो क्लिप</item>
+    </plurals>
+    <string name="timeline_confirmed">पुष्टि हुई</string>
+    <string name="plan_pct_complete">%1$d%% पूर्ण</string>
+
+    <string name="timeline_unknown_room">अज्ञात कमरा</string>
+    <string name="timeline_cat_tap">TileTap ध्वनि</string>
+    <string name="timeline_cat_promise">PromiseCheck</string>
+    <string name="timeline_cat_fixture">FixtureCheck</string>
+    <string name="timeline_cat_soundsense">SoundSense</string>
+    <string name="timeline_cat_measure">GeoMeasure</string>
+    <string name="timeline_cat_vision">VisionInspect</string>
+    <string name="timeline_cat_voice">VoiceGuide</string>
+    <string name="timeline_expected">अपेक्षित: %1$s</string>
+    <string name="timeline_observed">देखा गया: %1$s</string>
+    <string name="timeline_status_confirmed">पुष्टि हुई</string>
+    <string name="timeline_status_recorded">दर्ज</string>
+    <string name="timeline_status_manual">हाथ से जाँच ज़रूरी</string>
+    <string name="timeline_status_screening">स्क्रीनिंग</string>
+    <string name="timeline_status_possible_mismatch">संभावित बेमेल</string>
+    <string name="timeline_status_matched">मेल खाया</string>
+    <string name="timeline_status_missing">ग़ायब</string>
+    <string name="timeline_surface_default">सतह</string>
+    <string name="timeline_fixture_default">फ़िटिंग</string>
+    <string name="timeline_sound_default">ध्वनि</string>
+    <string name="timeline_hl_measure">%1$s का झुकाव/माप दर्ज किया गया।</string>
+    <string name="timeline_hl_measure_meas">%1$s का झुकाव/माप दर्ज किया गया (%2$s)।</string>
+    <string name="timeline_hl_tap_tile">%1$s का ध्वनि स्क्रीनिंग नतीजा दर्ज किया गया।</string>
+    <string name="timeline_hl_tap">टाइल का ध्वनि स्क्रीनिंग नतीजा दर्ज किया गया।</string>
+    <string name="timeline_hl_tap_surface">टाइल का ध्वनि स्क्रीनिंग नतीजा दर्ज किया गया (%1$s)।</string>
+    <string name="timeline_hl_promise">स्पेसिफ़िकेशन में अंतर।</string>
+    <string name="timeline_hl_promise_item">स्पेसिफ़िकेशन में अंतर: %1$s।</string>
+    <string name="timeline_hl_fixture">%1$s की जाँच में गड़बड़ी दर्ज हुई।</string>
+    <string name="timeline_hl_sound">%1$s के संचालन की आवाज़ का सबूत दर्ज किया गया।</string>
+    <string name="timeline_hl_vision">%1$s खींचा गया।</string>
+    <string name="timeline_hl_vision_on">%2$s पर %1$s खींचा गया।</string>
+    <string name="timeline_hl_voice_default">आवाज़ से निष्कर्ष दर्ज हुआ।</string>
+    <string name="timeline_hl_manual_default">हाथ से निष्कर्ष दर्ज हुआ।</string>
+
+    <string name="nfc_banner_writing">कमरा %1$s प्रोग्राम करने के लिए अब खाली NTAG213/215 NFC स्टिकर पर फ़ोन सटाएँ…</string>
+    <string name="nfc_banner_active">NFC रीडर चालू है: किसी NFC कमरा-स्टिकर पर फ़ोन सटाएँ या ऊपर QR कोड स्कैन करें।</string>
+    <string name="nfc_banner_disabled">फ़ोन में NFC है पर सिस्टम सेटिंग में बंद है — QR कमरा-टैग इस्तेमाल करें।</string>
+    <string name="nfc_banner_unsupported">इस फ़ोन में NFC नहीं है — QR कमरा-टैग इस्तेमाल करें।</string>
+    <string name="nfc_room_confirmed_nfc">%1$s · NFC से पुष्टि</string>
+    <string name="nfc_room_confirmed_qr">%1$s · QR से पुष्टि</string>
+    <string name="nfc_program_sticker">NFC स्टिकर प्रोग्राम करें</string>
+    <string name="nfc_write_read_only">NFC टैग केवल-पढ़ने योग्य है</string>
+    <string name="nfc_write_too_small">NFC टैग की क्षमता बहुत कम है</string>
+    <string name="nfc_write_done">NFC स्टिकर पर %1$s लिखा गया</string>
+    <string name="nfc_write_formatted">फ़ॉर्मैट करके NFC स्टिकर पर %1$s लिखा गया</string>
+    <string name="nfc_write_failed">NFC में लिखना विफल रहा</string>
+    <string name="nfc_format_failed">NFC फ़ॉर्मैट विफल रहा</string>
+    <string name="nfc_no_ndef">यह टैग NDEF समर्थित नहीं करता</string>
+</resources>

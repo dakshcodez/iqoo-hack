@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gharparakh.App
+import com.gharparakh.R
 import com.gharparakh.data.Finding
 import com.gharparakh.data.FindingSource
 import com.gharparakh.data.FindingType
@@ -81,6 +82,8 @@ class PromiseCheckViewModel(
     private val inspectionId: String,
 ) : AndroidViewModel(app) {
     private val container = (app as App).container
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    private fun plural(id: Int, n: Int): String = getApplication<Application>().resources.getQuantityString(id, n, n)
     private val _state = MutableStateFlow(PromiseCheckUiState(inspectionId = inspectionId))
     val state: StateFlow<PromiseCheckUiState> = _state.asStateFlow()
 
@@ -132,7 +135,7 @@ class PromiseCheckViewModel(
         if (_state.value.signed) return
         _state.update {
             it.copy(
-                documentName = "Sample RERA Annexure-B (Demo)",
+                documentName = str(R.string.promise_doc_sample),
                 pageCount = 1,
                 rawDocumentText = SpecExtractor.SAMPLE_INDIAN_BUILDER_SPEC.trim(),
                 lastOcrSource = "sample-indian-spec",
@@ -144,13 +147,13 @@ class PromiseCheckViewModel(
 
     fun ingestPdf(uri: Uri) {
         if (_state.value.signed || _state.value.processingBusy) return
-        _state.update { it.copy(processingBusy = true, busyMessage = "Reading PDF & running offline OCR…", error = null) }
+        _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_pdf), error = null) }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val (ocr, previews) = runCatching { OfflineOcrEngine.extractPdf(app, uri) }
                 .getOrElse { e ->
                     Log.w(LOG_TAG, "PDF ingest failed", e)
-                    _state.update { it.copy(processingBusy = false, error = "Could not read PDF: ${e.message}") }
+                    _state.update { it.copy(processingBusy = false, error = str(R.string.promise_err_pdf, e.message.orEmpty())) }
                     return@launch
                 }
             // Store first rendered page as hashed document evidence
@@ -170,7 +173,7 @@ class PromiseCheckViewModel(
             _state.update {
                 it.copy(
                     processingBusy = false,
-                    documentName = uri.lastPathSegment?.substringAfterLast('/') ?: "Specification.pdf",
+                    documentName = uri.lastPathSegment?.substringAfterLast('/') ?: str(R.string.promise_doc_pdf_default),
                     pageCount = it.pageCount + 1,
                     rawDocumentText = merged,
                     lastOcrConfidence = ocr.meanConfidence,
@@ -183,7 +186,7 @@ class PromiseCheckViewModel(
 
     fun ingestDocumentImages(uris: List<Uri>) {
         if (uris.isEmpty() || _state.value.signed || _state.value.processingBusy) return
-        _state.update { it.copy(processingBusy = true, busyMessage = "Running offline OCR on ${uris.size} page(s)…", error = null) }
+        _state.update { it.copy(processingBusy = true, busyMessage = plural(R.plurals.promise_busy_pages, uris.size), error = null) }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val sb = StringBuilder(_state.value.rawDocumentText)
@@ -212,12 +215,12 @@ class PromiseCheckViewModel(
             _state.update {
                 it.copy(
                     processingBusy = false,
-                    documentName = if (it.documentName.isBlank()) "Photographed Spec (${it.pageCount + uris.size} pages)" else it.documentName,
+                    documentName = if (it.documentName.isBlank()) plural(R.plurals.promise_doc_photographed, it.pageCount + uris.size) else it.documentName,
                     pageCount = it.pageCount + uris.size,
                     rawDocumentText = fullText,
                     lastOcrConfidence = if (pagesRead > 0) confSum / pagesRead else 0,
                     lastOcrSource = "tesseract-lstm (${totalMs} ms)",
-                    error = if (pagesRead == 0) "No readable text found on page. Ensure sharp lighting and focus." else null,
+                    error = if (pagesRead == 0) str(R.string.promise_err_no_text) else null,
                 )
             }
             if (fullText.isNotBlank()) extractSpecificationsFromText()
@@ -227,7 +230,7 @@ class PromiseCheckViewModel(
     fun extractSpecificationsFromText() {
         val st = _state.value
         if (st.signed || st.rawDocumentText.isBlank()) return
-        _state.update { it.copy(processingBusy = true, busyMessage = "Extracting structured specifications…", error = null) }
+        _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_extract), error = null) }
         viewModelScope.launch(Dispatchers.Default) {
             val app = getApplication<Application>()
             val roomNames = st.rooms.map { it.name }
@@ -263,7 +266,7 @@ class PromiseCheckViewModel(
                             expectedDimension = req.dimensions,
                             expectedFinish = req.finish,
                             installRequirement = req.installationRequirement,
-                            sourceDocument = st.documentName.ifBlank { "Builder specification" },
+                            sourceDocument = st.documentName.ifBlank { str(R.string.promise_doc_builder_spec) },
                             rawExcerpt = req.rawExcerpt,
                             status = PromiseStatus.REQUIRES_MANUAL_VERIFICATION.name,
                             docMediaPath = docMedia?.first,
@@ -279,7 +282,7 @@ class PromiseCheckViewModel(
                     it.copy(
                         processingBusy = false,
                         extractedJsonPreview = jsonPreview,
-                        error = if (entities.isEmpty()) "No recognizable specification items extracted. Edit text or add room headings." else null,
+                        error = if (entities.isEmpty()) str(R.string.promise_err_no_items) else null,
                     )
                 }
             } finally {
@@ -294,12 +297,12 @@ class PromiseCheckViewModel(
      */
     fun inspectRequirementWithPhoto(req: PromiseRequirement, photoUri: Uri) {
         if (_state.value.signed || _state.value.processingBusy) return
-        _state.update { it.copy(processingBusy = true, busyMessage = "Running on-device Vision + Label OCR…") }
+        _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_vision)) }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val bmp = decodeBitmap(app, photoUri)
             if (bmp == null) {
-                _state.update { it.copy(processingBusy = false, error = "Could not open verification photo.") }
+                _state.update { it.copy(processingBusy = false, error = str(R.string.promise_err_photo)) }
                 return@launch
             }
             try {

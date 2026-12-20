@@ -23,6 +23,9 @@ import java.time.ZoneOffset
 
 class SpatialTimelineAndNfcTest {
 
+    /** Resource ids cannot be resolved on the JVM, so the fake echoes the id and its arguments. */
+    private val fakeText = TimelineText { id, args -> "$id:" + args.joinToString("|") }
+
     @Test
     fun nfcWellKnownTextPayloadRoundTripsRoomTag() {
         val tag = RoomTag("tower-b-1204", "BR2")
@@ -72,7 +75,7 @@ class SpatialTimelineAndNfcTest {
             measurements = emptyList(),
         )
 
-        val timeline = SpatialTimelineBuilder.buildTimeline(listOf(living, kitchen), listOf(f3, f1, f2), ZoneOffset.UTC)
+        val timeline = SpatialTimelineBuilder.buildTimeline(listOf(living, kitchen), listOf(f3, f1, f2), fakeText, ZoneOffset.UTC)
         assertEquals(3, timeline.size)
         assertEquals("f1", timeline[0].findingId)
         assertEquals("f2", timeline[1].findingId)
@@ -80,7 +83,8 @@ class SpatialTimelineAndNfcTest {
         assertTrue(timeline[1].headline.contains("Tile T4"))
         assertEquals(1, timeline[1].audioCount)
         assertEquals(1, timeline[2].photoCount)
-        assertTrue(timeline[2].detail.contains("Expected: 4x Electrical points"))
+        assertTrue(timeline[2].detail.contains("4x Electrical points"))
+        assertTrue(timeline[2].detail.contains("3 observed"))
     }
 
     @Test

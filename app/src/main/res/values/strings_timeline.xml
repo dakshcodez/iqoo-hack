@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Floor plan: progress and timeline -->
+    <string name="timeline_overall">Overall commissioning progress: %1$d%% across %2$s · %3$s.</string>
+    <plurals name="timeline_rooms_count">
+        <item quantity="one">%1$d room</item>
+        <item quantity="other">%1$d rooms</item>
+    </plurals>
+    <plurals name="timeline_events_logged">
+        <item quantity="one">%1$d logged evidence event</item>
+        <item quantity="other">%1$d logged evidence events</item>
+    </plurals>
+    <plurals name="timeline_events_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
+    <string name="timeline_tab">Timeline (%1$d)</string>
+    <string name="timeline_progress_heading">Room-wise Commissioning Progress</string>
+    <string name="timeline_progress_total">%1$d%% total</string>
+    <string name="timeline_heading">Spatial Evidence Timeline</string>
+    <string name="timeline_all_rooms">All rooms</string>
+    <string name="timeline_empty">No inspection evidence recorded yet for this selection. Run TileTap, PromiseCheck, FixtureCheck or GeoMeasure.</string>
+    <string name="timeline_tag_verified">Tag verified</string>
+    <string name="timeline_tiles_progress">Tiles %1$d/%2$d</string>
+    <string name="timeline_fixtures_progress">Fixtures %1$d/%2$d</string>
+    <string name="timeline_specs_progress">Specs %1$d/%2$d</string>
+    <plurals name="timeline_findings_count">
+        <item quantity="one">%1$d finding</item>
+        <item quantity="other">%1$d findings</item>
+    </plurals>
+    <plurals name="timeline_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="timeline_audio_count">
+        <item quantity="one">%1$d audio clip</item>
+        <item quantity="other">%1$d audio clips</item>
+    </plurals>
+    <string name="timeline_confirmed">Confirmed</string>
+    <string name="plan_pct_complete">%1$d%% complete</string>
+
+    <!-- Timeline entry text -->
+    <string name="timeline_unknown_room">Unknown room</string>
+    <string name="timeline_cat_tap">TileTap Acoustic</string>
+    <string name="timeline_cat_promise">PromiseCheck</string>
+    <string name="timeline_cat_fixture">FixtureCheck</string>
+    <string name="timeline_cat_soundsense">SoundSense</string>
+    <string name="timeline_cat_measure">GeoMeasure</string>
+    <string name="timeline_cat_vision">VisionInspect</string>
+    <string name="timeline_cat_voice">VoiceGuide</string>
+    <string name="timeline_expected">Expected: %1$s</string>
+    <string name="timeline_observed">Observed: %1$s</string>
+    <string name="timeline_status_confirmed">Confirmed</string>
+    <string name="timeline_status_recorded">Recorded</string>
+    <string name="timeline_status_manual">Manual verification</string>
+    <string name="timeline_status_screening">Screening</string>
+    <string name="timeline_status_possible_mismatch">Possible mismatch</string>
+    <string name="timeline_status_matched">Matched</string>
+    <string name="timeline_status_missing">Missing</string>
+    <string name="timeline_surface_default">Surface</string>
+    <string name="timeline_fixture_default">Fixture</string>
+    <string name="timeline_sound_default">Acoustic</string>
+    <string name="timeline_hl_measure">%1$s inclination/dimension recorded.</string>
+    <string name="timeline_hl_measure_meas">%1$s inclination/dimension recorded (%2$s).</string>
+    <string name="timeline_hl_tap_tile">%1$s acoustic screening result recorded.</string>
+    <string name="timeline_hl_tap">Tile acoustic screening result recorded.</string>
+    <string name="timeline_hl_tap_surface">Tile acoustic screening result recorded (%1$s).</string>
+    <string name="timeline_hl_promise">Specification discrepancy.</string>
+    <string name="timeline_hl_promise_item">Specification discrepancy: %1$s.</string>
+    <string name="timeline_hl_fixture">%1$s commissioning anomaly reported.</string>
+    <string name="timeline_hl_sound">%1$s operation evidence recorded.</string>
+    <string name="timeline_hl_vision">%1$s captured.</string>
+    <string name="timeline_hl_vision_on">%1$s captured on %2$s.</string>
+    <string name="timeline_hl_voice_default">Voice finding logged.</string>
+    <string name="timeline_hl_manual_default">Manual finding recorded.</string>
+
+    <!-- NFC room tags -->
+    <string name="nfc_banner_writing">Tap a blank NTAG213/215 NFC sticker now to program room %1$s…</string>
+    <string name="nfc_banner_active">NFC reader active: tap an NFC room sticker, or scan a QR code above.</string>
+    <string name="nfc_banner_disabled">NFC hardware is present but switched off in system settings — use the QR room tag instead.</string>
+    <string name="nfc_banner_unsupported">This device has no NFC — use the QR room tag instead.</string>
+    <string name="nfc_room_confirmed_nfc">%1$s · Confirmed by NFC</string>
+    <string name="nfc_room_confirmed_qr">%1$s · Confirmed by QR</string>
+    <string name="nfc_program_sticker">Program NFC sticker</string>
+    <string name="nfc_write_read_only">NFC tag is read-only</string>
+    <string name="nfc_write_too_small">NFC tag capacity too small</string>
+    <string name="nfc_write_done">Wrote %1$s to NFC sticker</string>
+    <string name="nfc_write_formatted">Formatted and wrote %1$s to NFC sticker</string>
+    <string name="nfc_write_failed">NFC write failed</string>
+    <string name="nfc_format_failed">NFC format failed</string>
+    <string name="nfc_no_ndef">Tag does not support NDEF</string>
+</resources>

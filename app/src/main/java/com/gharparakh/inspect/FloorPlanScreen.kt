@@ -108,7 +108,8 @@ data class FloorPlanState(
     val rooms: List<FlatRoom> = emptyList(),
     /** Findings in report order: room by room, then by time (the PDF numbers them the same way). */
     val findings: List<Finding> = emptyList(),
-    val timeline: List<SpatialTimelineEntry> = emptyList(),
+    /** Findings with their media and measurements; the screen turns these into localised timeline entries. */
+    val evidence: List<com.gharparakh.data.FindingWithEvidence> = emptyList(),
     val roomCompletions: List<RoomCompletionMetrics> = emptyList(),
     val signed: Boolean = false,
     /** The finding being placed, when the screen was opened to place one. */
@@ -159,14 +160,13 @@ class FloorPlanViewModel(
                 )
             }
         }
-        val timeline = SpatialTimelineBuilder.buildTimeline(rooms, richFindings)
         val completions = SpatialTimelineBuilder.computeRoomCompletions(rooms, richFindings, tiles, fx, pr)
 
         FloorPlanState(
             loaded = true,
             rooms = rooms,
             findings = ordered,
-            timeline = timeline,
+            evidence = richFindings,
             roomCompletions = completions,
             signed = inspection?.status == InspectionStatus.SIGNED,
             placing = placeFindingId?.let { id -> all.firstOrNull { it.id == id } },
@@ -219,6 +219,14 @@ fun FloorPlanScreen(
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val timeline = remember(state.rooms, state.evidence, resources) {
+        SpatialTimelineBuilder.buildTimeline(
+            state.rooms,
+            state.evidence,
+            text = TimelineText { id, args -> resources.getString(id, *args) },
+        )
+    }
     val placing = state.placing?.takeIf { !state.signed }
     val placingRoom = placing?.let { p -> state.rooms.firstOrNull { it.id == p.roomId } }
     var selectedTab by rememberSaveable { mutableIntStateOf(if (placing != null) 1 else initialTab) }
@@ -245,7 +253,12 @@ fun FloorPlanScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 else -> Text(
-                    "Overall commissioning progress: ${state.overallCompletionPercent}% across ${state.rooms.size} rooms · ${state.timeline.size} logged evidence events.",
+                    stringResource(
+                        R.string.timeline_overall,
+                        state.overallCompletionPercent,
+                        pluralStringResource(R.plurals.timeline_rooms_count, state.rooms.size, state.rooms.size),
+                        pluralStringResource(R.plurals.timeline_events_logged, timeline.size, timeline.size),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -259,7 +272,7 @@ fun FloorPlanScreen(
                         val tabs = listOf(
                             stringResource(R.string.plan_view_3d),
                             stringResource(R.string.plan_view_2d),
-                            "Timeline (${state.timeline.size})",
+                            stringResource(R.string.timeline_tab, timeline.size),
                         )
                         tabs.forEachIndexed { idx, label ->
                             SegmentedButton(
@@ -324,7 +337,7 @@ fun FloorPlanScreen(
 
                 // Room-wise Completion Percentage Strip (Phase 7)
                 if (placing == null && state.roomCompletions.isNotEmpty()) {
-                    SectionHeader("Room-wise Commissioning Progress", trailing = "${state.overallCompletionPercent}% total")
+                    SectionHeader(stringResource(R.string.timeline_progress_heading), trailing = stringResource(R.string.timeline_progress_total, state.overallCompletionPercent))
                     RoomCompletionSection(
                         completions = state.roomCompletions,
                         selectedRoomId = timelineRoomFilter,
@@ -334,10 +347,10 @@ fun FloorPlanScreen(
 
                 // Spatial Evidence Timeline (always shown on Tab 2, and shown underneath the floor plan on Tabs 0 & 1!)
                 if (placing == null) {
-                    val visibleTimeline = state.timeline.filter { timelineRoomFilter == null || it.roomId == timelineRoomFilter }
+                    val visibleTimeline = timeline.filter { timelineRoomFilter == null || it.roomId == timelineRoomFilter }
                     SectionHeader(
-                        "Spatial Evidence Timeline",
-                        trailing = "${visibleTimeline.size} events",
+                        stringResource(R.string.timeline_heading),
+                        trailing = pluralStringResource(R.plurals.timeline_events_count, visibleTimeline.size, visibleTimeline.size),
                     )
                     if (state.rooms.size > 1) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -345,7 +358,7 @@ fun FloorPlanScreen(
                                 FilterChip(
                                     selected = timelineRoomFilter == null,
                                     onClick = { timelineRoomFilter = null },
-                                    label = { Text("All rooms") },
+                                    label = { Text(stringResource(R.string.timeline_all_rooms)) },
                                 )
                             }
                             items(state.rooms, key = { it.id }) { r ->
@@ -360,7 +373,7 @@ fun FloorPlanScreen(
 
                     if (visibleTimeline.isEmpty()) {
                         Text(
-                            "No inspection evidence recorded yet for this selection. Run TileTap, PromiseCheck, FixtureCheck or GeoMeasure.",
+                            stringResource(R.string.timeline_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -406,11 +419,11 @@ private fun RoomCompletionSection(
                         modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
                     )
                     val details = buildList {
-                        if (m.tagConfirmed) add("Tag verified")
-                        if (m.tilesTotal > 0) add("Tiles ${m.tilesScreened}/${m.tilesTotal}")
-                        if (m.fixturesTotal > 0) add("Fixtures ${m.fixturesTested}/${m.fixturesTotal}")
-                        if (m.promisesTotal > 0) add("Specs ${m.promisesVerified}/${m.promisesTotal}")
-                        add("${m.findingsCount} findings")
+                        if (m.tagConfirmed) add(stringResource(R.string.timeline_tag_verified))
+                        if (m.tilesTotal > 0) add(stringResource(R.string.timeline_tiles_progress, m.tilesScreened, m.tilesTotal))
+                        if (m.fixturesTotal > 0) add(stringResource(R.string.timeline_fixtures_progress, m.fixturesTested, m.fixturesTotal))
+                        if (m.promisesTotal > 0) add(stringResource(R.string.timeline_specs_progress, m.promisesVerified, m.promisesTotal))
+                        add(pluralStringResource(R.plurals.timeline_findings_count, m.findingsCount, m.findingsCount))
                     }.joinToString(" · ")
                     Text(details, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
@@ -459,10 +472,10 @@ private fun TimelineEventCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (entry.photoCount > 0) {
-                    Pill("${entry.photoCount} photo", colors.surfaceVariant, colors.onSurfaceVariant, icon = Icons.Outlined.Image)
+                    Pill(pluralStringResource(R.plurals.timeline_photo_count, entry.photoCount, entry.photoCount), colors.surfaceVariant, colors.onSurfaceVariant, icon = Icons.Outlined.Image)
                 }
                 if (entry.audioCount > 0) {
-                    Pill("${entry.audioCount} audio", colors.surfaceVariant, colors.onSurfaceVariant, icon = Icons.Outlined.GraphicEq)
+                    Pill(pluralStringResource(R.plurals.timeline_audio_count, entry.audioCount, entry.audioCount), colors.surfaceVariant, colors.onSurfaceVariant, icon = Icons.Outlined.GraphicEq)
                 }
                 entry.measurementText?.let { m ->
                     Pill(m, colors.tertiaryContainer, colors.onTertiaryContainer)
@@ -486,7 +499,7 @@ private fun TimelineEventCard(
                 if (!signed) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = entry.userConfirmed, onCheckedChange = onToggleConfirm)
-                        Text("Confirmed", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.timeline_confirmed), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -504,6 +517,7 @@ private fun PlanCanvas(
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val pinRadius = with(density) { 13.dp.toPx() }
     val rects = state.rects
     val pins = state.pins
@@ -548,7 +562,7 @@ private fun PlanCanvas(
             val pct = state.roomCompletions.firstOrNull { it.roomId == room.id }?.completionPercent
             if (pct != null) {
                 drawContext.canvas.nativeCanvas.drawText(
-                    "$pct% complete",
+                    resources.getString(R.string.plan_pct_complete, pct),
                     tl.x + 8.dp.toPx(), tl.y + 33.dp.toPx(), pctText,
                 )
             }

@@ -39,4 +39,66 @@
     <string name="waterflow_record_start">4 सेकंड प्लंबिंग ऑडियो रिकॉर्ड करें</string>
     <string name="waterflow_recording">पानी के बहाव की आवाज़ रिकॉर्ड हो रही है…</string>
     <string name="waterflow_save">पुष्टि करें और प्लंबिंग सबूत सहेजें</string>
+
+    <string name="soundsense_dsp_standby">ऑडियो DSP तैयार (स्टैंडबाय)</string>
+    <string name="soundsense_floor_dbfs">शोर स्तर %1$d dBFS</string>
+    <string name="soundsense_calibrating">कैलिब्रेट हो रहा है…</string>
+    <string name="tiletap_counts_line">ठोस: %1$d · अनिश्चित: %2$d · विसंगति: %3$d</string>
+    <string name="tiletap_legend_solid">ठोस आधार</string>
+    <string name="tiletap_legend_uncertain">अनिश्चित</string>
+    <string name="tiletap_legend_anomaly">ध्वनि विसंगति</string>
+    <string name="tiletap_mode_line">मोड: %1$s</string>
+    <string name="tiletap_mode_last_tap">मोड: %1$s · पिछला टैप %2$d ms</string>
+    <string name="tiletap_baseline_cd">आधार टाइल</string>
+    <string name="tiletap_cell_tap">ठोकें</string>
+    <string name="tiletap_inspector_title">टाइल %1$s (%2$d/3 टैप)</string>
+    <string name="tiletap_confidence_line">स्क्रीनिंग भरोसा %1$d%% · विसंगति सूचकांक %2$d%%</string>
+    <string name="tiletap_sample_line">नमूना #%1$d · विसंगति %2$.0f%% · क्षय %3$.1f ms · प्रमुख %4$.0f Hz · बैंडविड्थ %5$.0f Hz</string>
+    <string name="tiletap_pos_chip">स्थान: %1$s</string>
+    <string name="tiletap_force_chip">ज़ोर: %1$s</string>
+    <plurals name="tiletap_saved_samples">
+        <item quantity="one">इस सत्र में %1$d भौतिक टाइल नमूना सहेजा गया (लीक-रहित बँटवारे के लिए टाइल ID से समूहित)।</item>
+        <item quantity="other">इस सत्र में %1$d भौतिक टाइल नमूने सहेजे गए (लीक-रहित बँटवारे के लिए टाइल ID से समूहित)।</item>
+    </plurals>
+    <string name="tiletap_type_vitrified">विट्रिफ़ाइड 600x600</string>
+    <string name="tiletap_type_ceramic">सिरेमिक 300x450</string>
+    <string name="tiletap_type_porcelain">पोर्सिलेन 800x800</string>
+    <string name="tiletap_type_marble">संगमरमर/ग्रेनाइट</string>
+    <string name="tiletap_pos_center">बीच</string>
+    <string name="tiletap_pos_corner">कोना</string>
+    <string name="tiletap_pos_edge">किनारा</string>
+    <string name="tiletap_force_soft">हल्का</string>
+    <string name="tiletap_force_medium">मध्यम</string>
+    <string name="tiletap_force_firm">ज़ोरदार</string>
+
+    <string name="soundsense_warn_clipped">आवाज़ कट गई — थोड़ा हल्का ठोकें।</string>
+    <string name="soundsense_warn_too_quiet">ठोकर बहुत हल्की है — सिक्के से ज़ोर से ठोकें।</string>
+    <string name="soundsense_warn_not_knock">धीमी शुरुआत ठुकराई गई (हाथ लगने की आवाज़)। फ़ोन स्थिर रखें और झटके से ठोकें।</string>
+    <string name="soundsense_warn_inconsistent">%1$s के टैप आपस में मेल नहीं खाए — पक्का करने के लिए फिर ठोकें।</string>
+    <string name="soundsense_err_mic">माइक्रोफ़ोन उपलब्ध नहीं है</string>
+    <string name="doorcheck_default_label">मुख्य प्रवेश / कमरे का दरवाज़ा</string>
+    <string name="waterflow_default_label">बेसिन का नल और नाली</string>
+
+    <string name="doorcheck_unit_label">दरवाज़ा या खिड़की</string>
+    <string name="doorcheck_clip_metrics">रिकॉर्ड %1$.1f सेकंड · पीक %2$.1f dBFS · क्रेस्ट %3$.1f dB</string>
+    <string name="soundsense_play">सुनें</string>
+    <string name="doorcheck_toggle_smooth">बिना रगड़ के आसानी से खुलता और बंद होता है</string>
+    <string name="doorcheck_toggle_lock">कुंडी / ताला ठीक से लगता है (उपयोगकर्ता द्वारा पुष्ट)</string>
+    <string name="doorcheck_toggle_sound">कब्ज़ों की असामान्य चरमराहट, खड़खड़ाहट या चौखट की रगड़ सुनाई दी</string>
+    <string name="doorcheck_toggle_damage">चौखट, काँच या फ़िटिंग में दिखने वाली टूट-फूट</string>
+    <string name="doorcheck_observation">निरीक्षक का अवलोकन</string>
+    <string name="soundsense_saved_to_report">कमरे की रिपोर्ट में सहेजा गया</string>
+
+    <string name="waterflow_point_label">प्लंबिंग पॉइंट / फ़िटिंग</string>
+    <string name="waterflow_record_short">4 सेकंड रिकॉर्ड करें</string>
+    <string name="waterflow_clip_metrics">ऑडियो %1$.1f सेकंड · RMS %2$.1f dBFS · ZCR %3$.0f Hz</string>
+    <string name="waterflow_condition_heading">पानी के बहाव और आवाज़ की देखी गई स्थिति</string>
+    <string name="waterflow_cond_normal">सामान्य, एक-सा बहाव</string>
+    <string name="waterflow_cond_hammer">पानी की ठक-ठक / वॉटर हैमर सुनाई दिया</string>
+    <string name="waterflow_cond_hiss">सीटी जैसी आवाज़ / पाइप में संभावित रिसाव</string>
+    <string name="waterflow_cond_gurgle">धीमी निकासी / गुड़गुड़ाहट</string>
+    <string name="waterflow_cond_lowpressure">कम दबाव / रुक-रुक कर पानी</string>
+    <string name="waterflow_toggle_leak">पानी का रिसाव या टपकना दिखाई दिया</string>
+    <string name="waterflow_toggle_confirmed">मैंने इस प्लंबिंग अवलोकन की ख़ुद पुष्टि की है</string>
+    <string name="waterflow_notes_builder">बिल्डर के लिए नोट</string>
 </resources>
