@@ -25,3 +25,14 @@ One smartphone that helps homebuyers verify whether a newly constructed flat has
   - Built room-calibrated `BaselineAnomalyScreener` (comparing tile decay, dominant frequency, attack centroid, low-band attack share, peak Q, and tonal flatness against solid baseline reference tiles in the same room) + `ThreeTapTileAggregator` (3-tap median + disagreement guard).
   - Built interactive visual Tile Integrity Heatmap (`3x3` to `6x4`), per-tile tap history, WAV playback, retest, physical-tile dataset labelling, room-level anomaly percentage, and SHA-256-hashed PNG heatmap + WAV export to findings.
   - Integrated **DoorCheck** (guided door/window operation audio recording + user lock/alignment confirmation) and **WaterFlow** (plumbing flow audio recording + controlled stereo speaker chirp sweep via `AudioTrack`).
+
+### Phase 4 — PromiseCheck: Contract vs Reality AI (2026-12-20)
+- **Offline Document Ingestion (`PdfStreamTextExtractor.kt`, `OfflineOcrEngine.kt`)**:
+  - Added Apache-2.0 `tesseract4android:4.9.0` and bundled `tessdata_fast/eng.traineddata` (SHA-256 verified before loading, staged on-demand memory lifecycle, zero network or Play Services).
+  - Implemented pure-Kotlin `/FlateDecode` digital PDF text stream extractor with automatic fallback to Android `PdfRenderer` + Tesseract LSTM OCR for scanned PDFs and multi-page camera photographs.
+- **Structured AI Specification Extraction (`SpecExtractor.kt`)**:
+  - Built deterministic Indian English RERA specification parser extracting room names, fixture names, quantities, Indian residential brands, dimensions, materials, finishes, and installation requirements with exact document excerpts.
+  - Added optional Qwen3-0.6B LLM JSON extraction with strict anti-hallucination source-grounding validator (`SpecExtractor.parseAndValidateLlmJson`) that strips any brand, material, dimension, or item not verbatim grounded in the source document.
+- **4-State Comparison Engine & TrustReport Sync (`PromiseComparator.kt`, `PromiseCheckViewModel.kt`, `PromiseCheckScreen.kt`)**:
+  - Implemented `MATCHED`, `MISSING`, `POSSIBLE_MISMATCH`, and `REQUIRES_MANUAL_VERIFICATION`, enforcing the rule that materials/finishes (e.g. granite, SS 304, teak wood) are never certified from visual appearance alone.
+  - Verified with `PromiseCheckTest` (5/5 JVM unit tests passing) and integrated discrepancies automatically into `FindingRepository` with hashed document and verification photos.

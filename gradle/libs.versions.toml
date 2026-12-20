@@ -15,6 +15,7 @@ biometric = "1.4.0"
 litert = "2.4.1"  # pinned: litertlm-android 0.20.1 is built against 2.4.1; 2.4.2 crashes it natively (SIGSEGV in LiteRtCreateCompiledModel)
 litertlm = "0.20.1"
 zxing = "3.5.4"
+tesseract = "4.9.0"
 opencv = "5.1.0"
 arcore = "1.58.0"
 junit = "4.13.2"
@@ -49,6 +50,7 @@ androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "b
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
 arcore = { module = "com.google.ar:core", version.ref = "arcore" }
 junit = { module = "junit:junit", version.ref = "junit" }

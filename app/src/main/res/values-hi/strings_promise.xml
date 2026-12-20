@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_promisecheck">प्रॉमिसचेक: वादा बनाम हक़ीक़त</string>
+    <string name="promise_hero_title">बिल्डर ने जो वादा किया, उसकी जाँच करें</string>
+    <string name="promise_hero_body">RERA स्पेसिफ़िकेशन PDF या फ़ोटो ऑफ़लाइन स्कैन करें और फ़्लैट में लगे फ़िटिंग, संख्या और ब्रांड का मिलान करें।</string>
+    <string name="promise_ingest_heading">1. स्पेसिफ़िकेशन दस्तावेज़ स्कैन करें</string>
+    <string name="promise_ingest_body">PDF अपलोड करें या दस्तावेज़ के पन्नों की फ़ोटो लें। ऑफ़लाइन OCR फ़ोन पर ही टेक्स्ट निकालता है।</string>
+    <string name="promise_comparison_heading">2. वादा बनाम वास्तविक मिलान</string>
+    <string name="promise_honest_limit">प्रॉमिसचेक केवल कैमरे के दिखने से सामग्री (जैसे ग्रेनाइट या SS 304) का दावा कभी नहीं करता। सामग्री की पुष्टि उपयोगकर्ता या बिल से की जाती है।</string>
+</resources>

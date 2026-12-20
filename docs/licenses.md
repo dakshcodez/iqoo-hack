@@ -11,6 +11,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | Material Icons Extended (`androidx.compose.material:material-icons-extended`) | BOM 2026.12.00 | Apache-2.0 | Room, tool, verdict and severity icons. R8 strips the icons the app does not use |
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | 2.5.0 / 1.11.0 / 1.13.0 | Apache-2.0 | Language, concurrency, JSON |
 | ZXing core | 3.5.4 | Apache-2.0 | QR room tags and report hash QR |
+| Tesseract4Android (`cz.adaptech.tesseract4android:tesseract4android`) | 4.9.0 | Apache-2.0 | Offline on-device OCR for PromiseCheck builder specification documents and FixtureCheck appliance labels (no Play Services, no network) |
 | Plus Jakarta Sans (font) | variable, from google/fonts | SIL OFL 1.1 (licence shipped at `assets/licenses/OFL-PlusJakartaSans.txt`) | App typeface, bundled for offline use |
 | LiteRT (`litert`) | 2.4.2 | Apache-2.0 | On-device runtime for the crack classifier (CPU) |
 | OpenCV (not used) | 5.1.0 | Apache-2.0 | Was planned for markers and crack width; GeoMeasure does this in its own Kotlin instead. Still in the version catalog, not on the classpath |
@@ -40,6 +41,7 @@ Every library, model and dataset we use, with its licence and where it came from
 | MobileNetV3-Small ImageNet weights | `keras.applications` | Apache-2.0 | Keras | ImageNet | Starting point for `surface-mnv3s`, not shipped on its own |
 | Qwen3-0.6B, LiteRT-LM int4 export (`Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`) | litert-community export of 2026-10-31, 343,490,560 bytes, SHA-256 `bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0` | Apache-2.0 (model card of `Qwen/Qwen3-0.6B` and of the litert-community repo, both ungated) | https://huggingface.co/litert-community/Qwen3-0.6B (base: https://huggingface.co/Qwen/Qwen3-0.6B) | Alibaba Qwen team (not us) | VoiceGuide intent parser and summary draft. **Not in the APK**: a model pack pushed to `files/models/`; the app checks the SHA-256 before loading |
 | TapSound rule classifier (`tap-rule`) | defaults, uncalibrated | Ours | `app/.../tap/TapClassifier.kt` | none yet | Decay-threshold fallback; thresholds will be fitted on our own taps |
+| Tesseract `eng.traineddata` (`tessdata_fast`) | SHA-256 `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` (4.11 MB) | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_fast (`eng.traineddata`) | Tesseract OCR team | Bundled at `assets/tessdata/eng.traineddata` for offline PromiseCheck specification OCR and FixtureCheck brand/model/serial OCR |
 
 ## Datasets
 

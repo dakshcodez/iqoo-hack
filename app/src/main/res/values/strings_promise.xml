@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_promisecheck">PromiseCheck: Contract vs Reality</string>
+    <string name="promise_hero_title">Verify what the builder delivered</string>
+    <string name="promise_hero_body">Ingest your RERA specification sheet or brochure offline, extract room-wise promises, and verify installed fixtures, quantities and brands.</string>
+    <string name="promise_ingest_heading">1. Specification Document Ingestion</string>
+    <string name="promise_ingest_body">Upload a specification PDF or photograph multiple pages. Text is extracted on-device using digital PDF streams and offline Tesseract OCR.</string>
+    <string name="promise_comparison_heading">2. Contract vs Reality Verification</string>
+    <string name="promise_honest_limit">PromiseCheck never claims material grade (e.g. granite vs quartz or SS 304) from camera appearance alone. Items with material specifications remain in Manual Verification until confirmed by the buyer or invoice.</string>
+</resources>

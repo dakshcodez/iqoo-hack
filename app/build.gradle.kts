@@ -61,7 +61,7 @@ android {
 
     androidResources {
         // Model files must stay uncompressed so they can be memory-mapped.
-        noCompress += listOf("tflite")
+        noCompress += listOf("tflite", "traineddata")
     }
 }
 
@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.androidx.camera.view) // PreviewView, used by VisionInspect
     implementation(libs.androidx.biometric)
     implementation(libs.zxing.core)
+    implementation(libs.tesseract4android)
     // Final-round 3D room capture. Optional at runtime: the manifest marks ARCore "optional", so
     // the app installs and runs without it and falls back to typed room sizes.
     implementation(libs.arcore)
