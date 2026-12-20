@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ElectricalServices
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Panorama
@@ -141,6 +143,9 @@ fun RoomHubScreen(
     onVoice: (roomId: String) -> Unit,
     onLiveScan: (roomId: String) -> Unit,
     onPhotoRoom: (roomId: String) -> Unit,
+    /** PromiseCheck covers the whole flat: the builder's specification against what was delivered. */
+    onPromiseCheck: () -> Unit = {},
+    onFixtureCheck: (roomId: String) -> Unit = {},
     onOpenFinding: (findingId: String) -> Unit,
     onFloorPlan: () -> Unit,
     onFinish: () -> Unit,
@@ -226,6 +231,32 @@ fun RoomHubScreen(
                     onFloorPlan,
                     Modifier.padding(horizontal = PagePadding),
                 )
+            }
+
+            item { SectionHeader(stringResource(R.string.hub_handover_heading), Modifier.padding(horizontal = PagePadding)) }
+            item {
+                ListRowCard(
+                    stringResource(R.string.hub_promisecheck),
+                    stringResource(R.string.hub_promisecheck_desc),
+                    Icons.AutoMirrored.Outlined.FactCheck,
+                    colors.onPrimaryContainer,
+                    colors.primaryContainer,
+                    onPromiseCheck,
+                    Modifier.padding(horizontal = PagePadding),
+                )
+            }
+            if (room != null) {
+                item {
+                    ListRowCard(
+                        stringResource(R.string.hub_fixturecheck),
+                        stringResource(R.string.hub_fixturecheck_desc, room.name),
+                        Icons.Outlined.ElectricalServices,
+                        colors.onSecondaryContainer,
+                        colors.secondaryContainer,
+                        { onFixtureCheck(room.id) },
+                        Modifier.padding(horizontal = PagePadding),
+                    )
+                }
             }
 
             if (room != null) {

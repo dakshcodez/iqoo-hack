@@ -46,6 +46,101 @@ data class ReportJson(
     val summary: ReportSummary? = null,
     val models: List<ReportModel> = emptyList(),
     val disclaimer: String,
+    /**
+     * Commissioning sections (GharParakh 2.0). Each is null when the inspection has none, so the
+     * key is left out and a report without them is byte-for-byte what earlier versions wrote.
+     */
+    val tileMaps: List<ReportTileMap>? = null,
+    val promiseChecks: List<ReportPromiseCheck>? = null,
+    val fixtureChecks: List<ReportFixtureCheck>? = null,
+) {
+    /**
+     * Every media file the report lists, once each: finding evidence plus the tile, PromiseCheck
+     * and FixtureCheck evidence. The verifier checks all of them and the bundle carries all of them.
+     */
+    fun allMedia(): List<ReportMedia> = (
+        findings.flatMap { it.media } +
+            tileMaps.orEmpty().flatMap { m -> m.tiles.mapNotNull { it.audio } } +
+            promiseChecks.orEmpty().flatMap { it.media } +
+            fixtureChecks.orEmpty().flatMap { it.media }
+        ).distinctBy { it.file }
+}
+
+/**
+ * A room's Acoustic Tile Integrity Map. [method] says how verdicts were reached, for example
+ * "baseline-comparison": tiles compared with solid reference tiles in the same room. Verdicts are
+ * acoustic screening results, not a finding that a tile is defective.
+ */
+@Serializable
+data class ReportTileMap(
+    val room: String,
+    val rows: Int,
+    val cols: Int,
+    val method: String,
+    val tiles: List<ReportTile>,
+)
+
+/** [verdict] is untested, solid_baseline, uncertain or acoustic_anomaly. Scores are rounded to 0.01. */
+@Serializable
+data class ReportTile(
+    val number: String,
+    val row: Int,
+    val col: Int,
+    val verdict: String,
+    val baseline: Boolean = false,
+    val anomalyScore: Double,
+    val confidence: Double,
+    val samples: Int,
+    val tileType: String? = null,
+    val findingId: String? = null,
+    val audio: ReportMedia? = null,
+)
+
+/**
+ * One builder promise checked against the flat. [status] is matched, missing, possible_mismatch or
+ * requires_manual_verification. [excerpt] is the exact text from the specification document, so a
+ * reader can see that the promise was not invented.
+ */
+@Serializable
+data class ReportPromiseCheck(
+    val room: String,
+    val item: String,
+    val expectedQuantity: Int? = null,
+    val expectedBrand: String? = null,
+    val expectedMaterial: String? = null,
+    val expectedDimension: String? = null,
+    val expectedFinish: String? = null,
+    val installRequirement: String? = null,
+    val observedQuantity: Int? = null,
+    val observedBrand: String? = null,
+    val observedCondition: String = "",
+    val status: String,
+    val excerpt: String = "",
+    val sourceDocument: String = "",
+    val findingId: String? = null,
+    val media: List<ReportMedia> = emptyList(),
+)
+
+/**
+ * One guided commissioning test. [status] is untested, working, not_working, intermittent or
+ * damaged, as the user reported it; [userConfirmed] says the user confirmed the result.
+ */
+@Serializable
+data class ReportFixtureCheck(
+    val room: String,
+    val category: String,
+    val fixture: String,
+    val status: String,
+    val totalPoints: Int? = null,
+    val workingPoints: Int? = null,
+    val brand: String? = null,
+    val modelNumber: String? = null,
+    val serialNumber: String? = null,
+    val promisedSpec: String? = null,
+    val userConfirmed: Boolean = false,
+    val notes: String = "",
+    val findingId: String? = null,
+    val media: List<ReportMedia> = emptyList(),
 )
 
 @Serializable

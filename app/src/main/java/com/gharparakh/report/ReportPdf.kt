@@ -92,7 +92,122 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
         // Findings whose room code is not in the room list (should not happen, but never drop one).
         val known = report.rooms.map { it.code }.toSet()
         report.findings.filter { it.room !in known }.forEach { finding(p, number++, it) }
+        report.tileMaps?.let { maps -> maps.forEach { tileMap(p, it) } }
+        report.promiseChecks?.let { promiseChecks(p, it) }
+        report.fixtureChecks?.let { fixtureChecks(p, it) }
         limits(p)
+    }
+
+    private fun roomName(code: String) = report.rooms.firstOrNull { it.code == code }?.name ?: code
+
+    private fun sectionRule(p: Pager) {
+        p.ensure(80f)
+        p.canvas?.drawRect(p.left, p.y, p.left + p.width, p.y + 1.2f, rule)
+        p.y += 10f
+    }
+
+    /** A room's tile grid: green like the solid baseline, amber uncertain, red hollow-like, grey untested. */
+    private fun tileMap(p: Pager, map: ReportTileMap) {
+        sectionRule(p)
+        p.heading(s(R.string.pdf_tiles_heading, roomName(map.room)), sectionHeading)
+        val tested = map.tiles.filter { it.samples > 0 }
+        val anomalies = tested.count { it.verdict == "acoustic_anomaly" }
+        val uncertain = tested.count { it.verdict == "uncertain" }
+        val method = s(if (map.method == "baseline-comparison") R.string.pdf_tiles_method_baseline else R.string.pdf_tiles_method_model)
+        p.paragraph(s(R.string.pdf_tiles_summary, tested.size, map.tiles.size, anomalies, uncertain, method), small, after = 6f)
+        val cell = minOf(46f, (p.width * 0.6f) / map.cols.coerceAtLeast(1))
+        val gridH = cell * map.rows
+        p.ensure(gridH + 8f)
+        val top = p.y
+        p.canvas?.let { c ->
+            for (t in map.tiles) {
+                val x = p.left + t.col * cell
+                val y = top + t.row * cell
+                val fill = Paint().apply {
+                    color = when {
+                        t.samples == 0 -> 0xFFE4E4E4.toInt()
+                        t.verdict == "acoustic_anomaly" -> 0xFFD9534F.toInt()
+                        t.verdict == "uncertain" -> 0xFFF0B429.toInt()
+                        else -> 0xFF3E9B5F.toInt()
+                    }
+                }
+                c.drawRect(x + 1f, y + 1f, x + cell - 1f, y + cell - 1f, fill)
+                val label = if (t.baseline) "${t.number}*" else t.number
+                c.drawText(label, x + 4f, y + 12f, if (t.samples == 0) tileTextDark else tileText)
+                if (t.samples > 0) c.drawText("${(t.confidence * 100).toInt()}% · ${t.samples}", x + 4f, y + cell - 5f, if (t.samples == 0) tileTextDark else tileText)
+            }
+        }
+        p.y = top + gridH + 6f
+        p.paragraph(s(R.string.pdf_tiles_legend), small, after = 4f)
+        val audio = map.tiles.count { it.audio != null }
+        if (audio > 0) p.paragraph(s(R.string.pdf_tiles_audio, audio), small, after = 10f) else p.y += 6f
+    }
+
+    private fun promiseChecks(p: Pager, items: List<ReportPromiseCheck>) {
+        sectionRule(p)
+        p.heading(s(R.string.pdf_promise_heading), sectionHeading)
+        val counts = items.groupingBy { it.status }.eachCount()
+        p.paragraph(
+            s(
+                R.string.pdf_promise_summary, counts["matched"] ?: 0, counts["possible_mismatch"] ?: 0,
+                counts["missing"] ?: 0, counts["requires_manual_verification"] ?: 0,
+            ),
+            small, after = 8f,
+        )
+        for (item in items) {
+            p.ensure(40f)
+            p.paragraph("${item.item}  ·  ${roomName(item.room)}", bodyBold, after = 1f)
+            p.paragraph("${s(R.string.pdf_promise_status)}: ${s(promiseStatusLabel(item.status))}", body, indent = 10f, after = 1f)
+            val promised = listOfNotNull(
+                item.expectedQuantity?.let { "×$it" }, item.expectedBrand, item.expectedMaterial,
+                item.expectedDimension, item.expectedFinish, item.installRequirement,
+            ).joinToString(", ")
+            if (promised.isNotBlank()) p.paragraph("${s(R.string.pdf_promise_promised)}: $promised", body, indent = 10f, after = 1f)
+            val observed = listOfNotNull(
+                item.observedQuantity?.let { "×$it" }, item.observedBrand, item.observedCondition.takeIf { it.isNotBlank() },
+            ).joinToString(", ")
+            if (observed.isNotBlank()) p.paragraph("${s(R.string.pdf_promise_observed)}: $observed", body, indent = 10f, after = 1f)
+            if (item.excerpt.isNotBlank()) p.paragraph("“${item.excerpt}”", smallItalic, indent = 10f, after = 1f)
+            if (item.media.isNotEmpty()) p.paragraph(s(R.string.pdf_evidence_files, item.media.size), small, indent = 10f, after = 1f)
+            p.y += 6f
+        }
+        p.paragraph(s(R.string.pdf_promise_limit), small, after = 10f)
+    }
+
+    private fun fixtureChecks(p: Pager, items: List<ReportFixtureCheck>) {
+        sectionRule(p)
+        p.heading(s(R.string.pdf_fixture_heading), sectionHeading)
+        for ((room, checks) in items.groupBy { it.room }) {
+            p.paragraph(roomName(room), bodyBold, after = 2f)
+            for (c in checks) {
+                val parts = buildList {
+                    add(s(fixtureStatusLabel(c.status)))
+                    if (c.totalPoints != null) add(s(R.string.pdf_fixture_points, c.workingPoints ?: 0, c.totalPoints))
+                    listOfNotNull(c.brand, c.modelNumber, c.serialNumber?.let { "S/N $it" }).joinToString(" ").takeIf { it.isNotBlank() }?.let(::add)
+                    if (c.userConfirmed) add(s(R.string.pdf_fixture_confirmed))
+                    if (c.media.isNotEmpty()) add(s(R.string.pdf_evidence_files, c.media.size))
+                }
+                p.paragraph("•  ${c.fixture}: ${parts.joinToString(" · ")}", body, indent = 6f, after = 1f)
+                if (c.notes.isNotBlank()) p.paragraph(c.notes, small, indent = 18f, after = 1f)
+            }
+            p.y += 6f
+        }
+        p.paragraph(s(R.string.pdf_fixture_limit), small, after = 10f)
+    }
+
+    private fun promiseStatusLabel(status: String): Int = when (status) {
+        "matched" -> R.string.pdf_promise_status_matched
+        "missing" -> R.string.pdf_promise_status_missing
+        "possible_mismatch" -> R.string.pdf_promise_status_mismatch
+        else -> R.string.pdf_promise_status_manual
+    }
+
+    private fun fixtureStatusLabel(status: String): Int = when (status) {
+        "working" -> R.string.pdf_fixture_status_working
+        "not_working" -> R.string.pdf_fixture_status_not_working
+        "intermittent" -> R.string.pdf_fixture_status_intermittent
+        "damaged" -> R.string.pdf_fixture_status_damaged
+        else -> R.string.pdf_fixture_status_untested
     }
 
     /** Findings in the order [draw] numbers them: room by room, then any with an unknown room. */
@@ -432,6 +547,8 @@ class ReportPdfWriter(context: Context, private val source: PdfSource, private v
     private val white = Paint().apply { color = Color.WHITE }
     private val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
     private val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val tileText = text(7f, Typeface.BOLD, Color.WHITE)
+    private val tileTextDark = text(7f, Typeface.BOLD, 0xFF555555.toInt())
 
     /**
      * Flows content down A4 pages. With no [doc] it only measures (the dry run), so [pageCount] is

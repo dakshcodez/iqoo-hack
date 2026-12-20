@@ -104,7 +104,7 @@ object ReportVerifier {
         val report = runCatching {
             ReportJsonFormat.decodeFromString(ReportJson.serializer(), reportBytes.decodeToString())
         }.getOrNull()
-        val listedMedia = report?.findings?.flatMap { it.media }?.distinctBy { it.file }.orEmpty()
+        val listedMedia = report?.allMedia().orEmpty()
         checks += when {
             report == null -> Check(CheckId.MEDIA, CheckStatus.FAIL, "unreadable ${BundleLayout.REPORT}")
             else -> mediaCheck(listedMedia, bundle.mediaHashes)
