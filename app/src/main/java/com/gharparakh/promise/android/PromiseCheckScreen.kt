@@ -241,14 +241,15 @@ fun PromiseCheckScreen(
 
                             if (state.llmPackAvailable) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(stringResource(R.string.promise_use_llm), style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.promise_use_llm), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
                                     Switch(checked = state.useLlmWhenAvailable, onCheckedChange = vm::toggleUseLlm)
                                 }
                             }
 
                             state.lastOcrSource?.let { src ->
                                 Text(
-                                    stringResource(R.string.promise_ocr_source, src, state.lastOcrConfidence ?: 0),
+                                    state.lastOcrConfidence?.let { stringResource(R.string.promise_ocr_source, src, it) }
+                                        ?: stringResource(R.string.promise_text_source, src),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -414,7 +415,7 @@ private fun PromiseHeroBanner(state: PromiseCheckUiState) {
             style = MaterialTheme.typography.bodyMedium,
             color = brand.onHeroMuted,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.promise_pill_matched, state.matchedCount), ResultColors.Ok, ResultColors.OnOk)
             Pill(stringResource(R.string.promise_pill_discrepancies, state.mismatchCount), ResultColors.Defect, ResultColors.OnDefect)
             Pill(stringResource(R.string.promise_pill_manual, state.manualCount), ResultColors.Uncertain, ResultColors.OnUncertain)

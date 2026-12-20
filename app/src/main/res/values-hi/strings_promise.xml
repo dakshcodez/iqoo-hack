@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="title_promisecheck">प्रॉमिसचेक: वादा बनाम हक़ीक़त</string>
+    <string name="title_promisecheck">प्रॉमिसचेक</string>
     <string name="promise_hero_title">बिल्डर ने जो वादा किया, उसकी जाँच करें</string>
     <string name="promise_hero_body">RERA स्पेसिफ़िकेशन PDF या फ़ोटो ऑफ़लाइन स्कैन करें और फ़्लैट में लगे फ़िटिंग, संख्या और ब्रांड का मिलान करें।</string>
     <string name="promise_ingest_heading">1. स्पेसिफ़िकेशन दस्तावेज़ स्कैन करें</string>
@@ -10,13 +10,14 @@
 
     <string name="promise_upload_pdf">PDF अपलोड करें</string>
     <string name="promise_scan_page">पन्ना स्कैन करें</string>
-    <string name="promise_multi_photos">कई पन्नों की फ़ोटो</string>
-    <string name="promise_sample_spec">नमूना RERA स्पेसिफ़िकेशन</string>
+    <string name="promise_multi_photos">पन्नों की फ़ोटो</string>
+    <string name="promise_sample_spec">नमूना स्पेक</string>
     <string name="promise_use_llm">Qwen3-0.6B LLM और सख़्त ग्राउंडिंग वैलिडेटर इस्तेमाल करें</string>
     <string name="promise_ocr_source">स्रोत: %1$s · OCR भरोसा %2$d%%</string>
+    <string name="promise_text_source">स्रोत: %1$s · टेक्स्ट सीधे पढ़ा गया, OCR नहीं</string>
     <string name="promise_ocr_hide">OCR टेक्स्ट छिपाएँ</string>
     <string name="promise_ocr_edit">OCR टेक्स्ट बदलें / चिपकाएँ</string>
-    <string name="promise_structured_json">संरचित JSON</string>
+    <string name="promise_structured_json">JSON</string>
     <string name="promise_raw_text_label">स्पेसिफ़िकेशन दस्तावेज़ का टेक्स्ट (भारतीय अंग्रेज़ी)</string>
     <string name="promise_extract_btn">संरचित आवश्यकताएँ निकालें</string>
     <plurals name="promise_pages_short">

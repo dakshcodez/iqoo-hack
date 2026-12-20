@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
 
 data class OcrResult(
     val text: String,
-    val meanConfidence: Int,
+    /** Tesseract's mean word confidence; null when no OCR ran (text read from a digital PDF). */
+    val meanConfidence: Int?,
     val elapsedMs: Long,
     val source: String,
 )
@@ -161,7 +162,7 @@ object OfflineOcrEngine {
                                 val pageOcr = recognizeBitmap(context, bmp)
                                 if (pageOcr.text.isNotBlank()) {
                                     ocrBuilder.append(pageOcr.text).append('\n')
-                                    confSum += pageOcr.meanConfidence
+                                    confSum += pageOcr.meanConfidence ?: 0
                                     ocrPages++
                                 }
                             }
@@ -170,7 +171,7 @@ object OfflineOcrEngine {
                     }
 
                     val result = if (!needOcr) {
-                        OcrResult(streamText, 98, SystemClock.elapsedRealtime() - t0, "pdf-digital-stream ($count pages)")
+                        OcrResult(streamText, null, SystemClock.elapsedRealtime() - t0, "pdf-digital-stream ($count pages)")
                     } else {
                         val avgConf = if (ocrPages > 0) confSum / ocrPages else 0
                         OcrResult(ocrBuilder.toString().trim(), avgConf, SystemClock.elapsedRealtime() - t0, "pdf-ocr ($count pages)")

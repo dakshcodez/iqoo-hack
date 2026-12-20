@@ -158,6 +158,7 @@ object SpecExtractor {
             )
                 .map { it.trim().trimStart('-', '*', '•', '.') }
                 .filter { it.length >= 4 }
+                .flatMap { splitOnItemConjunction(it) }
 
             for (clause in clauses) {
                 val clauseRoom = detectRoom(clause, validRoomNames) ?: currentRoom
@@ -298,6 +299,26 @@ object SpecExtractor {
         }
         return null
     }
+
+    /**
+     * Splits "electrical points (Havells) and ceramic wall dado tiles up to 2 ft" into two clauses
+     * when the text on each side of "and" / "with" names a different item, so one item's brand,
+     * material or height is not attributed to the other. Keeps "CP fittings and wall mixer taps"
+     * whole, since both sides name the same item.
+     */
+    private fun splitOnItemConjunction(clause: String): List<String> {
+        val at = Regex("\\s+(?:and|with)\\s+", RegexOption.IGNORE_CASE).findAll(clause).firstOrNull { m ->
+            val left = firstItem(clause.substring(0, m.range.first))
+            val right = firstItem(clause.substring(m.range.last + 1))
+            left != null && right != null && left != right
+        } ?: return listOf(clause)
+        val head = clause.substring(0, at.range.first).trim()
+        val tail = clause.substring(at.range.last + 1).trim()
+        return listOf(head) + splitOnItemConjunction(tail)
+    }
+
+    private fun firstItem(text: String): String? =
+        ITEM_PATTERNS.firstOrNull { (_, rx) -> rx.containsMatchIn(text) }?.first
 
     private fun detectRoom(text: String, validRoomNames: List<String>): String? {
         for (roomName in validRoomNames) {

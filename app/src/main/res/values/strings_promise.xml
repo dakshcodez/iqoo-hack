@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="title_promisecheck">PromiseCheck: Contract vs Reality</string>
+    <string name="title_promisecheck">PromiseCheck</string>
     <string name="promise_hero_title">Verify what the builder delivered</string>
     <string name="promise_hero_body">Ingest your RERA specification sheet or brochure offline, extract room-wise promises, and verify installed fixtures, quantities and brands.</string>
     <string name="promise_ingest_heading">1. Specification Document Ingestion</string>
@@ -11,13 +11,14 @@
     <!-- Screen -->
     <string name="promise_upload_pdf">Upload PDF</string>
     <string name="promise_scan_page">Scan Page</string>
-    <string name="promise_multi_photos">Multi-page Photos</string>
-    <string name="promise_sample_spec">Sample RERA Spec</string>
+    <string name="promise_multi_photos">Page photos</string>
+    <string name="promise_sample_spec">Sample spec</string>
     <string name="promise_use_llm">Use Qwen3-0.6B LLM + strict grounding validator</string>
     <string name="promise_ocr_source">Source: %1$s · OCR confidence %2$d%%</string>
+    <string name="promise_text_source">Source: %1$s · text read directly, no OCR</string>
     <string name="promise_ocr_hide">Hide OCR text</string>
     <string name="promise_ocr_edit">Edit / Paste OCR text</string>
-    <string name="promise_structured_json">Structured JSON</string>
+    <string name="promise_structured_json">JSON</string>
     <string name="promise_raw_text_label">Specification document text (Indian English)</string>
     <string name="promise_extract_btn">Extract Structured Requirements</string>
     <plurals name="promise_pages_short">

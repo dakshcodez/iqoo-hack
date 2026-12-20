@@ -159,7 +159,7 @@ class PromiseCheckViewModel(
                 pageCount = 1,
                 rawDocumentText = SpecExtractor.SAMPLE_INDIAN_BUILDER_SPEC.trim(),
                 lastOcrSource = "sample-indian-spec",
-                lastOcrConfidence = 100,
+                lastOcrConfidence = null,
             )
         }
         extractSpecificationsFromText()
@@ -225,7 +225,7 @@ class PromiseCheckViewModel(
                 if (res.text.isNotBlank()) {
                     if (sb.isNotEmpty()) sb.append("\n\n")
                     sb.append(res.text)
-                    confSum += res.meanConfidence
+                    confSum += res.meanConfidence ?: 0
                     pagesRead++
                     totalMs += res.elapsedMs
                 }
@@ -297,12 +297,26 @@ class PromiseCheckViewModel(
                 }
                 // The document text accumulates page by page and the sample can be loaded twice, so
                 // extraction sees earlier promises again: a promise already listed is not added twice.
-                val existing = container.promises.listForInspection(inspectionId)
-                    .map { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }.toSet()
-                val fresh = entities.distinctBy { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }
-                    .filter { promiseKey(it.roomName, it.itemName, it.rawExcerpt) !in existing }
-                if (fresh.isNotEmpty()) {
-                    container.promises.saveAll(inspectionId, fresh)
+                writeLock.withLock {
+                    val saved = container.promises.listForInspection(inspectionId)
+                    val newKeys = entities.map { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }.toSet()
+                    // A promise read from a sentence that is in this text, but which this reading no
+                    // longer produces, was misread before (for example one item given another's
+                    // material). It goes if nobody has checked it yet; any evidence keeps it.
+                    val text = normalizeForMatch(st.rawDocumentText)
+                    saved.filter { old ->
+                        old.rawExcerpt.isNotBlank() &&
+                            promiseKey(old.roomName, old.itemName, old.rawExcerpt) !in newKeys &&
+                            text.contains(normalizeForMatch(old.rawExcerpt)) &&
+                            old.hasNoEvidence()
+                    }.forEach { container.promises.delete(it) }
+
+                    val existing = saved.map { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }.toSet()
+                    val fresh = entities.distinctBy { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }
+                        .filter { promiseKey(it.roomName, it.itemName, it.rawExcerpt) !in existing }
+                    if (fresh.isNotEmpty()) {
+                        container.promises.saveAll(inspectionId, fresh)
+                    }
                 }
                 _state.update {
                     it.copy(
@@ -515,6 +529,16 @@ class PromiseCheckViewModel(
         return out.toByteArray()
     }
 }
+
+private fun normalizeForMatch(text: String): String =
+    text.lowercase(Locale.US).replace(Regex("\\s+"), " ").trim()
+
+/** True while a promise holds only what was read from the document: no photo, observation or finding. */
+private fun PromiseRequirement.hasNoEvidence(): Boolean =
+    status == PromiseStatus.REQUIRES_MANUAL_VERIFICATION.name &&
+        findingId == null && verifyMediaPath == null &&
+        observedQuantity == null && observedBrand == null && observedCondition.isBlank() &&
+        detectedObjects == null && ocrLabelText == null
 
 private fun promiseKey(room: String, item: String, excerpt: String): String =
     listOf(room, item, excerpt).joinToString("|") { it.trim().lowercase(Locale.US).replace(Regex("\\s+"), " ") }

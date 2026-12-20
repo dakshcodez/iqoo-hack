@@ -26,6 +26,16 @@ class PromiseCheckTest {
         val points = kitchen.requirements.first { it.item == "Electrical points" }
         assertEquals(4, points.quantity)
         assertTrue(points.brand!!.contains("Havells"))
+        // The dado tiles share a sentence with the points but not their material or height.
+        assertEquals(null, points.material)
+        assertEquals(null, points.installationRequirement)
+        val dado = kitchen.requirements.first { it.item == "Wall dado tiles" }
+        assertEquals("2 ft dado height", dado.installationRequirement)
+        assertEquals(null, dado.brand)
+
+        // Two names for the same item in one clause stay one requirement.
+        val bath = specs.first { it.room.startsWith("Bathroom") }
+        assertEquals(1, bath.requirements.count { it.item == "Tap / CP fittings" })
 
         val living = specs.first { it.room == "Living room" }
         val tiles = living.requirements.first { it.item == "Flooring tiles" }
