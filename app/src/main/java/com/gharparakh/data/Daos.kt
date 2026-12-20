@@ -100,6 +100,17 @@ interface MediaDao {
     /** How many media rows point at a file; files are named by hash, so one file can back several findings. */
     @Query("SELECT COUNT(*) FROM media WHERE path = :path")
     suspend fun countWithPath(path: String): Int
+
+    /**
+     * How many commissioning rows (tile recordings, PromiseCheck pages and photos, FixtureCheck
+     * photos and recordings) point at a file. They share the hash-named files with findings.
+     */
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM tile_cells WHERE audioPath = :path) + " +
+            "(SELECT COUNT(*) FROM promise_requirements WHERE docMediaPath = :path OR verifyMediaPath = :path) + " +
+            "(SELECT COUNT(*) FROM fixture_checks WHERE photoPath = :path OR audioPath = :path)",
+    )
+    suspend fun countCheckReferences(path: String): Int
 }
 
 @Dao

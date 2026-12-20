@@ -29,6 +29,11 @@ import com.gharparakh.vision.android.SurfaceSegmenter
 import com.gharparakh.voice.android.LiteRtLmEngine
 import com.gharparakh.voice.android.ModelPackChecker
 import com.gharparakh.voice.android.ModelPackStatus
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +41,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 data class PromiseCheckUiState(
     val inspectionId: String = "",
@@ -84,6 +87,23 @@ class PromiseCheckViewModel(
     private val container = (app as App).container
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
     private fun plural(id: Int, n: Int): String = getApplication<Application>().resources.getQuantityString(id, n, n)
+
+    /** Serialises requirement writes, so a double-tapped Save cannot create two findings. */
+    private val writeLock = Mutex()
+
+    /** Runs [block] off the main thread; a failure is logged and shown instead of crashing the app. */
+    private fun launchSafely(dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO, block: suspend () -> Unit) {
+        viewModelScope.launch(dispatcher) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "PromiseCheck action failed", e)
+                _state.update { it.copy(processingBusy = false, error = e.message ?: e.javaClass.simpleName) }
+            }
+        }
+    }
     private val _state = MutableStateFlow(PromiseCheckUiState(inspectionId = inspectionId))
     val state: StateFlow<PromiseCheckUiState> = _state.asStateFlow()
 
@@ -148,13 +168,13 @@ class PromiseCheckViewModel(
     fun ingestPdf(uri: Uri) {
         if (_state.value.signed || _state.value.processingBusy) return
         _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_pdf), error = null) }
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val app = getApplication<Application>()
             val (ocr, previews) = runCatching { OfflineOcrEngine.extractPdf(app, uri) }
                 .getOrElse { e ->
                     Log.w(LOG_TAG, "PDF ingest failed", e)
                     _state.update { it.copy(processingBusy = false, error = str(R.string.promise_err_pdf, e.message.orEmpty())) }
-                    return@launch
+                    return@launchSafely
                 }
             // Store first rendered page as hashed document evidence
             previews.firstOrNull()?.let { bmp ->
@@ -187,7 +207,7 @@ class PromiseCheckViewModel(
     fun ingestDocumentImages(uris: List<Uri>) {
         if (uris.isEmpty() || _state.value.signed || _state.value.processingBusy) return
         _state.update { it.copy(processingBusy = true, busyMessage = plural(R.plurals.promise_busy_pages, uris.size), error = null) }
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val app = getApplication<Application>()
             val sb = StringBuilder(_state.value.rawDocumentText)
             var confSum = 0
@@ -231,7 +251,7 @@ class PromiseCheckViewModel(
         val st = _state.value
         if (st.signed || st.rawDocumentText.isBlank()) return
         _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_extract), error = null) }
-        viewModelScope.launch(Dispatchers.Default) {
+        launchSafely(Dispatchers.Default) {
             val app = getApplication<Application>()
             val roomNames = st.rooms.map { it.name }
             var llmEngine: LiteRtLmEngine? = null
@@ -275,8 +295,14 @@ class PromiseCheckViewModel(
                         )
                     }
                 }
-                if (entities.isNotEmpty()) {
-                    container.promises.saveAll(inspectionId, entities)
+                // The document text accumulates page by page and the sample can be loaded twice, so
+                // extraction sees earlier promises again: a promise already listed is not added twice.
+                val existing = container.promises.listForInspection(inspectionId)
+                    .map { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }.toSet()
+                val fresh = entities.distinctBy { promiseKey(it.roomName, it.itemName, it.rawExcerpt) }
+                    .filter { promiseKey(it.roomName, it.itemName, it.rawExcerpt) !in existing }
+                if (fresh.isNotEmpty()) {
+                    container.promises.saveAll(inspectionId, fresh)
                 }
                 _state.update {
                     it.copy(
@@ -287,6 +313,7 @@ class PromiseCheckViewModel(
                 }
             } finally {
                 llmEngine?.close()
+                _state.update { it.copy(processingBusy = false) }
             }
         }
     }
@@ -298,12 +325,12 @@ class PromiseCheckViewModel(
     fun inspectRequirementWithPhoto(req: PromiseRequirement, photoUri: Uri) {
         if (_state.value.signed || _state.value.processingBusy) return
         _state.update { it.copy(processingBusy = true, busyMessage = str(R.string.promise_busy_vision)) }
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val app = getApplication<Application>()
             val bmp = decodeBitmap(app, photoUri)
             if (bmp == null) {
                 _state.update { it.copy(processingBusy = false, error = str(R.string.promise_err_photo)) }
-                return@launch
+                return@launchSafely
             }
             try {
                 val jpg = bitmapToJpeg(bmp)
@@ -331,11 +358,11 @@ class PromiseCheckViewModel(
                 // 2. Offline Tesseract OCR for brand / rating markings
                 val ocr = OfflineOcrEngine.recognizeBitmap(app, bmp)
                 val parsedLabel = ApplianceLabelParser.parse(ocr.text)
-                val itemSeen = detectedItems.isNotEmpty() || ocr.text.isNotBlank() || req.observedQuantity != null
-                val obsQty = req.observedQuantity ?: autoCount ?: (if (itemSeen) (req.expectedQuantity ?: 1) else null)
-
+                // Present only on evidence: a detector box for this item, or a count the buyer entered.
+                // A scene label or any OCR text is not evidence that this item is installed.
+                val obsQty = req.observedQuantity ?: autoCount
                 val obs = PropertyObservation(
-                    itemPresent = true,
+                    itemPresent = if (obsQty != null) true else null,
                     observedQuantity = obsQty,
                     ocrText = ocr.text,
                     observedBrandOverride = parsedLabel.brand ?: req.observedBrand,
@@ -373,7 +400,7 @@ class PromiseCheckViewModel(
         notes: String,
     ) {
         if (_state.value.signed) return
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val obs = PropertyObservation(
                 itemPresent = itemPresent,
                 observedQuantity = if (!itemPresent) 0 else observedQuantity,
@@ -400,6 +427,16 @@ class PromiseCheckViewModel(
     }
 
     private suspend fun saveEvaluationAndSyncFinding(
+        req: PromiseRequirement,
+        verdict: ComparisonVerdict,
+        verifyPhotoBytes: ByteArray?,
+    ) = writeLock.withLock {
+        // The finding link as stored now: an earlier save may have replaced the one the screen saw.
+        val stored = container.promises.get(req.id)
+        saveEvaluationLocked(if (stored != null) req.copy(findingId = stored.findingId) else req, verdict, verifyPhotoBytes)
+    }
+
+    private suspend fun saveEvaluationLocked(
         req: PromiseRequirement,
         verdict: ComparisonVerdict,
         verifyPhotoBytes: ByteArray?,
@@ -478,3 +515,6 @@ class PromiseCheckViewModel(
         return out.toByteArray()
     }
 }
+
+private fun promiseKey(room: String, item: String, excerpt: String): String =
+    listOf(room, item, excerpt).joinToString("|") { it.trim().lowercase(Locale.US).replace(Regex("\\s+"), " ") }

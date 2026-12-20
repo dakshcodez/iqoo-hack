@@ -40,6 +40,7 @@
 
     <string name="fixture_busy_analyzing">Analyzing %1$s offline…</string>
     <string name="fixture_busy_keyframe">Extracting plumbing video keyframe evidence…</string>
+    <string name="fixture_action_failed">That did not work. Nothing was changed; please try again.</string>
     <string name="fixture_hint_photo_saved">Evidence photo saved (SHA-256 %1$s…).</string>
     <string name="fixture_hint_brand">Brand: %1$s</string>
     <string name="fixture_hint_model">Model: %1$s</string>

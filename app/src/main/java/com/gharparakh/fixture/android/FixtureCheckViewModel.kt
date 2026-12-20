@@ -29,6 +29,11 @@ import com.gharparakh.tap.dsp.Wav
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.vision.android.CrackClassifier
 import com.gharparakh.vision.android.HouseholdDetector
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,10 +42,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.Locale
-import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class FixtureCheckUiState(
     val inspectionId: String = "",
@@ -68,6 +71,40 @@ class FixtureCheckViewModel(
     initialRoomId: String?,
 ) : AndroidViewModel(app) {
     private val container = (app as App).container
+
+    /**
+     * Serialises every write to fixture rows. Photo analysis and recordings take seconds; each
+     * write re-reads the row and changes only its own columns, so a Save made meanwhile is kept,
+     * and a double-tapped Save sees the finding the first one made.
+     */
+    private val writeLock = Mutex()
+
+    private suspend fun mutate(id: String, change: suspend (FixtureCommissionCheck) -> FixtureCommissionCheck) {
+        writeLock.withLock {
+            val current = container.fixtures.get(id) ?: return
+            container.fixtures.save(change(current))
+        }
+    }
+
+    /** Runs [block] off the main thread; a failure is logged and shown on the item instead of crashing the app. */
+    private fun launchSafely(itemId: String?, block: suspend () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "FixtureCheck action failed", e)
+                _state.update { cur ->
+                    cur.copy(
+                        busyMessage = null,
+                        recordingForId = null,
+                        aiHintByItem = if (itemId == null) cur.aiHintByItem else cur.aiHintByItem + (itemId to str(R.string.fixture_action_failed)),
+                    )
+                }
+            }
+        }
+    }
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
     private val activeRoomId = MutableStateFlow(initialRoomId)
     private val _state = MutableStateFlow(FixtureCheckUiState(inspectionId = inspectionId))
@@ -156,12 +193,12 @@ class FixtureCheckViewModel(
     fun attachPhotoAndAnalyze(item: FixtureCommissionCheck, photoUri: Uri) {
         if (_state.value.signed) return
         _state.update { it.copy(busyMessage = str(R.string.fixture_busy_analyzing, item.fixtureName)) }
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely(item.id) {
             val app = getApplication<Application>()
             val bmp = decodeBitmap(app, photoUri)
             if (bmp == null) {
                 _state.update { it.copy(busyMessage = null) }
-                return@launch
+                return@launchSafely
             }
             try {
                 val jpg = bitmapToJpeg(bmp)
@@ -216,7 +253,16 @@ class FixtureCheckViewModel(
                     }
                 }
 
-                container.fixtures.save(updated)
+                val read = updated
+                mutate(item.id) { cur ->
+                    cur.copy(
+                        photoPath = read.photoPath,
+                        photoSha256 = read.photoSha256,
+                        brand = cur.brand ?: read.brand,
+                        modelNumber = cur.modelNumber ?: read.modelNumber,
+                        serialNumber = cur.serialNumber ?: read.serialNumber,
+                    )
+                }
                 _state.update { cur ->
                     cur.copy(busyMessage = null, aiHintByItem = cur.aiHintByItem + (item.id to aiHint))
                 }
@@ -240,7 +286,7 @@ class FixtureCheckViewModel(
                     val jpg = bitmapToJpeg(frame)
                     frame.recycle()
                     val stored = container.mediaStore.save(inspectionId, item.id, MediaKind.PHOTO, "jpg", jpg)
-                    container.fixtures.save(item.copy(photoPath = stored.path, photoSha256 = stored.sha256))
+                    mutate(item.id) { it.copy(photoPath = stored.path, photoSha256 = stored.sha256) }
                     _state.update { cur ->
                         cur.copy(
                             busyMessage = null,
@@ -263,8 +309,8 @@ class FixtureCheckViewModel(
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun recordOperationAudio(item: FixtureCommissionCheck) {
         if (_state.value.signed || _state.value.recordingForId != null) return
-        val totalSamples = 48_000 * 35 / 10 // 3.5 seconds
-        val pcmBuf = FloatArray(totalSamples)
+        // Room for 3.5 s at 48 kHz; a slower recorder fills less, and the clip is cut to what was recorded.
+        val pcmBuf = FloatArray(48_000 * 35 / 10)
         var filled = 0
         val cap = AudioCapture(
             getApplication(),
@@ -280,16 +326,23 @@ class FixtureCheckViewModel(
                 }
             },
         )
-        val info = runCatching { cap.start() }.getOrNull() ?: return
+        val info = runCatching { cap.start() }.getOrElse {
+            runCatching { cap.stop() }
+            return
+        }
         activeRecorder = cap
         _state.update { it.copy(recordingForId = item.id) }
-        viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(3_600)
-            cap.stop()
-            activeRecorder = null
-            val wav = Wav.toBytes(PcmAudio(info.sampleRate, pcmBuf))
+        launchSafely(item.id) {
+            try {
+                kotlinx.coroutines.delay(3_600)
+            } finally {
+                cap.stop()
+                activeRecorder = null
+            }
+            val clip = synchronized(pcmBuf) { pcmBuf.copyOf(filled) }
+            val wav = Wav.toBytes(PcmAudio(info.sampleRate, clip))
             val stored = container.mediaStore.save(inspectionId, item.id, MediaKind.AUDIO, "wav", wav)
-            container.fixtures.save(item.copy(audioPath = stored.path, audioSha256 = stored.sha256))
+            mutate(item.id) { it.copy(audioPath = stored.path, audioSha256 = stored.sha256) }
             _state.update { cur ->
                 cur.copy(
                     recordingForId = null,
@@ -311,8 +364,10 @@ class FixtureCheckViewModel(
         notes: String,
     ) {
         if (_state.value.signed) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val candidate = item.copy(
+        launchSafely(item.id) { writeLock.withLock {
+            // The row as stored now, not as the screen saw it: a photo or recording may have landed since.
+            val current = container.fixtures.get(item.id) ?: return@withLock
+            val candidate = current.copy(
                 status = status.name,
                 totalPoints = totalPoints,
                 workingPoints = workingPoints,
@@ -361,7 +416,7 @@ class FixtureCheckViewModel(
                 )
             }
             container.fixtures.save(candidate.copy(findingId = newFindingId))
-        }
+        } }
     }
 
     fun resolveMediaFile(relativePath: String?): File? =

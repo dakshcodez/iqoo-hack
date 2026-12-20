@@ -40,6 +40,7 @@
 
     <string name="fixture_busy_analyzing">%1$s का ऑफ़लाइन विश्लेषण हो रहा है…</string>
     <string name="fixture_busy_keyframe">प्लंबिंग वीडियो से कीफ़्रेम सबूत निकाला जा रहा है…</string>
+    <string name="fixture_action_failed">यह नहीं हो पाया। कुछ नहीं बदला; फिर कोशिश करें।</string>
     <string name="fixture_hint_photo_saved">सबूत की फ़ोटो सहेजी गई (SHA-256 %1$s…)।</string>
     <string name="fixture_hint_brand">ब्रांड: %1$s</string>
     <string name="fixture_hint_model">मॉडल: %1$s</string>

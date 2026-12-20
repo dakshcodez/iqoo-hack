@@ -59,6 +59,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,8 +107,11 @@ fun FixtureCheckScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
 
-    var pendingPhotoTarget by remember { mutableStateOf<Pair<FixtureCommissionCheck, Uri>?>(null) }
-    var pendingVideoTarget by remember { mutableStateOf<Pair<FixtureCommissionCheck, Uri>?>(null) }
+    // Saveable: the activity can be recreated while the camera app is open (rotation, memory).
+    var pendingPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPhotoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingVideoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingVideoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pendingAudioItem by remember { mutableStateOf<FixtureCommissionCheck?>(null) }
     var newFixtureName by remember { mutableStateOf("") }
 
@@ -118,12 +122,14 @@ fun FixtureCheckScreen(
     }
 
     val photoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val t = pendingPhotoTarget
-        if (ok && t != null) vm.attachPhotoAndAnalyze(t.first, t.second)
+        val item = vm.state.value.items.firstOrNull { it.id == pendingPhotoId }
+        val uri = pendingPhotoUri
+        if (ok && item != null && uri != null) vm.attachPhotoAndAnalyze(item, uri)
     }
     val videoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok ->
-        val t = pendingVideoTarget
-        if (ok && t != null) vm.attachPlumbingVideoKeyframe(t.first, t.second)
+        val item = vm.state.value.items.firstOrNull { it.id == pendingVideoId }
+        val uri = pendingVideoUri
+        if (ok && item != null && uri != null) vm.attachPlumbingVideoKeyframe(item, uri)
     }
     var camAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -269,14 +275,16 @@ fun FixtureCheckScreen(
                     onCapturePhoto = {
                         withCamera {
                             val uri = newTempUri("jpg")
-                            pendingPhotoTarget = item to uri
+                            pendingPhotoId = item.id
+                            pendingPhotoUri = uri
                             photoLauncher.launch(uri)
                         }
                     },
                     onCaptureVideo = {
                         withCamera {
                             val uri = newTempUri("mp4")
-                            pendingVideoTarget = item to uri
+                            pendingVideoId = item.id
+                            pendingVideoUri = uri
                             videoLauncher.launch(uri)
                         }
                     },
@@ -406,7 +414,7 @@ private fun FixtureItemCard(
                 var brand by remember(item.id, item.brand) { mutableStateOf(item.brand.orEmpty()) }
                 var modelNo by remember(item.id, item.modelNumber) { mutableStateOf(item.modelNumber.orEmpty()) }
                 var serialNo by remember(item.id, item.serialNumber) { mutableStateOf(item.serialNumber.orEmpty()) }
-                var confirmed by remember(item.id, item.userConfirmed) { mutableStateOf(true) }
+                var confirmed by remember(item.id, item.userConfirmed) { mutableStateOf(item.userConfirmed) }
                 var notes by remember(item.id, item.notes) { mutableStateOf(item.notes) }
 
                 // Evidence Capture Actions

@@ -214,6 +214,10 @@ fun SoundSenseScreen(
                 }
             }
 
+            state.error?.let { msg ->
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+
             // Live Dual Audio Telemetry: Waveform Oscilloscope + Scrolling STFT Spectrogram
             AcousticMonitorCard(state, vm)
 
@@ -437,7 +441,7 @@ private fun TileTapSection(
             text = stringResource(if (state.exportedToReport) R.string.tiletap_exported else R.string.tiletap_export_report),
             onClick = vm::exportTileMapToReport,
             icon = if (state.exportedToReport) Icons.Outlined.CheckCircle else Icons.Outlined.Save,
-            enabled = !state.exportedToReport,
+            enabled = !state.exportedToReport && !state.exporting,
         )
     }
 

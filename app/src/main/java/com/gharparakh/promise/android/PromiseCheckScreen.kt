@@ -109,8 +109,10 @@ fun PromiseCheckScreen(
     var showJson by rememberSaveable { mutableStateOf(false) }
 
     // Camera capture URI holder for document pages & property verification photos
-    var pendingDocCameraUri by remember { mutableStateOf<Uri?>(null) }
-    var pendingVerifyTarget by remember { mutableStateOf<Pair<PromiseRequirement, Uri>?>(null) }
+    // Saveable: the activity can be recreated while the camera app is open (rotation, memory).
+    var pendingDocCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingVerifyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingVerifyUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     fun newTempPhotoUri(prefix: String): Uri {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
@@ -129,8 +131,9 @@ fun PromiseCheckScreen(
         if (ok && uri != null) vm.ingestDocumentImages(listOf(uri))
     }
     val verifyCameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val target = pendingVerifyTarget
-        if (ok && target != null) vm.inspectRequirementWithPhoto(target.first, target.second)
+        val req = vm.state.value.requirements.firstOrNull { it.id == pendingVerifyId }
+        val uri = pendingVerifyUri
+        if (ok && req != null && uri != null) vm.inspectRequirementWithPhoto(req, uri)
     }
     var cameraPermAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val camPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -359,7 +362,8 @@ fun PromiseCheckScreen(
                         onCameraVerify = {
                             withCameraPermission {
                                 val uri = newTempPhotoUri("verify_${req.id.take(6)}")
-                                pendingVerifyTarget = req to uri
+                                pendingVerifyId = req.id
+                                pendingVerifyUri = uri
                                 verifyCameraLauncher.launch(uri)
                             }
                         },

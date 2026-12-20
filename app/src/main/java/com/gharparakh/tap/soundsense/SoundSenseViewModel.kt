@@ -43,7 +43,16 @@ import com.gharparakh.tap.dsp.PcmAudio
 import com.gharparakh.tap.dsp.Spectrogram
 import com.gharparakh.tap.dsp.Wav
 import com.gharparakh.telemetry.LOG_TAG
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,16 +62,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.log10
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 enum class SoundSenseMode { TILE_TAP, DOOR_CHECK, WATER_FLOW }
 
@@ -123,6 +127,8 @@ data class SoundSenseUiState(
     val lastTapWarning: String? = null,
     val lastLatencyMs: Double? = null,
     val exportedToReport: Boolean = false,
+    /** An export is running; the button is disabled so a double tap cannot export twice. */
+    val exporting: Boolean = false,
     val labelledSampleCount: Int = 0,
     // DoorCheck / WaterFlow guided recording state
     val clipRecording: Boolean = false,
@@ -218,15 +224,51 @@ class SoundSenseViewModel(
                         activeRoom = active,
                     )
                 }
-                if (active != null) loadRoomGrid(active.id)
+                // Only a change of room reloads the grid: rooms and the inspection re-emit on every edit.
+                if (active != null && active.id != loadedRoomId) loadRoomGrid(active.id)
             }
         }
     }
 
+    private var loadedRoomId: String? = null
+
+    /** Serialises tile-row writes: tap saves, retests, baseline toggles and exports re-read the row first. */
+    private val tileLock = Mutex()
+
+    /** Runs [block] on IO; a failure (for example the inspection was signed meanwhile) is logged and shown, never a crash. */
+    private fun launchSafely(block: suspend () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "SoundSense action failed", e)
+                _state.update { it.copy(error = e.message ?: e.javaClass.simpleName, exporting = false) }
+            }
+        }
+    }
+
+    /** Applies [change] to the stored row of [cellId], not to a copy the screen held. */
+    private suspend fun mutateCell(roomId: String, cellId: String, change: (TileInspectionCell) -> TileInspectionCell): TileInspectionCell? =
+        tileLock.withLock {
+            val current = container.tileMaps.listRoomTiles(roomId).firstOrNull { it.id == cellId } ?: return@withLock null
+            change(current).also { container.tileMaps.saveCell(it) }
+        }
+    private var gridJob: Job? = null
+
     private fun loadRoomGrid(roomId: String) {
-        viewModelScope.launch {
+        loadedRoomId = roomId
+        gridJob?.cancel()
+        gridJob = viewModelScope.launch {
             val st = _state.value
-            container.tileMaps.ensureGrid(inspectionId, roomId, st.gridRows, st.gridCols, st.tileType)
+            // A room that already has a grid keeps its own size: only setGridDimensions resizes one,
+            // because resizing drops tiles that no longer fit.
+            val existing = container.tileMaps.listRoomTiles(roomId)
+            if (existing.isEmpty()) {
+                runCatching { container.tileMaps.ensureGrid(inspectionId, roomId, st.gridRows, st.gridCols, st.tileType) }
+                    .onFailure { if (it is CancellationException) throw it; Log.w(LOG_TAG, "tile grid not created", it) }
+            }
             container.tileMaps.observeRoomTiles(roomId).collect { cells ->
                 val baseline = buildBaseline(cells)
                 val modeLabel = if (baseline != null) {
@@ -273,7 +315,7 @@ class SoundSenseViewModel(
         val room = _state.value.activeRoom ?: return
         if (_state.value.signed) return
         _state.update { it.copy(gridRows = rows, gridCols = cols, exportedToReport = false) }
-        viewModelScope.launch {
+        launchSafely {
             container.tileMaps.ensureGrid(inspectionId, room.id, rows, cols, _state.value.tileType)
         }
     }
@@ -322,6 +364,7 @@ class SoundSenseViewModel(
         capture = null
         blocks?.close()
         blocks = null
+        clipBuffer = null
         _state.update { it.copy(listening = false, clipRecording = false) }
     }
 
@@ -388,10 +431,10 @@ class SoundSenseViewModel(
         val eval = BaselineAnomalyScreener.evaluate(event.features, classifier, baseline)
         val agg = aggregators.getOrPut(cell.id) {
             ThreeTapTileAggregator(3).also { a ->
-                // Restore existing taps if < 3
+                // Restore the stored taps (up to 3), so a tap after the screen was recreated adds to them
                 val oldHist = TileMapCodec.decodeHistory(cell.historyJson)
                 val oldFeat = TileMapCodec.decodeFeatures(cell.featuresJson)
-                if (oldHist.size in 1..2 && oldFeat != null) {
+                if (oldHist.size in 1..3 && oldFeat != null) {
                     oldHist.forEach { h -> a.addTap(oldFeat, h.anomalyScore, h.latencyMs, h.timestampMs) }
                 }
             }
@@ -404,10 +447,10 @@ class SoundSenseViewModel(
             haptics.onResult(TapVerdict.HOLLOW)
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val wavBytes = Wav.toBytes(PcmAudio(event.window.sampleRate, event.window.samples))
             val stored = container.mediaStore.save(inspectionId, cell.id, MediaKind.AUDIO, "wav", wavBytes)
-            val updated = cell.copy(
+            mutateCell(cell.roomId, cell.id) { current -> current.copy(
                 tileType = st.tileType,
                 tapPosition = st.tapPosition,
                 tapForce = st.tapForce,
@@ -419,8 +462,7 @@ class SoundSenseViewModel(
                 featuresJson = TileMapCodec.encodeFeatures(res.medianFeatures),
                 audioPath = stored.path,
                 audioSha256 = stored.sha256,
-            )
-            runCatching { container.tileMaps.saveCell(updated) }.getOrNull()
+            ) }
             _state.update { cur ->
                 // Auto-advance once 3 consistent taps complete on this tile
                 val nextId = if (res.sampleCount >= 3) {
@@ -445,9 +487,9 @@ class SoundSenseViewModel(
         if (_state.value.signed) return
         aggregators.remove(cell.id)
         pipeline?.newSpot()
-        viewModelScope.launch {
-            container.tileMaps.saveCell(
-                cell.copy(
+        launchSafely {
+            mutateCell(cell.roomId, cell.id) { current ->
+                current.copy(
                     isBaseline = false,
                     verdict = TileScreeningVerdict.UNTESTED.name,
                     anomalyScore = 0.0,
@@ -455,8 +497,8 @@ class SoundSenseViewModel(
                     sampleCount = 0,
                     historyJson = "[]",
                     featuresJson = null,
-                ),
-            )
+                )
+            }
         }
     }
 
@@ -464,7 +506,7 @@ class SoundSenseViewModel(
         val cell = _state.value.selectedCell ?: return
         if (_state.value.signed || cell.sampleCount == 0) return
         val newBaseline = !cell.isBaseline
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val toggled = cell.copy(
                 isBaseline = newBaseline,
                 verdict = if (newBaseline) TileScreeningVerdict.SOLID_BASELINE.name else cell.verdict,
@@ -509,7 +551,7 @@ class SoundSenseViewModel(
             st.noiseFloorDbfs > -48.0 -> "moderate"
             else -> "quiet"
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val col = collector ?: TapCollector(getApplication()).also { collector = it }
             val labels = CollectLabels(
                 label = if (isHollow) "hollow" else "solid",
@@ -565,8 +607,16 @@ class SoundSenseViewModel(
     fun exportTileMapToReport() {
         val st = _state.value
         val room = st.activeRoom ?: return
-        if (st.signed || st.summary.testedTiles == 0) return
-        viewModelScope.launch(Dispatchers.IO) {
+        if (st.signed || st.summary.testedTiles == 0 || st.exporting) return
+        _state.update { it.copy(exporting = true) }
+        launchSafely { tileLock.withLock {
+            // Exporting again replaces the room's earlier export instead of adding a second set.
+            container.tileMaps.listRoomTiles(room.id).mapNotNull { it.findingId }.distinct().forEach { old ->
+                container.findings.delete(old)
+            }
+            container.tileMaps.listRoomTiles(room.id).filter { it.findingId != null }.forEach {
+                container.tileMaps.saveCell(it.copy(findingId = null))
+            }
             val pngBytes = TileHeatmapBitmap.renderPng(room.name, st.cells, st.summary, st.screeningModeLabel)
             val flagged = st.cells.filter {
                 it.verdict == TileScreeningVerdict.ACOUSTIC_ANOMALY.name || it.verdict == TileScreeningVerdict.UNCERTAIN.name
@@ -593,6 +643,10 @@ class SoundSenseViewModel(
                     observedCondition = "${st.summary.testedTiles} tiles consistent with solid baseline (0.0% anomaly)",
                 )
                 container.findings.add(finding, listOf(mapMedia))
+                // Every screened tile points at the room's map finding, so a re-export can replace it.
+                container.tileMaps.listRoomTiles(room.id).filter { it.sampleCount > 0 }.forEach {
+                    container.tileMaps.saveCell(it.copy(findingId = findingId))
+                }
             } else {
                 flagged.forEachIndexed { idx, cell ->
                     val findingId = UUID.randomUUID().toString()
@@ -631,11 +685,13 @@ class SoundSenseViewModel(
                         observedCondition = if (isAnomaly) "Hollow-like acoustic anomaly on ${cell.tileNumber}" else "Uncertain acoustic response on ${cell.tileNumber}",
                     )
                     container.findings.add(finding, mediaList)
-                    container.tileMaps.saveCell(cell.copy(findingId = findingId))
+                    container.tileMaps.listRoomTiles(room.id).firstOrNull { it.id == cell.id }?.let {
+                        container.tileMaps.saveCell(it.copy(findingId = findingId))
+                    }
                 }
             }
-            _state.update { it.copy(exportedToReport = true) }
-        }
+            _state.update { it.copy(exportedToReport = true, exporting = false) }
+        } }
     }
 
     // ---- DoorCheck & WaterFlow Guided 4s Audio Evidence ----
@@ -697,7 +753,7 @@ class SoundSenseViewModel(
         val st = _state.value
         val room = st.activeRoom ?: return
         if (st.signed) return
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val id = UUID.randomUUID().toString()
             val media = st.clipWavBytes?.let {
                 listOf(container.mediaStore.save(inspectionId, id, MediaKind.AUDIO, "wav", it))
@@ -771,7 +827,7 @@ class SoundSenseViewModel(
         val st = _state.value
         val room = st.activeRoom ?: return
         if (st.signed || !st.waterUserConfirmed) return
-        viewModelScope.launch(Dispatchers.IO) {
+        launchSafely {
             val id = UUID.randomUUID().toString()
             val media = st.clipWavBytes?.let {
                 listOf(container.mediaStore.save(inspectionId, id, MediaKind.AUDIO, "wav", it))

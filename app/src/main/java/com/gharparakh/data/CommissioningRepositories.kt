@@ -16,6 +16,7 @@ class TileMapRepository(private val db: GharParakhDatabase) {
     fun observeRoomTiles(roomId: String): Flow<List<TileInspectionCell>> = db.tileCells().observeForRoom(roomId)
     fun observeInspectionTiles(inspectionId: String): Flow<List<TileInspectionCell>> = db.tileCells().observeForInspection(inspectionId)
 
+
     suspend fun listRoomTiles(roomId: String): List<TileInspectionCell> = db.tileCells().listForRoom(roomId)
 
     suspend fun ensureGrid(inspectionId: String, roomId: String, rows: Int = 4, cols: Int = 4, tileType: String = "Vitrified 600x600"): List<TileInspectionCell> {
@@ -69,6 +70,8 @@ class PromiseRepository(private val db: GharParakhDatabase) {
     fun observeForInspection(inspectionId: String): Flow<List<PromiseRequirement>> =
         db.promises().observeForInspection(inspectionId)
 
+    suspend fun get(id: String): PromiseRequirement? = db.promises().get(id)
+
     suspend fun listForInspection(inspectionId: String): List<PromiseRequirement> =
         db.promises().listForInspection(inspectionId)
 
@@ -106,6 +109,8 @@ class FixtureRepository(private val db: GharParakhDatabase) {
 
     suspend fun listForRoom(roomId: String): List<FixtureCommissionCheck> =
         db.fixtures().listForRoom(roomId)
+
+    suspend fun get(id: String): FixtureCommissionCheck? = db.fixtures().get(id)
 
     suspend fun saveAll(inspectionId: String, items: List<FixtureCommissionCheck>) {
         db.withTransaction {

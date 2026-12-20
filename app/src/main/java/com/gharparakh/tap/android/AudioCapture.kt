@@ -64,7 +64,15 @@ class AudioCapture(
         zeroFrames = 0
         heardSound = false
         running = true
-        rec.first.startRecording()
+        try {
+            rec.first.startRecording()
+        } catch (e: RuntimeException) {
+            // Another app holds the microphone, or the policy refused it: free the recorder now.
+            running = false
+            record = null
+            rec.first.release()
+            throw e
+        }
         watchSilencing(rec.first)
         thread = Thread({ loop(rec.first, rec.second.sampleRate) }, "tap-audio").apply { start() }
         Log.i(TAG, "audio capture started: ${rec.second}")
