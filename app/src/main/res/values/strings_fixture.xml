@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_fixturecheck">FixtureCheck Commissioning</string>
+    <string name="fixture_hero_title">Guided Property Commissioning</string>
+    <string name="fixture_hero_body">Test electrical switchboards safely, confirm door/window operation with audio, check plumbing flow and leaks, and verify appliance brand/serial plates via OCR.</string>
+</resources>

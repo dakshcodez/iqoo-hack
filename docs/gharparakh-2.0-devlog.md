@@ -36,3 +36,12 @@ One smartphone that helps homebuyers verify whether a newly constructed flat has
 - **4-State Comparison Engine & TrustReport Sync (`PromiseComparator.kt`, `PromiseCheckViewModel.kt`, `PromiseCheckScreen.kt`)**:
   - Implemented `MATCHED`, `MISSING`, `POSSIBLE_MISMATCH`, and `REQUIRES_MANUAL_VERIFICATION`, enforcing the rule that materials/finishes (e.g. granite, SS 304, teak wood) are never certified from visual appearance alone.
   - Verified with `PromiseCheckTest` (5/5 JVM unit tests passing) and integrated discrepancies automatically into `FindingRepository` with hashed document and verification photos.
+
+### Phase 5 — FixtureCheck: Guided Property Commissioning (2026-12-20)
+- **Electrical, Door/Window, Plumbing & Appliance Workflows (`fixture/FixtureCommissioningLogic.kt`, `fixture/android/`)**:
+  - Added prominent electrical safety guard forbidding opening panels or touching exposed wiring.
+  - Added camera switchboard identification (`analyzeSwitchboardImage` + rating/brand OCR) and total-vs-working electrical point checklists.
+  - Added door/window 48 kHz operation audio capture + playback with mandatory user lock/alignment confirmation.
+  - Added plumbing flow/leakage/drainage checks with photo, video keyframe (`MediaMetadataRetriever`), and audio evidence plus AI dampness visual assist.
+  - Added appliance nameplate verification (`OfflineOcrEngine` + `ApplianceLabelParser` + `HouseholdDetector`) capturing brand, model number, and serial number and comparing against `PromiseRequirement` specifications.
+  - Verified with `FixtureCheckTest` (4/4 JVM unit tests passing) and synced all malfunctions/mismatches automatically into `FindingRepository`.
