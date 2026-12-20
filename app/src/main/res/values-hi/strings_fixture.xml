@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="title_fixturecheck">फ़िक्सचरचेक कमीशनिंग</string>
-    <string name="fixture_hero_title">फ़िटिंग और सिस्टम की पूरी जाँच</string>
+    <string name="title_fixturecheck">फ़िक्सचरचेक</string>
+    <string name="fixture_hero_title">लगी हुई फ़िटिंग जाँचें</string>
     <string name="fixture_hero_body">स्विचबोर्ड सुरक्षित रूप से जाँचें, दरवाज़े/खिड़की की आवाज़ और ताले की पुष्टि करें, नल/ड्रेनेज जाँचें और उपकरणों के ब्रांड/सीरियल OCR से मिलाएँ।</string>
 
     <string name="fixture_pill_tested">जाँचे गए: %1$d/%2$d</string>
@@ -41,7 +41,7 @@
     <string name="fixture_busy_analyzing">%1$s का ऑफ़लाइन विश्लेषण हो रहा है…</string>
     <string name="fixture_busy_keyframe">प्लंबिंग वीडियो से कीफ़्रेम सबूत निकाला जा रहा है…</string>
     <string name="fixture_action_failed">यह नहीं हो पाया। कुछ नहीं बदला; फिर कोशिश करें।</string>
-    <string name="fixture_hint_photo_saved">सबूत की फ़ोटो सहेजी गई (SHA-256 %1$s…)।</string>
+    <string name="fixture_hint_photo_saved">फ़ोटो सहेजी और सील की गई (%1$s…)।</string>
     <string name="fixture_hint_brand">ब्रांड: %1$s</string>
     <string name="fixture_hint_model">मॉडल: %1$s</string>
     <string name="fixture_hint_serial">सीरियल: %1$s</string>
@@ -49,6 +49,6 @@
     <string name="fixture_hint_nameplate">नेमप्लेट की फ़ोटो ली गई; नीचे ब्रांड/मॉडल भरें या जाँचें।</string>
     <string name="fixture_hint_moisture">AI दृश्य सहायता: नमी/धब्बे का संभावित संकेत (%1$d%%) — उपयोगकर्ता की पुष्टि ज़रूरी है।</string>
     <string name="fixture_hint_crack">AI दृश्य सहायता: सतह पर संभावित दरार (%1$d%%) — उपयोगकर्ता की पुष्टि ज़रूरी है।</string>
-    <string name="fixture_hint_video_frame">वीडियो फ़्रेम हैश करके जोड़ा गया (%1$s…)।</string>
-    <string name="fixture_hint_audio_saved">3.5 सेकंड की आवाज़ का सबूत रिकॉर्ड हुआ (SHA-256 %1$s…)।</string>
+    <string name="fixture_hint_video_frame">वीडियो फ़ोटो सहेजी और सील की गई (%1$s…)।</string>
+    <string name="fixture_hint_audio_saved">ऑडियो क्लिप सहेजी और सील की गई (%1$s…)।</string>
 </resources>

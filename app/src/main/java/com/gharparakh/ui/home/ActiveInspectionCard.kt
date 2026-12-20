@@ -8,10 +8,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -95,24 +98,27 @@ fun ActiveInspectionCard(
                 ProgressRing(a.progressPercent)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Stat(
                     "${a.roomsComplete}/${a.roomsTotal}",
                     stringResource(R.string.home_active_rooms_done),
                     colors.onSurface,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                 )
                 Stat(
                     a.findings.toString(),
                     if (a.highSeverity > 0) stringResource(R.string.home_active_findings_high, a.highSeverity) else stringResource(R.string.home_active_findings),
                     if (a.highSeverity > 0) ResultColors.Defect else colors.onSurface,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                 )
                 Stat(
                     a.pendingChecks.toString(),
                     stringResource(R.string.home_active_pending),
                     if (a.pendingChecks > 0) ResultColors.Uncertain else colors.onSurface,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                 )
             }
 

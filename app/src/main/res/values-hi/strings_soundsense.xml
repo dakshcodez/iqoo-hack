@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="title_soundsense">साउंडसेंस ध्वनि जाँच</string>
-    <string name="soundsense_tab_tiletap">टाइलटैप नक़्शा</string>
+    <string name="soundsense_tab_tiletap">टाइलटैप</string>
     <string name="soundsense_tab_door">डोरचेक</string>
     <string name="soundsense_tab_water">वॉटरफ़्लो</string>
 
@@ -21,8 +21,8 @@
     <string name="tiletap_play">टैप रिकॉर्डिंग सुनें</string>
     <string name="tiletap_export_report">टाइल नक़्शा और सबूत रिपोर्ट में जोड़ें</string>
     <string name="tiletap_exported">टाइल नक़्शा और ध्वनि सबूत रिपोर्ट में सहेजे गए</string>
-    <string name="tiletap_disclaimer">यह ध्वनि विसंगति स्क्रीनिंग है, अंतिम ढाँचागत प्रमाण नहीं; चिह्नित टाइलों की भौतिक जाँच करें।</string>
-    <string name="tiletap_dataset_heading">भौतिक टाइल डेटासेट लेबलिंग (ID: %1$s)</string>
+    <string name="tiletap_disclaimer">यह टाइल की आवाज़ से संभावित खोखले हिस्सों की पहचान करता है। यह केवल शुरुआती जाँच है — चिह्नित टाइलों को हाथ से दोबारा जाँचें।</string>
+    <string name="tiletap_dataset_heading">लेबल किया गया नमूना सहेजें (टाइल %1$s)</string>
     <string name="tiletap_label_solid">ठोस नमूना सहेजें</string>
     <string name="tiletap_label_hollow">खोखला नमूना सहेजें</string>
 
@@ -40,8 +40,8 @@
     <string name="waterflow_recording">पानी के बहाव की आवाज़ रिकॉर्ड हो रही है…</string>
     <string name="waterflow_save">पुष्टि करें और प्लंबिंग सबूत सहेजें</string>
 
-    <string name="soundsense_dsp_standby">ऑडियो DSP तैयार (स्टैंडबाय)</string>
-    <string name="soundsense_floor_dbfs">शोर स्तर %1$d dBFS</string>
+    <string name="soundsense_dsp_standby">माइक तैयार</string>
+    <string name="soundsense_floor_dbfs">कमरे का शोर %1$d dB</string>
     <string name="soundsense_calibrating">कैलिब्रेट हो रहा है…</string>
     <string name="tiletap_counts_line">ठोस: %1$d · अनिश्चित: %2$d · विसंगति: %3$d</string>
     <string name="tiletap_legend_solid">ठोस आधार</string>
@@ -53,12 +53,12 @@
     <string name="tiletap_cell_tap">ठोकें</string>
     <string name="tiletap_inspector_title">टाइल %1$s (%2$d/3 टैप)</string>
     <string name="tiletap_confidence_line">स्क्रीनिंग भरोसा %1$d%% · विसंगति सूचकांक %2$d%%</string>
-    <string name="tiletap_sample_line">नमूना #%1$d · विसंगति %2$.0f%% · क्षय %3$.1f ms · प्रमुख %4$.0f Hz · बैंडविड्थ %5$.0f Hz</string>
+    <string name="tiletap_sample_line">टैप #%1$d · स्कोर %2$.0f%% · गूँज %3$.0f ms · पिच %4$.0f Hz</string>
     <string name="tiletap_pos_chip">स्थान: %1$s</string>
     <string name="tiletap_force_chip">ज़ोर: %1$s</string>
     <plurals name="tiletap_saved_samples">
-        <item quantity="one">इस सत्र में %1$d भौतिक टाइल नमूना सहेजा गया (लीक-रहित बँटवारे के लिए टाइल ID से समूहित)।</item>
-        <item quantity="other">इस सत्र में %1$d भौतिक टाइल नमूने सहेजे गए (लीक-रहित बँटवारे के लिए टाइल ID से समूहित)।</item>
+        <item quantity="one">इस सत्र में %1$d लेबल किया गया नमूना सहेजा गया।</item>
+        <item quantity="other">इस सत्र में %1$d लेबल किए गए नमूने सहेजे गए।</item>
     </plurals>
     <string name="tiletap_type_vitrified">विट्रिफ़ाइड 600x600</string>
     <string name="tiletap_type_ceramic">सिरेमिक 300x450</string>
@@ -80,7 +80,7 @@
     <string name="waterflow_default_label">बेसिन का नल और नाली</string>
 
     <string name="doorcheck_unit_label">दरवाज़ा या खिड़की</string>
-    <string name="doorcheck_clip_metrics">रिकॉर्ड %1$.1f सेकंड · पीक %2$.1f dBFS · क्रेस्ट %3$.1f dB</string>
+    <string name="doorcheck_clip_metrics">रिकॉर्ड %1$.1f सेकंड · पीक %2$.0f dB</string>
     <string name="soundsense_play">सुनें</string>
     <string name="doorcheck_toggle_smooth">बिना रगड़ के आसानी से खुलता और बंद होता है</string>
     <string name="doorcheck_toggle_lock">कुंडी / ताला ठीक से लगता है (उपयोगकर्ता द्वारा पुष्ट)</string>
@@ -91,7 +91,7 @@
 
     <string name="waterflow_point_label">प्लंबिंग पॉइंट / फ़िटिंग</string>
     <string name="waterflow_record_short">4 सेकंड रिकॉर्ड करें</string>
-    <string name="waterflow_clip_metrics">ऑडियो %1$.1f सेकंड · RMS %2$.1f dBFS · ZCR %3$.0f Hz</string>
+    <string name="waterflow_clip_metrics">रिकॉर्ड %1$.1f सेकंड · औसत स्तर %2$.0f dB</string>
     <string name="waterflow_condition_heading">पानी के बहाव और आवाज़ की देखी गई स्थिति</string>
     <string name="waterflow_cond_normal">सामान्य, एक-सा बहाव</string>
     <string name="waterflow_cond_hammer">पानी की ठक-ठक / वॉटर हैमर सुनाई दिया</string>

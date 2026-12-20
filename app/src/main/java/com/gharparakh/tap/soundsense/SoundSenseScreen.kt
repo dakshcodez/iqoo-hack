@@ -207,9 +207,9 @@ fun SoundSenseScreen(
                         selected = state.mode == mode,
                         onClick = { vm.setMode(mode) },
                         shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     ) {
-                        Text(label, maxLines = 1)
+                        Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -336,20 +336,18 @@ private fun TileTapSection(
                     color = brand.onHero,
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Pill(
-                    stringResource(R.string.tiletap_tested_count, summary.testedTiles, summary.totalTiles),
-                    Color.White.copy(alpha = 0.18f),
-                    brand.onHero,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.tiletap_counts_line, summary.solidCount, summary.uncertainCount, summary.anomalyCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = brand.onHeroMuted,
-                )
-            }
+            Pill(
+                stringResource(R.string.tiletap_tested_count, summary.testedTiles, summary.totalTiles),
+                Color.White.copy(alpha = 0.18f),
+                brand.onHero,
+            )
         }
+        Text(
+            stringResource(R.string.tiletap_counts_line, summary.solidCount, summary.uncertainCount, summary.anomalyCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = brand.onHeroMuted,
+            maxLines = 1,
+        )
         Text(
             text = if (summary.baselineCount == 0) {
                 stringResource(R.string.tiletap_guide_baseline)
@@ -368,14 +366,22 @@ private fun TileTapSection(
     }
 
     // Grid layout & tile material chips
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.tiletap_grid_size), style = MaterialTheme.typography.labelMedium)
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            stringResource(R.string.tiletap_grid_size),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
         listOf(3 to 3, 4 to 4, 5 to 4, 6 to 4).forEach { (r, c) ->
             FilterChip(
                 selected = state.gridRows == r && state.gridCols == c,
                 onClick = { vm.setGridDimensions(r, c) },
                 enabled = !state.signed,
-                label = { Text("${r}×${c}") },
+                label = { Text("${r}×${c}", maxLines = 1, softWrap = false) },
             )
         }
     }

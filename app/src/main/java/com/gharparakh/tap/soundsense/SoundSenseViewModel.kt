@@ -417,7 +417,9 @@ class SoundSenseViewModel(
             it.copy(
                 levelDbfs = det.lastFrameDbfs,
                 noiseFloorDbfs = det.noiseFloorDbfs,
-                noisyRoom = det.noiseSpreadDb >= NOISY_SPREAD_DB,
+                // Only warn about bursty room noise when the ambient floor is actually audible (> -60 dBFS);
+                // in whisper-quiet rooms (-75 to -85 dBFS), tiny rustles create >6 dB spread falsely.
+                noisyRoom = det.noiseFloorDbfs > -60.0 && det.noiseSpreadDb >= NOISY_SPREAD_DB,
                 waveVersion = waveform.version,
                 spectrogramVersion = spectrogram.written,
             )

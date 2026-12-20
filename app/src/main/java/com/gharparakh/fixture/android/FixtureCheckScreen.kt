@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -224,9 +225,16 @@ fun FixtureCheckScreen(
                             selected = state.activeCategory == cat,
                             onClick = { vm.selectCategory(cat) },
                             shape = SegmentedButtonDefaults.itemShape(idx, cats.size),
-                            icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            icon = {},
                         ) {
-                            Text(stringResource(cat.shortTitleRes()), maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                stringResource(cat.shortTitleRes()),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
                 }

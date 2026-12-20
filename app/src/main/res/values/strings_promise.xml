@@ -3,9 +3,9 @@
     <string name="title_promisecheck">PromiseCheck</string>
     <string name="promise_hero_title">Verify what the builder delivered</string>
     <string name="promise_hero_body">Ingest your RERA specification sheet or brochure offline, extract room-wise promises, and verify installed fixtures, quantities and brands.</string>
-    <string name="promise_ingest_heading">1. Specification Document Ingestion</string>
-    <string name="promise_ingest_body">Upload a specification PDF or photograph multiple pages. Text is extracted on-device using digital PDF streams and offline Tesseract OCR.</string>
-    <string name="promise_comparison_heading">2. Contract vs Reality Verification</string>
+    <string name="promise_ingest_heading">1. Add builder spec</string>
+    <string name="promise_ingest_body">Upload a PDF or take photos of your builder spec pages. Text is read completely offline on your phone.</string>
+    <string name="promise_comparison_heading">2. Promised vs Actual</string>
     <string name="promise_honest_limit">PromiseCheck never claims material grade (e.g. granite vs quartz or SS 304) from camera appearance alone. Items with material specifications remain in Manual Verification until confirmed by the buyer or invoice.</string>
 
     <!-- Screen -->
@@ -13,14 +13,14 @@
     <string name="promise_scan_page">Scan Page</string>
     <string name="promise_multi_photos">Page photos</string>
     <string name="promise_sample_spec">Sample spec</string>
-    <string name="promise_use_llm">Use Qwen3-0.6B LLM + strict grounding validator</string>
+    <string name="promise_use_llm">Use on-device AI for harder layouts (slower)</string>
     <string name="promise_ocr_source">Source: %1$s · OCR confidence %2$d%%</string>
     <string name="promise_text_source">Source: %1$s · text read directly, no OCR</string>
     <string name="promise_ocr_hide">Hide OCR text</string>
     <string name="promise_ocr_edit">Edit / Paste OCR text</string>
     <string name="promise_structured_json">JSON</string>
     <string name="promise_raw_text_label">Specification document text (Indian English)</string>
-    <string name="promise_extract_btn">Extract Structured Requirements</string>
+    <string name="promise_extract_btn">Read requirements</string>
     <plurals name="promise_pages_short">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
@@ -47,7 +47,7 @@
     <string name="promise_vision_detected">Vision: %1$s</string>
     <string name="promise_ocr_label_text">OCR: %1$s</string>
     <string name="promise_doc_excerpt">Document excerpt: \"%1$s\"</string>
-    <string name="promise_verify_camera">Verify with Camera (Vision + Label OCR)</string>
+    <string name="promise_verify_camera">Verify with camera</string>
     <string name="promise_item_present">Item present in room</string>
     <string name="promise_qty_less">Less</string>
     <string name="promise_qty_more">More</string>

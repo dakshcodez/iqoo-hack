@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="title_soundsense">SoundSense Acoustic Suite</string>
-    <string name="soundsense_tab_tiletap">TileTap Map</string>
+    <string name="soundsense_tab_tiletap">TileTap</string>
     <string name="soundsense_tab_door">DoorCheck</string>
     <string name="soundsense_tab_water">WaterFlow</string>
 
@@ -22,8 +22,8 @@
     <string name="tiletap_play">Play impact WAV</string>
     <string name="tiletap_export_report">Export tile map &amp; anomalies to report</string>
     <string name="tiletap_exported">Tile map and acoustic evidence saved to report</string>
-    <string name="tiletap_disclaimer">Acoustic anomaly screening compares tile flexural ringing and decay. It does not definitively certify mortar debonding; verify flagged tiles physically.</string>
-    <string name="tiletap_dataset_heading">Physical Tile Dataset Labelling (No-Leakage ID: %1$s)</string>
+    <string name="tiletap_disclaimer">This checks how a tile sounds when tapped to spot possibly hollow areas. It is a screening guide, not a final verdict — check flagged tiles by hand.</string>
+    <string name="tiletap_dataset_heading">Save labelled sample (Tile %1$s)</string>
     <string name="tiletap_label_solid">Record as Solid Sample</string>
     <string name="tiletap_label_hollow">Record as Hollow Sample</string>
 
@@ -44,8 +44,8 @@
     <string name="waterflow_save">Confirm &amp; save plumbing evidence</string>
 
     <!-- Acoustic monitor -->
-    <string name="soundsense_dsp_standby">Audio DSP standby</string>
-    <string name="soundsense_floor_dbfs">Floor %1$d dBFS</string>
+    <string name="soundsense_dsp_standby">Mic standby</string>
+    <string name="soundsense_floor_dbfs">Room noise %1$d dB</string>
     <string name="soundsense_calibrating">Calibrating…</string>
     <string name="tiletap_counts_line">Solid: %1$d · Uncertain: %2$d · Anomaly: %3$d</string>
     <string name="tiletap_legend_solid">Solid baseline</string>
@@ -57,12 +57,12 @@
     <string name="tiletap_cell_tap">Tap</string>
     <string name="tiletap_inspector_title">Tile %1$s (%2$d/3 taps)</string>
     <string name="tiletap_confidence_line">Screening confidence %1$d%% · Anomaly index %2$d%%</string>
-    <string name="tiletap_sample_line">Sample #%1$d · Anomaly %2$.0f%% · Decay %3$.1f ms · Dom %4$.0f Hz · BW %5$.0f Hz</string>
+    <string name="tiletap_sample_line">Tap #%1$d · Score %2$.0f%% · Ring %3$.0f ms · Pitch %4$.0f Hz</string>
     <string name="tiletap_pos_chip">Pos: %1$s</string>
     <string name="tiletap_force_chip">Force: %1$s</string>
     <plurals name="tiletap_saved_samples">
-        <item quantity="one">Saved %1$d physical tile sample in this session (grouped by tile ID for leak-free splits).</item>
-        <item quantity="other">Saved %1$d physical tile samples in this session (grouped by tile ID for leak-free splits).</item>
+        <item quantity="one">Saved %1$d labelled tile sample in this session.</item>
+        <item quantity="other">Saved %1$d labelled tile samples in this session.</item>
     </plurals>
     <string name="tiletap_type_vitrified">Vitrified 600x600</string>
     <string name="tiletap_type_ceramic">Ceramic 300x450</string>
@@ -86,7 +86,7 @@
 
     <!-- DoorCheck -->
     <string name="doorcheck_unit_label">Door or Window Unit</string>
-    <string name="doorcheck_clip_metrics">Recorded %1$.1f s · Peak %2$.1f dBFS · Crest %3$.1f dB</string>
+    <string name="doorcheck_clip_metrics">Recorded %1$.1f s · Peak %2$.0f dB</string>
     <string name="soundsense_play">Play</string>
     <string name="doorcheck_toggle_smooth">Opens and closes smoothly without scraping</string>
     <string name="doorcheck_toggle_lock">Latch / lock engages securely (user-confirmed)</string>
@@ -98,7 +98,7 @@
     <!-- WaterFlow -->
     <string name="waterflow_point_label">Plumbing point / fixture</string>
     <string name="waterflow_record_short">Record 4 s</string>
-    <string name="waterflow_clip_metrics">Audio %1$.1f s · RMS %2$.1f dBFS · ZCR %3$.0f Hz</string>
+    <string name="waterflow_clip_metrics">Recorded %1$.1f s · Avg level %2$.0f dB</string>
     <string name="waterflow_condition_heading">Observed flow &amp; acoustic condition</string>
     <string name="waterflow_cond_normal">Normal steady flow</string>
     <string name="waterflow_cond_hammer">Audible water hammer / knock</string>

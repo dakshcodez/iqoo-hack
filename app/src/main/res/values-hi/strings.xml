@@ -429,4 +429,8 @@
     <string name="geo_calib_record1">पहली स्थिति रिकॉर्ड करें</string>
     <string name="geo_calib_record2">दूसरी स्थिति रिकॉर्ड करें</string>
     <string name="geo_calib_clear">कैलिब्रेशन हटाएँ</string>
+    <string name="action_load_demo">डेमो निरीक्षण लोड करें (नमूना डेटा)</string>
+    <string name="action_load_demo_desc">सभी सुविधाओं में स्पष्ट लेबल वाले नमूना नतीजे, ऑडियो, टाइल और स्पेक भरें</string>
+    <string name="demo_loaded_toast">डेमो निरीक्षण लोड हो गया (केवल नमूना डेटा)</string>
+    <string name="demo_load_failed">डेमो निरीक्षण लोड नहीं हो सका। कृपया फिर कोशिश करें।</string>
 </resources>

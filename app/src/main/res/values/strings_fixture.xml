@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="title_fixturecheck">FixtureCheck Commissioning</string>
-    <string name="fixture_hero_title">Guided Property Commissioning</string>
+    <string name="title_fixturecheck">FixtureCheck</string>
+    <string name="fixture_hero_title">Check installed fixtures</string>
     <string name="fixture_hero_body">Test electrical switchboards safely, confirm door/window operation with audio, check plumbing flow and leaks, and verify appliance brand/serial plates via OCR.</string>
 
     <string name="fixture_pill_tested">Tested: %1$d/%2$d</string>
@@ -41,7 +41,7 @@
     <string name="fixture_busy_analyzing">Analyzing %1$s offline…</string>
     <string name="fixture_busy_keyframe">Extracting plumbing video keyframe evidence…</string>
     <string name="fixture_action_failed">That did not work. Nothing was changed; please try again.</string>
-    <string name="fixture_hint_photo_saved">Evidence photo saved (SHA-256 %1$s…).</string>
+    <string name="fixture_hint_photo_saved">Photo saved &amp; sealed (%1$s…).</string>
     <string name="fixture_hint_brand">Brand: %1$s</string>
     <string name="fixture_hint_model">Model: %1$s</string>
     <string name="fixture_hint_serial">S/N: %1$s</string>
@@ -49,6 +49,6 @@
     <string name="fixture_hint_nameplate">Nameplate photo captured; enter or verify brand/model below.</string>
     <string name="fixture_hint_moisture">AI visual assist: possible moisture/stain cue (%1$d%%) — user confirmation required.</string>
     <string name="fixture_hint_crack">AI visual assist: possible surface crack (%1$d%%) — user confirmation required.</string>
-    <string name="fixture_hint_video_frame">Video frame hashed &amp; attached (%1$s…).</string>
-    <string name="fixture_hint_audio_saved">Recorded 3.5 s audio evidence (SHA-256 %1$s…).</string>
+    <string name="fixture_hint_video_frame">Video snapshot saved &amp; sealed (%1$s…).</string>
+    <string name="fixture_hint_audio_saved">Audio clip saved &amp; sealed (%1$s…).</string>
 </resources>

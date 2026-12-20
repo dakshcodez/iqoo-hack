@@ -429,4 +429,8 @@
     <string name="geo_calib_record1">Record position 1</string>
     <string name="geo_calib_record2">Record position 2</string>
     <string name="geo_calib_clear">Clear calibration</string>
+    <string name="action_load_demo">Load demo inspection (Sample data)</string>
+    <string name="action_load_demo_desc">Fill all features with clearly labelled sample findings, audio, tiles and specs</string>
+    <string name="demo_loaded_toast">Demo inspection loaded (sample data only)</string>
+    <string name="demo_load_failed">Could not load demo inspection. Please try again.</string>
 </resources>

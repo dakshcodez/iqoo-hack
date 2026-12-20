@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.HomeWork
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,10 +68,12 @@ import com.gharparakh.ui.components.Pill
 import com.gharparakh.ui.components.SectionHeader
 import com.gharparakh.ui.theme.GharParakhTheme
 import com.gharparakh.ui.theme.ResultColors
+import com.gharparakh.AppContainer
 import com.gharparakh.data.FindingRepository
 import com.gharparakh.data.FixtureRepository
 import com.gharparakh.data.PromiseRepository
 import com.gharparakh.data.TileMapRepository
+import com.gharparakh.demo.DemoDatasetSeeder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -86,6 +89,7 @@ import java.util.Date
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
+    private val container: AppContainer,
     private val inspections: InspectionRepository,
     findings: FindingRepository,
     tiles: TileMapRepository,
@@ -125,6 +129,18 @@ class HomeViewModel(
             }
         }
     }
+
+    fun loadDemoInspection(language: String, onLoaded: (String) -> Unit, onFailed: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val id = DemoDatasetSeeder.createDemoInspection(container, language)
+                onLoaded(id)
+            } catch (e: Exception) {
+                Log.e(LOG_TAG, "demo dataset load failed", e)
+                onFailed()
+            }
+        }
+    }
 }
 
 @Composable
@@ -139,11 +155,12 @@ fun HomeScreen(
     onFixtureCheck: (inspectionId: String, roomId: String) -> Unit = { id, _ -> onOpenInspection(id) },
     onReport: (inspectionId: String) -> Unit = onOpenInspection,
 ) {
-    val vm = appViewModel { HomeViewModel(it.inspections, it.findings, it.tileMaps, it.promises, it.fixtures) }
+    val vm = appViewModel { HomeViewModel(it, it.inspections, it.findings, it.tileMaps, it.promises, it.fixtures) }
     val recent by vm.recent.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
+    var loadingDemo by rememberSaveable { mutableStateOf(false) }
     // The row long-pressed for deleting, by id, so the dialog survives rotation.
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     val deleting = recent.firstOrNull { it.inspection.id == deletingId }?.inspection
@@ -187,6 +204,33 @@ fun HomeScreen(
             }
 
             item { SectionHeader(stringResource(R.string.home_more)) }
+            item {
+                ListRowCard(
+                    stringResource(R.string.action_load_demo),
+                    stringResource(R.string.action_load_demo_desc),
+                    Icons.Outlined.PlayCircleOutline,
+                    colors.onPrimaryContainer,
+                    colors.primaryContainer,
+                    onClick = if (loadingDemo) null else {
+                        {
+                            loadingDemo = true
+                            val lang = if (java.util.Locale.getDefault().language == "hi") "hi" else "en"
+                            vm.loadDemoInspection(
+                                language = lang,
+                                onLoaded = { id ->
+                                    loadingDemo = false
+                                    Toast.makeText(context, R.string.demo_loaded_toast, Toast.LENGTH_SHORT).show()
+                                    onOpenInspection(id)
+                                },
+                                onFailed = {
+                                    loadingDemo = false
+                                    Toast.makeText(context, R.string.demo_load_failed, Toast.LENGTH_LONG).show()
+                                },
+                            )
+                        }
+                    },
+                )
+            }
             item {
                 ListRowCard(
                     stringResource(R.string.action_verify_report),

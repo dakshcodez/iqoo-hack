@@ -3,23 +3,23 @@
     <string name="title_promisecheck">प्रॉमिसचेक</string>
     <string name="promise_hero_title">बिल्डर ने जो वादा किया, उसकी जाँच करें</string>
     <string name="promise_hero_body">RERA स्पेसिफ़िकेशन PDF या फ़ोटो ऑफ़लाइन स्कैन करें और फ़्लैट में लगे फ़िटिंग, संख्या और ब्रांड का मिलान करें।</string>
-    <string name="promise_ingest_heading">1. स्पेसिफ़िकेशन दस्तावेज़ स्कैन करें</string>
-    <string name="promise_ingest_body">PDF अपलोड करें या दस्तावेज़ के पन्नों की फ़ोटो लें। ऑफ़लाइन OCR फ़ोन पर ही टेक्स्ट निकालता है।</string>
-    <string name="promise_comparison_heading">2. वादा बनाम वास्तविक मिलान</string>
+    <string name="promise_ingest_heading">1. बिल्डर स्पेक जोड़ें</string>
+    <string name="promise_ingest_body">PDF अपलोड करें या दस्तावेज़ के पन्नों की फ़ोटो लें। टेक्स्ट ऑफ़लाइन आपके फ़ोन पर ही पढ़ा जाता है।</string>
+    <string name="promise_comparison_heading">2. वादा बनाम वास्तविक</string>
     <string name="promise_honest_limit">प्रॉमिसचेक केवल कैमरे के दिखने से सामग्री (जैसे ग्रेनाइट या SS 304) का दावा कभी नहीं करता। सामग्री की पुष्टि उपयोगकर्ता या बिल से की जाती है।</string>
 
     <string name="promise_upload_pdf">PDF अपलोड करें</string>
     <string name="promise_scan_page">पन्ना स्कैन करें</string>
     <string name="promise_multi_photos">पन्नों की फ़ोटो</string>
     <string name="promise_sample_spec">नमूना स्पेक</string>
-    <string name="promise_use_llm">Qwen3-0.6B LLM और सख़्त ग्राउंडिंग वैलिडेटर इस्तेमाल करें</string>
+    <string name="promise_use_llm">कठिन पन्नों के लिए ऑन-डिवाइस AI इस्तेमाल करें (धीमा)</string>
     <string name="promise_ocr_source">स्रोत: %1$s · OCR भरोसा %2$d%%</string>
     <string name="promise_text_source">स्रोत: %1$s · टेक्स्ट सीधे पढ़ा गया, OCR नहीं</string>
     <string name="promise_ocr_hide">OCR टेक्स्ट छिपाएँ</string>
     <string name="promise_ocr_edit">OCR टेक्स्ट बदलें / चिपकाएँ</string>
     <string name="promise_structured_json">JSON</string>
     <string name="promise_raw_text_label">स्पेसिफ़िकेशन दस्तावेज़ का टेक्स्ट (भारतीय अंग्रेज़ी)</string>
-    <string name="promise_extract_btn">संरचित आवश्यकताएँ निकालें</string>
+    <string name="promise_extract_btn">ज़रूरतें पढ़ें</string>
     <plurals name="promise_pages_short">
         <item quantity="one">%1$d पन्ना</item>
         <item quantity="other">%1$d पन्ने</item>
@@ -46,7 +46,7 @@
     <string name="promise_vision_detected">विज़न: %1$s</string>
     <string name="promise_ocr_label_text">OCR: %1$s</string>
     <string name="promise_doc_excerpt">दस्तावेज़ का अंश: \"%1$s\"</string>
-    <string name="promise_verify_camera">कैमरे से जाँचें (विज़न + लेबल OCR)</string>
+    <string name="promise_verify_camera">कैमरे से जाँचें</string>
     <string name="promise_item_present">कमरे में यह मद मौजूद है</string>
     <string name="promise_qty_less">घटाएँ</string>
     <string name="promise_qty_more">बढ़ाएँ</string>
