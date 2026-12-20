@@ -196,6 +196,12 @@ Notes / failures:
 - Indian-home tiles come from lived-in rooms and may hold a few unlabelled defects.
 - None of this is our own phone footage of a new flat; the on-phone check on real walls is still to do.
 
+### VisionInspect: damp evidence rule on synthetic walls (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `DampEvidenceTest` on 80x60 synthetic grey walls (luma 200 with ±6 noise): a plain wall, a darker patch at 150, a soft shadow at 190, a box covering 99 % of the frame, and a mixed list of detections.
+Result: 5 of 5 pass. Plain wall and the 95 % shadow are dropped, the 75 % patch is kept, a box with no wall around it is dropped, and crack detections are never touched by the rule.
+Notes / failures: synthetic images only; this checks the rule does what it says, not how many real damp patches it keeps. The 0.90 ratio is UNVERIFIED on phone photos.
+
+
 ## TrustReport
 
 ### TrustReport: sign and verify on one phone (2026-12-17, Galaxy F34 5G SM-E346B, Android 16, Daksh)
@@ -223,6 +229,12 @@ Setup: release build. Inspection "F34 phone check" with 4 findings after review 
 Result: key generated in the TEE in 285 ms with a 5-certificate chain; signing 16 ms after the fingerprint; report.json 4,035 bytes; bundle 4.0 MB; PDF copy made in 527 ms, 264 kB. Verifier: Valid, all checks pass, evidence 3/3 unchanged, key in secure hardware (TEE), signing phone samsung SM-E346B. Tamper test ('F' to 'G' in the flat label): Invalid, hash and signature checks fail, evidence still 3/3.
 Notes / failures: the PDF could not be pulled to the laptop (app-private storage in a release build), so its layout was not re-checked on the phone. The second phone as the verifier is still to do.
 
+### TrustReport: commissioning sections in report.json (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `ReportCommissioningTest` builds report.json from a snapshot with a 2x2 tile map (one reference tile, one hollow-like tile with a WAV, one untested, one uncertain), one PromiseCheck item and one FixtureCheck item with a nameplate photo, signs it with a software EC P-256 key, writes and reads the bundle, and verifies it.
+Result: 4 of 4 tests pass. A report with no checks has no `tileMaps`, `promiseChecks` or `fixtureChecks` key. The Verifier counts 3 media files and passes; with the tap WAV removed, or the nameplate photo's bytes changed, the media check fails. The existing report golden tests still pass.
+Notes / failures: JVM only. Signing with the Keystore key on a phone, and the PDF's new tile grid and tables, are not checked yet.
+
+
 ## Build
 
 ### Build: release APK shrunk with R8 (2026-12-17, dev laptop + Android emulator Medium_Phone_API_37.0, Daksh)
@@ -248,6 +260,27 @@ Notes / failures: LLM times on this emulator (load 242 s, parse 797 s) come from
 ### Build: release APK size with ARCore added, flag off (2026-12-19, dev laptop, Daksh)
 Setup: `./gradlew assembleRelease` (arm64-v8a, R8, room3d flag off) on `main` at dd0b1ce and on `final/room3d` (#39) with main merged in. Sizes from `ls -l`; native libraries from `unzip -l`.
 Result: 39,323,031 bytes on main, 40,011,445 bytes with #39: **688,414 bytes (0.66 MB) larger** even though the 3D capture is switched off. Of that, ARCore's native libraries are 168,872 bytes (`libarcore_sdk_c.so` 68,072, `libarcore_sdk_jni.so` 100,800); the rest is ARCore's Java classes and #39's own code and strings, which R8 keeps because the flag is read at run time. The Round 2 APK is therefore not byte-for-byte unchanged; no ARCore code runs while the flag is off. Not measured: installed size on a phone.
+
+### Database upgrade from version 2 to 3, simulated (2026-12-20, Python sqlite3 on the dev laptop, Daksh)
+Setup: created every table and index of schema 2 from `app/schemas/.../2.json` in an in-memory SQLite database, ran the 18 SQL statements of `MIGRATION_2_3` as written in `GharParakhDatabase.kt`, and compared each table's `PRAGMA table_info` (name, type, not null, primary key), `foreign_key_list` and `index_list`/`index_info` with a fresh database built from `3.json`.
+Result: 10 tables, 0 differences. No column in schema 3 declares a SQL default, so the `DEFAULT` clauses the migration adds to `tap_samples` are not compared by Room.
+Notes / failures: a simulation of Room's schema check, not Room itself. The real upgrade on a phone with version 2 data is still to be run (install the 2.0 build over the `main` build on the F34 and open an old inspection).
+
+### Database upgrade from version 2 to 3, on a phone (2026-12-20, Samsung Galaxy F34, Daksh)
+Setup: the 2.0 release APK (`feature/gharparakh-2.0-intelligent-inspection` at 89e676a) installed with `adb install -r` over the `main` build of 2026-12-19, which held one draft inspection ("bx209", 2 rooms) in database version 2. App opened from the launcher; home screen checked by screenshot; `logcat -b crash` read.
+Result: the app opened with no crash. "bx209" is still listed under Recent inspections (Dec 19, 2026, 2 rooms, 0 findings, In progress), and the new in-progress card shows it with 0/2 rooms complete, 0 findings and 0 checks pending. A second `install -r` of a rebuilt APK kept the data again.
+Notes / failures: the card's "PromiseCheck" and "FixtureCheck" shortcut labels were cut off at this phone's font size; renamed "Promises" and "Fixtures" (Hindi "वादे", "फिटिंग") with less button padding, then fit. Only one old inspection was on the phone, with no findings, so findings and media surviving the upgrade were not checked here. The iQOO Z10 upgrade was not run.
+
+### PromiseCheck with the sample specification, on a phone (2026-12-20, Samsung Galaxy F34, Daksh)
+Setup: release build of `feature/gharparakh-2.0-intelligent-inspection`, inspection "bx209". Opened PromiseCheck from the home card, tapped Sample spec, scrolled the list and read it by screenshot and `uiautomator dump`. Rule-based extractor (the Qwen3 switch off).
+Result: 23 promises across Living room, Kitchen, Bedroom 1, Bathroom 1 and Balcony, every one "Manual verification" with "Awaiting on-site check", which is right with no photos taken. No crash. Found and fixed: (1) the Kitchen sentence "4 nos. … electrical points (Havells / Legrand) and ceramic wall dado tiles up to 2 ft" was read as one clause, so the electrical points were listed as "Ceramic … 2 ft dado height" and the dado tiles as Havells / Legrand. The extractor now splits at "and" / "with" when each side names a different item; after the fix the phone lists "4x Electrical points [Havells / Legrand]" and "Ceramic Wall dado tiles — 2 ft dado height", and reloading the sample replaced the two misread rows instead of adding to them. (2) The sample showed "OCR confidence 100%" and text from a digital PDF was given a fixed 98%; no OCR runs in either case, so those numbers were invented. Both now say "text read directly, no OCR". (3) At this phone's font size the title, the Manual count pill, two button labels and the Qwen3 switch were cut off or broke mid-word; all fit after the change.
+Notes / failures: not run here: Upload PDF, Scan Page, Page photos (Tesseract on a real page), the Qwen3 path, and the photo check of a promise.
+
+### FixtureCheck walk-through, on a phone (2026-12-20, Samsung Galaxy F34, Daksh)
+Setup: release build of `feature/gharparakh-2.0-intelligent-inspection`, inspection "bx209" with the sample specification already read in PromiseCheck. Opened FixtureCheck from the home card; looked at every category in Living room and Bedroom 1 by screenshot and `uiautomator dump`; opened the Living room switchboard check. Nothing was saved.
+Result: no crash. The electrical tab shows the safety rule (never open panels or touch exposed wiring) and the doors tab the lock-honesty note. Living room has 4 checks, Bedroom 1 has 5; Living room has no plumbing check, as expected. Links to promises: switchboard "6x Electrical points [Havells / Legrand]", fan "2x Ceiling fan", Bedroom 1 window "Window [Fenesta] UPVC", fan "1x Ceiling fan". Found and fixed: (1) an untested check opened with "Working" already chosen and "4/4 working points", so ticking "I physically tested" was enough to save an untested switchboard as fully working. It now opens with no status and 0 working points; Save needs a status and the tick (checked on the phone: tick alone left Save disabled, choosing Working enabled it and set 4/4). (2) The main entrance door was linked to "Internal door [Godrej]", the first promise containing "door". A main door now matches the main entrance door promise and a room door an internal door; the saved Living room check changed to "Main entrance door Teak wood" when the room was reopened. (3) Links were made only when a room's checks were first created, so promises read later never appeared; untested checks now refresh their link each time the room opens.
+Notes / failures: not run here: Scan Switchboard, label OCR on an appliance, door or plumbing audio, plumbing video, saving a result and the finding it creates. The default total of 4 points is a template guess, not read from the promise.
+
 
 ## About screen
 
@@ -388,6 +421,12 @@ Result:
 
 Notes / failures: simulated noise only. The still limit (0.08 m/s² standard deviation per axis), the 1 s window and the noise figures are UNVERIFIED. Next: log a still phone's raw sensor for a minute on both phones to get the real noise, then compare against a spirit level. Sensor offset and the camera bump are not reduced by averaging; a reading taken twice with the phone turned 180° would cancel them, and is not built.
 
+### GeoMeasure: flip-test calibration maths (2026-12-20, JVM on the dev laptop, Daksh)
+Setup: `ReversalCalibrationTest` simulates a flat phone on a surface tilted 1.2° and 0.7° with a sensor bias of 0.42° and -0.31°, read once and again after a 180° turn about vertical; checks the slope formula against `Level.floorSlopeDeg` on four gravity vectors up to about 10°; and the repeated-readings statistics.
+Result: the bias is recovered to within 0.001° and the corrected tilt to within 0.01°. The per-axis slope equals `floorSlopeDeg` to 1e-9 (a first version using tangents was off by 0.05° at 9° and was replaced). 4 of 4 tests pass.
+Notes / failures: synthetic, so it checks the maths only. Not yet compared with a spirit level or a known-angle board on a phone; no accuracy figure exists for the level.
+
+
 ## VoiceGuide
 
 ### VoiceGuide: JVM tests of the parsers and the summary check (2026-12-17, laptop, Daksh)
@@ -469,6 +508,25 @@ Notes / failures: the noise floor read -inf: every source returned exact zeros b
 Setup: release arm64 build; Home → Device audit → Run audit, phone on a desk; files pulled from `files/audit/` (raw output in `docs/device-audit.md`).
 Result: SoC Samsung s5e8825 (Exynos 1280), 5388 MiB RAM, 8 cores. Back camera LIMITED, max 4080x3060, flash. Accelerometer and gyroscope 498.9 / 499.0 Hz, rotation vector 124.9 Hz. UNPROCESSED audio not supported; VOICE_RECOGNITION gave 83 ms of start-up zeros, then a noise floor of -36.1 dBFS (the room was not quiet). No amplitude control, no haptic primitives or effects. NFC present and on. `BIOMETRIC_STRONG` = SUCCESS, no StrongBox; probe key in the TEE, generation 44.9 ms, sign median 7.2 ms. Surface model 6.84 ms median per tile on the CPU. Thermal none, headroom 0.603, battery 30.2 °C. Whole audit 21.0 s.
 Notes / failures: the release build named the tap classifier "f34", an R8-renamed class name; the audit now writes the model's own name and version. A noise floor taken in a quiet room is still to do. GPU and NPU not attempted.
+
+
+### Tile scan and device audit in airplane mode (2026-12-20, Samsung Galaxy F34 SM-E346B, release build, Daksh)
+Setup: airplane mode on, release arm64 build on the F34, laptop speaker playing short synthetic clicks (2.8 kHz, 4 ms decay) at the phone for the tile scan. The clicks test the pipeline, not tiles, so no accuracy figure comes from them.
+Result: the device audit ran offline in 20,966 ms: 2 built-in microphones (bottom and back) plus a peripheral one, noise floor -41.5 dBFS, `BIOMETRIC_STRONG` = SUCCESS, key in the TEE (no StrongBox), sign median 9.2 ms, crack model 6.72 ms median on the CPU, thermal none, headroom 0.730. Tile scan: microphone VOICE_RECOGNITION at 48 kHz, floor -52 to -56 dBFS, live spectrogram, a tile result about 221 to 231 ms after the last tap.
+Notes / failures: with nobody knocking, sharp sounds in the room (about one a second) passed the knock gate and the screen recorded them as taps, painting tiles as "80% acoustic anomaly". Auto-advance and Retest kept listening, so the next tile filled with room sounds too, and an uncertain tile showed "100%". Fixed: knocks count only for 15 s after the buyer taps a tile, listening stops when a tile has its 3 taps or is retested, a tile without a reference tile can only be uncertain under the uncalibrated rule, and an uncertain tile shows "?" with confidence 0. After the fix, sounds with no tile chosen were ignored with a hint. The knock gate itself still needs tuning on real recordings.
+
+
+### Demo dataset walkthrough for the video, airplane mode (2026-12-20, Samsung Galaxy F34 SM-E346B, release build, Daksh)
+Setup: release arm64 build at the branch head with the built-in demo inspection (sample data), airplane mode on, screen recorded with scrcpy. Sounds came from the demo kit's synthetic WAV clips played from a laptop speaker near the phone. These are pipeline checks on synthetic sounds, not accuracy figures.
+Result:
+- Tile scan, live: a played synthetic hollow knock was measured on the phone at a 466 Hz pitch and a 182 ms ring (the clip's own analysis gives about 469 Hz and 205 ms to fall 20 dB). With the uncalibrated rule the tile came out Uncertain, as it should. A played synthetic solid knock read as 144 Hz and 76 ms, so the laptop speaker does not reproduce that click; it also came out Uncertain.
+- DoorCheck and WaterFlow recorded 4.0 s clips of the played door and water sounds (door peak -29 dB, water average -38 dB).
+- VoiceGuide: the phone's on-device speech recogniser returned an error in airplane mode, so speech was not tested. The typed sentence "Bedroom mein window ke paas crack hai" made the keyword parser ask which bedroom (46 ms) instead of guessing. "Bedroom 1 mein window ke paas crack hai" with the on-device language model (qwen3-0.6b-int4, CPU) gave Crack, Bedroom 1, note "window ke paas" in 42,852 ms, model load included.
+- PromiseCheck: the kit's 3-page sample PDF, picked from Downloads, was read by offline OCR in 4,525 ms (OCR confidence 94%) and gave 30 promises.
+- GeoMeasure: phone flat on a desk read 0.4° (7 mm per metre) before any flip-test calibration.
+- Device audit offline: 21.0 s, key in the TEE, sign median 6.3 ms, crack model 6.87 ms median on the CPU, noise floor -54.6 dBFS.
+- Signing with a fingerprint, Verify (Valid) and the one-character tamper test (Invalid, flatLabel F to G) all worked on the phone.
+Notes / failures: (1) Opening a finished tile to read it re-armed listening, and a room sound then replaced that tile's three saved taps with a new uncertain one; fixed so only a tile with fewer than 3 taps listens. (2) The "Report signed" screen showed the right first half of the report hash and random hex for the second half: the hash reveal stopped when the seal animation ended first. The Verifier showed the true hash. Fixed; after the fix both screens showed the same hash.
 
 ### TapSound live gate on real knocks, iQOO Z10 (2026-12-19, Prakartii)
 

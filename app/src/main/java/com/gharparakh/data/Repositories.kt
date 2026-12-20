@@ -17,6 +17,9 @@ data class InspectionSnapshot(
     val inspection: Inspection,
     val rooms: List<FlatRoom>,
     val findings: List<FindingWithEvidence>,
+    val tileCells: List<TileInspectionCell> = emptyList(),
+    val promiseRequirements: List<PromiseRequirement> = emptyList(),
+    val fixtureChecks: List<FixtureCommissionCheck> = emptyList(),
 )
 
 data class FindingWithEvidence(
@@ -70,6 +73,9 @@ class InspectionRepository(private val db: GharParakhDatabase, private val files
             findings = db.findings().listForInspection(inspectionId).map { f ->
                 FindingWithEvidence(f, db.media().listForFinding(f.id), db.measurements().listForFinding(f.id))
             },
+            tileCells = db.tileCells().listForInspection(inspectionId),
+            promiseRequirements = db.promises().listForInspection(inspectionId),
+            fixtureChecks = db.fixtures().listForInspection(inspectionId),
         )
     }
 
@@ -196,7 +202,8 @@ class FindingRepository(private val db: GharParakhDatabase, private val mediaSto
 
     /**
      * Deletes a finding with its media rows and measurements (foreign keys cascade), then any
-     * evidence file no other finding uses. Throws IllegalStateException if the inspection is signed.
+     * evidence file nothing else uses: no other finding and no tile, PromiseCheck or FixtureCheck
+     * row, which share the same hash-named files. Throws IllegalStateException if the inspection is signed.
      */
     suspend fun delete(findingId: String) {
         val orphans = db.withTransaction {
@@ -204,9 +211,22 @@ class FindingRepository(private val db: GharParakhDatabase, private val mediaSto
             requireDraft(finding.inspectionId)
             val media = db.media().listForFinding(findingId)
             db.findings().delete(finding)
-            media.filter { db.media().countWithPath(it.path) == 0 }
+            media.filter { db.media().countWithPath(it.path) == 0 && db.media().countCheckReferences(it.path) == 0 }
         }
         orphans.forEach { mediaStore.resolve(it).delete() }
+    }
+
+    suspend fun setConfirmed(findingId: String, confirmed: Boolean) {
+        db.withTransaction {
+            val finding = checkNotNull(db.findings().get(findingId)) { "Finding not found" }
+            requireDraft(finding.inspectionId)
+            db.findings().update(
+                finding.copy(
+                    userConfirmed = confirmed,
+                    verificationStatus = if (confirmed) "confirmed" else finding.verificationStatus,
+                ),
+            )
+        }
     }
 
     private suspend fun requireDraft(inspectionId: String) {

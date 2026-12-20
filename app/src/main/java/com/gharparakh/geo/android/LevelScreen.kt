@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.sp
 import com.gharparakh.R
 import com.gharparakh.geo.FlatnessCheck
 import com.gharparakh.geo.Level
+import com.gharparakh.geo.LevelBias
+import com.gharparakh.geo.RepeatedReadings
+import com.gharparakh.geo.ReversalCalibration
 import com.gharparakh.geo.Tilt
 import kotlin.math.abs
 import kotlin.math.min
@@ -66,6 +69,17 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
     // Time of the last tilt save: a double tap within a second and a half saves once.
     var lastTiltSaveMs by remember { mutableLongStateOf(0L) }
     val sensor = remember { LevelSensor(context) { reading = it } }
+    // The phone's own bias from the flip test, kept across visits: it belongs to the phone, not the room.
+    val prefs = remember { context.getSharedPreferences(LEVEL_PREFS, android.content.Context.MODE_PRIVATE) }
+    var bias by remember {
+        mutableStateOf(
+            if (prefs.contains(KEY_BIAS_PITCH)) LevelBias(prefs.getFloat(KEY_BIAS_PITCH, 0f).toDouble(), prefs.getFloat(KEY_BIAS_ROLL, 0f).toDouble()) else null,
+        )
+    }
+    var flipFirst by remember { mutableStateOf<Tilt?>(null) }
+    var flipRejected by remember { mutableStateOf(false) }
+    val repeats = remember { RepeatedReadings() }
+    var repeatCount by remember { mutableIntStateOf(0) }
 
     // Sensors run only while this screen is in the foreground.
     WhileResumed(Unit, start = sensor::start, stop = sensor::stop)
@@ -78,7 +92,14 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
     val bubbleTilt: Tilt? = g?.let { if (wallMode) Level.onWall(it.x, it.y, it.z) else Level.flat(it.x, it.y, it.z) }
     val tilt: Tilt? = v?.let { if (wallMode) Level.onWall(it[0], it[1], it[2]) else Level.flat(it[0], it[1], it[2]) }
     // Wall: how far the wall leans out of plumb. Floor: the full slope, combining both axes.
-    val main: Double? = v?.let { if (wallMode) Level.onWall(it[0], it[1], it[2]).pitchDeg else Level.floorSlopeDeg(it[0], it[1], it[2]) }
+    val rawFlat: Tilt? = v?.let { Level.flat(it[0], it[1], it[2]) }
+    val main: Double? = v?.let {
+        when {
+            wallMode -> Level.onWall(it[0], it[1], it[2]).pitchDeg
+            bias != null -> ReversalCalibration.slopeDeg(ReversalCalibration.correct(rawFlat!!, bias!!))
+            else -> Level.floorSlopeDeg(it[0], it[1], it[2])
+        }
+    }
     val onSurface = main != null && abs(main) <= MAX_ON_SURFACE_DEG
     val canRecord = onSurface && still != null
 
@@ -127,18 +148,86 @@ fun LevelScreen(onSave: (LevelMeasurement) -> Unit = {}, modifier: Modifier = Mo
             }
         } else if (tilt != null && main != null) {
             val t = tilt
+            // Repeated readings of the same spot: lift the phone, put it back, add a reading.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { repeats.add(main); repeatCount = repeats.count },
+                    enabled = canRecord,
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.geo_repeat_add)) }
+                OutlinedButton(onClick = { repeats.clear(); repeatCount = 0 }, Modifier.weight(1f).heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.geo_clear_points))
+                }
+            }
+            val stats = if (repeatCount > 0) repeats.stats() else null
+            stats?.let { st ->
+                Text(stringResource(R.string.geo_repeat_stats, st.mean, st.sd, st.count, st.min, st.max), style = MaterialTheme.typography.bodyMedium)
+            }
             Button(onClick = {
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastTiltSaveMs < 1500) return@Button
                 lastTiltSaveMs = now
-                onSave(LevelMeasurement("tilt", main, Level.mmPerMetre(abs(main)), listOf(t.pitchDeg, t.rollDeg), g?.sensor ?: ""))
+                val value = if (stats != null && stats.count >= 2) stats.mean else main
+                val sensorName = (g?.sensor ?: "") + (if (bias != null) "+flip-calibrated" else "") + (if (stats != null && stats.count >= 2) "+mean-of-${stats.count}" else "")
+                val points = if (stats != null && stats.count >= 2) repeats.all else listOf(t.pitchDeg, t.rollDeg)
+                onSave(LevelMeasurement("tilt", value, Level.mmPerMetre(abs(value)), points, sensorName))
             },
-                enabled = canRecord, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
+                enabled = canRecord || (stats?.count ?: 0) >= 2, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.geo_save)) }
+
+            // Flip test: calibrates this phone's own level error.
+            Text(stringResource(R.string.geo_calib_heading), style = MaterialTheme.typography.titleMedium)
+            val b = bias
+            Text(
+                when {
+                    b != null -> stringResource(R.string.geo_calib_done, b.pitchDeg, b.rollDeg)
+                    flipFirst != null -> stringResource(R.string.geo_calib_step2)
+                    else -> stringResource(R.string.geo_calib_step1)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (flipRejected) Text(stringResource(R.string.geo_calib_rejected), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val raw = rawFlat ?: return@OutlinedButton
+                        val first = flipFirst
+                        if (first == null) {
+                            flipFirst = raw
+                            flipRejected = false
+                        } else {
+                            val found = ReversalCalibration.bias(first, raw)
+                            flipFirst = null
+                            if (ReversalCalibration.plausible(found)) {
+                                bias = found
+                                prefs.edit().putFloat(KEY_BIAS_PITCH, found.pitchDeg.toFloat()).putFloat(KEY_BIAS_ROLL, found.rollDeg.toFloat()).apply()
+                            } else {
+                                flipRejected = true
+                            }
+                        }
+                    },
+                    enabled = canRecord,
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                ) { Text(stringResource(if (flipFirst == null) R.string.geo_calib_record1 else R.string.geo_calib_record2)) }
+                if (b != null || flipFirst != null) {
+                    OutlinedButton(
+                        onClick = {
+                            bias = null
+                            flipFirst = null
+                            prefs.edit().remove(KEY_BIAS_PITCH).remove(KEY_BIAS_ROLL).apply()
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.geo_calib_clear)) }
+                }
+            }
         }
         g?.let { Text(stringResource(R.string.geo_sensor_info, it.sensor, it.rateHz), style = MaterialTheme.typography.bodySmall) }
         Text(stringResource(R.string.geo_level_limits), style = MaterialTheme.typography.bodySmall)
     }
 }
+
+private const val LEVEL_PREFS = "geo_level"
+private const val KEY_BIAS_PITCH = "bias_pitch_deg"
+private const val KEY_BIAS_ROLL = "bias_roll_deg"
 
 /** Beyond this the phone is not lying on the wall or floor being measured. */
 private const val MAX_ON_SURFACE_DEG = 10.0

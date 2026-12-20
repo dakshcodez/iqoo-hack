@@ -119,6 +119,7 @@ private fun AuditSectionId.titleRes(): Int = when (this) {
     AuditSectionId.AUDIO -> R.string.audit_section_audio
     AuditSectionId.HAPTICS -> R.string.audit_section_haptics
     AuditSectionId.NFC -> R.string.audit_section_nfc
+    AuditSectionId.CONNECTIVITY -> R.string.audit_section_connectivity
     AuditSectionId.KEYSTORE -> R.string.audit_section_keystore
     AuditSectionId.ML -> R.string.audit_section_ml
     AuditSectionId.THERMAL -> R.string.audit_section_thermal

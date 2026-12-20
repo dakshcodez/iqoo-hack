@@ -11,6 +11,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.gharparakh.fixture.android.FixtureCheckScreen
+import com.gharparakh.promise.android.PromiseCheckScreen
 import com.gharparakh.audit.AuditScreen
 import com.gharparakh.geo.MeasureScreen
 import com.gharparakh.inspect.FindingScreen
@@ -49,6 +51,8 @@ private const val CHOSEN_ROOM_KEY = "chosenRoomId"
 /** Final-round 3D room capture (preview, behind [Room3dFeature]). */
 @Serializable data class Room3dRoute(val inspectionId: String, val roomId: String)
 @Serializable data class PhotoRoomRoute(val inspectionId: String, val roomId: String)
+@Serializable data class PromiseCheckRoute(val inspectionId: String)
+@Serializable data class FixtureCheckRoute(val inspectionId: String, val roomId: String)
 @Serializable data class FindingRoute(val inspectionId: String, val findingId: String)
 /** [placeFindingId]: open to place that finding's pin; null to view the plan. */
 @Serializable data class FloorPlanRoute(val inspectionId: String, val placeFindingId: String? = null)
@@ -82,6 +86,10 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onVerify = { nav.navigate(VerifierRoute()) },
                 onAudit = { nav.navigate(AuditRoute) },
                 onAbout = { nav.navigate(AboutRoute) },
+                onTileScan = { id, room -> nav.navigate(TapRoute(id, room)) },
+                onPromiseCheck = { id -> nav.navigate(PromiseCheckRoute(id)) },
+                onFixtureCheck = { id, room -> nav.navigate(FixtureCheckRoute(id, room)) },
+                onReport = { id -> nav.navigate(ReviewRoute(id)) },
             )
         }
         composable<NewInspectionRoute> {
@@ -107,6 +115,8 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
                 onVoice = { roomId -> nav.navigate(VoiceRoute(inspectionId, roomId)) },
                 onLiveScan = { roomId -> nav.navigate(LiveScanRoute(inspectionId, roomId)) },
                 onPhotoRoom = { roomId -> nav.navigate(PhotoRoomRoute(inspectionId, roomId)) },
+                onPromiseCheck = { nav.navigate(PromiseCheckRoute(inspectionId)) },
+                onFixtureCheck = { roomId -> nav.navigate(FixtureCheckRoute(inspectionId, roomId)) },
                 onOpenFinding = { findingId -> nav.navigate(FindingRoute(inspectionId, findingId)) },
                 onFloorPlan = { nav.navigate(FloorPlanRoute(inspectionId)) },
                 onFinish = { nav.navigate(ReviewRoute(inspectionId)) },
@@ -136,6 +146,10 @@ fun AppNavHost(incomingReport: MutableStateFlow<Uri?>) {
             e.toRoute<Room3dRoute>().let { r ->
                 Room3dScreen(r.inspectionId, r.roomId, back, onOpenFinding = { id -> nav.navigate(FindingRoute(r.inspectionId, id)) })
             }
+        }
+        composable<PromiseCheckRoute> { e -> PromiseCheckScreen(e.toRoute<PromiseCheckRoute>().inspectionId, back) }
+        composable<FixtureCheckRoute> { e ->
+            e.toRoute<FixtureCheckRoute>().let { FixtureCheckScreen(it.inspectionId, initialRoomId = it.roomId, onBack = back) }
         }
         composable<PhotoRoomRoute> { e -> e.toRoute<PhotoRoomRoute>().let { PhotoRoomScreen(it.inspectionId, it.roomId, back) } }
         composable<FindingRoute> { e ->

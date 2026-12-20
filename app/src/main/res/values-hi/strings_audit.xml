@@ -21,6 +21,7 @@
     <string name="audit_section_audio">ऑडियो</string>
     <string name="audit_section_haptics">वाइब्रेशन</string>
     <string name="audit_section_nfc">NFC</string>
+    <string name="audit_section_connectivity">कनेक्टिविटी और लोकेशन</string>
     <string name="audit_section_keystore">फ़िंगरप्रिंट और कीस्टोर</string>
     <string name="audit_section_ml">फ़ोन पर AI</string>
     <string name="audit_section_thermal">तापमान</string>

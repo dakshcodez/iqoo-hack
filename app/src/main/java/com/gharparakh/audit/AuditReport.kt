@@ -13,6 +13,7 @@ enum class AuditSectionId(val id: String, val title: String) {
     AUDIO("audio", "Audio"),
     HAPTICS("haptics", "Haptics"),
     NFC("nfc", "NFC"),
+    CONNECTIVITY("connectivity", "Connectivity and location"),
     KEYSTORE("keystore", "Biometric and Keystore"),
     ML("ml", "ML"),
     THERMAL("thermal", "Thermal"),

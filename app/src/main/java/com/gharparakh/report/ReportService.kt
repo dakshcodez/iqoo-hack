@@ -74,7 +74,7 @@ class ReportService(
             onStep(SignStep.BUILDING)
             val zone = ZoneId.systemDefault()
             val endedAt = System.currentTimeMillis()
-            val snapshot = withContext(Dispatchers.IO) { inspections.snapshot(inspectionId) }
+            val snapshot = withContext(Dispatchers.IO) { inspections.snapshot(inspectionId)?.let(::withExistingCheckEvidence) }
                 ?: return SignOutcome.Failed("Inspection not found")
             if (snapshot.inspection.status != InspectionStatus.DRAFT) return SignOutcome.Failed("Inspection is already signed")
             // Room shapes from the Final-round 3D capture. With the feature off (Round 2 release),
@@ -158,13 +158,50 @@ class ReportService(
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(zone).format(java.time.Instant.ofEpochMilli(signedAt))
         val target = File(reportsDir, "GharParakh-$stamp-${inspectionId.take(4)}.${BundleLayout.EXTENSION}")
         val temp = File(reportsDir, target.name + ".tmp")
-        val media = snapshot.findings.flatMap { it.media }.map { m ->
+        // Finding evidence plus tile, PromiseCheck and FixtureCheck evidence, each file once: the
+        // same photo can back a finding and a check, and a duplicate entry fails verification.
+        val findingMedia = snapshot.findings.flatMap { it.media }.map { m ->
             BundleMediaSource(ReportBuilder.mediaEntryName(m.path)) { mediaStore.resolve(m).inputStream() }
         }
+        val checkMedia = (
+            snapshot.tileCells.map { it.audioPath } +
+                snapshot.promiseRequirements.flatMap { listOf(it.docMediaPath, it.verifyMediaPath) } +
+                snapshot.fixtureChecks.flatMap { listOf(it.photoPath, it.audioPath) }
+            ).filterNotNull().filter { it.isNotBlank() }.map { path ->
+            BundleMediaSource(ReportBuilder.mediaEntryName(path)) { java.io.File(context.filesDir, path).inputStream() }
+        }
+        val media = (findingMedia + checkMedia).distinctBy { it.entryName }
         val signatureBytes = ReportJsonFormat.encodeToString(SignatureJson.serializer(), signature).toByteArray()
         temp.outputStream().buffered().use { BundleWriter.write(it, reportBytes, signatureBytes, media) }
         check(temp.renameTo(target)) { "Could not save the report file" }
         return target
+    }
+
+    /**
+     * Drops check evidence paths whose file is gone (for example a photo removed with a deleted
+     * finding), so the report never lists a file the bundle cannot carry.
+     */
+    private fun withExistingCheckEvidence(s: com.gharparakh.data.InspectionSnapshot): com.gharparakh.data.InspectionSnapshot {
+        fun ok(path: String?) = !path.isNullOrBlank() && java.io.File(context.filesDir, path).isFile
+        return s.copy(
+            tileCells = s.tileCells.map { if (ok(it.audioPath)) it else it.copy(audioPath = null, audioSha256 = null) },
+            promiseRequirements = s.promiseRequirements.map {
+                it.copy(
+                    docMediaPath = it.docMediaPath.takeIf(::ok),
+                    docMediaSha256 = it.docMediaSha256.takeIf { _ -> ok(it.docMediaPath) },
+                    verifyMediaPath = it.verifyMediaPath.takeIf(::ok),
+                    verifyMediaSha256 = it.verifyMediaSha256.takeIf { _ -> ok(it.verifyMediaPath) },
+                )
+            },
+            fixtureChecks = s.fixtureChecks.map {
+                it.copy(
+                    photoPath = it.photoPath.takeIf(::ok),
+                    photoSha256 = it.photoSha256.takeIf { _ -> ok(it.photoPath) },
+                    audioPath = it.audioPath.takeIf(::ok),
+                    audioSha256 = it.audioSha256.takeIf { _ -> ok(it.audioPath) },
+                )
+            },
+        )
     }
 
     /** The honest-limits sentence, in the report's language rather than the phone's. */

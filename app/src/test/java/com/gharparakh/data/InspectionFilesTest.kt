@@ -9,7 +9,7 @@ import java.io.File
 class InspectionFilesTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun names(root: File, files: List<File>) = files.map { it.relativeTo(root.canonicalFile).path }.toSet()
+    private fun names(root: File, files: List<File>) = files.map { it.relativeTo(root.canonicalFile).invariantSeparatorsPath }.toSet()
 
     @Test
     fun anInspectionsFolderAndEachBundleWithItsPdfAreDeleted() {

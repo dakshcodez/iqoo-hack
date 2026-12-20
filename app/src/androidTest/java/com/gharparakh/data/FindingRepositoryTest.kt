@@ -135,4 +135,23 @@ class FindingRepositoryTest {
         assertEquals(f.copy(), after.finding)
         assertTrue(media.resolve(photo).exists())
     }
+
+    @Test
+    fun deletingAFindingKeepsAFileAFixtureCheckStillUses() = runTest {
+        val (inspectionId, roomId) = newInspection()
+        val f = finding(inspectionId, roomId)
+        val photo = media.save(inspectionId, f.id, MediaKind.PHOTO, "jpg", "nameplate".toByteArray())
+        findings.add(f, listOf(photo))
+        FixtureRepository(db).save(
+            FixtureCommissionCheck(
+                id = "x1", inspectionId = inspectionId, roomId = roomId, category = "APPLIANCE", fixtureName = "Chimney",
+                photoPath = photo.path, photoSha256 = photo.sha256,
+            ),
+        )
+
+        findings.delete(f.id)
+
+        assertTrue(media.resolve(photo).exists())
+        assertEquals(1, db.media().countCheckReferences(photo.path))
+    }
 }

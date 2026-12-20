@@ -13,9 +13,22 @@ class TapFeaturesTest {
     @Test
     fun vectorHasTheContractLength() {
         val f = extractor.extract(window(1000.0, 10.0))
-        assertEquals(46, TapFeatures.NAMES.size)
+        assertEquals(48, TapFeatures.NAMES.size)
         assertEquals(TapFeatures.NAMES.size, f.values.size)
         assertTrue(f.values.all { it.isFinite() })
+        assertTrue(f.bandwidthHz >= 0.0)
+        assertTrue(f.flatnessDb <= 0.1)
+    }
+
+    @Test
+    fun narrowRingingToneHasSmallerBandwidthAndLowerFlatnessThanBroadbandImpact() {
+        val tonal = extractor.extract(window(900.0, 50.0))
+        val broad = FloatArray(sr / 5) { idx ->
+            val env = kotlin.math.exp(-idx / (sr * 0.004))
+            ((kotlin.math.sin(0.31 * idx) + kotlin.math.sin(1.13 * idx) + kotlin.math.sin(2.47 * idx) + kotlin.math.sin(3.89 * idx)) * 0.2 * env).toFloat()
+        }.let(extractor::extract)
+        assertTrue("tonal bw=${tonal.bandwidthHz} broad bw=${broad.bandwidthHz}", tonal.bandwidthHz < broad.bandwidthHz)
+        assertTrue("tonal flat=${tonal.flatnessDb} broad flat=${broad.flatnessDb}", tonal.flatnessDb < broad.flatnessDb)
     }
 
     @Test

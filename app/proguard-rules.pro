@@ -14,3 +14,6 @@
 # LiteRtException(int, String), TensorBufferRequirements and TensorType through JNI; R8 removed
 # those constructors, so a GPU failure could not be thrown back to Kotlin for the CPU fallback.
 -keep class com.google.ai.edge.litert.** { *; }
+
+# Tesseract4Android JNI bridge looks up TessBaseAPI native callbacks and fields by name.
+-keep class com.googlecode.tesseract.android.** { *; }

@@ -67,8 +67,102 @@ object ReportBuilder {
                 .mapNotNull { (f) -> f.modelName?.let { ReportModel(it, f.modelVersion ?: "") } }
                 .distinct(),
             disclaimer = disclaimer,
+            tileMaps = tileMaps(snapshot, roomCodes),
+            promiseChecks = snapshot.promiseRequirements
+                .sortedWith(compareBy({ it.roomName }, { it.itemName }))
+                .map { p ->
+                    ReportPromiseCheck(
+                        room = p.roomId?.let { roomCodes[it] } ?: p.roomName,
+                        item = p.itemName,
+                        expectedQuantity = p.expectedQuantity,
+                        expectedBrand = p.expectedBrand,
+                        expectedMaterial = p.expectedMaterial,
+                        expectedDimension = p.expectedDimension,
+                        expectedFinish = p.expectedFinish,
+                        installRequirement = p.installRequirement,
+                        observedQuantity = p.observedQuantity,
+                        observedBrand = p.observedBrand,
+                        observedCondition = p.observedCondition,
+                        status = p.status.lowercase(),
+                        excerpt = p.rawExcerpt,
+                        sourceDocument = p.sourceDocument,
+                        findingId = p.findingId,
+                        media = listOfNotNull(
+                            evidence(p.docMediaPath, p.docMediaSha256),
+                            evidence(p.verifyMediaPath, p.verifyMediaSha256),
+                        ),
+                    )
+                }
+                .ifEmpty { null },
+            fixtureChecks = snapshot.fixtureChecks
+                .sortedWith(compareBy({ roomCodes[it.roomId] }, { it.category }, { it.fixtureName }))
+                .map { c ->
+                    ReportFixtureCheck(
+                        room = roomCodes[c.roomId] ?: "?",
+                        category = c.category.lowercase(),
+                        fixture = c.fixtureName,
+                        status = c.status.lowercase(),
+                        totalPoints = c.totalPoints,
+                        workingPoints = c.workingPoints,
+                        brand = c.brand,
+                        modelNumber = c.modelNumber,
+                        serialNumber = c.serialNumber,
+                        promisedSpec = c.promisedSpec,
+                        userConfirmed = c.userConfirmed,
+                        notes = c.notes,
+                        findingId = c.findingId,
+                        media = listOfNotNull(evidence(c.photoPath, c.photoSha256), evidence(c.audioPath, c.audioSha256)),
+                    )
+                }
+                .ifEmpty { null },
         )
     }
+
+    /** One tile map per room that has at least one tested tile; untested tiles are listed too. */
+    private fun tileMaps(snapshot: InspectionSnapshot, roomCodes: Map<String, String>): List<ReportTileMap>? =
+        snapshot.tileCells
+            .groupBy { it.roomId }
+            .filterValues { cells -> cells.any { it.sampleCount > 0 } }
+            .entries
+            .sortedBy { roomCodes[it.key] }
+            .map { (roomId, cells) ->
+                ReportTileMap(
+                    room = roomCodes[roomId] ?: "?",
+                    rows = cells.maxOf { it.gridRows },
+                    cols = cells.maxOf { it.gridCols },
+                    method = if (cells.any { it.isBaseline }) "baseline-comparison" else "tap-classifier-only",
+                    tiles = cells.sortedWith(compareBy({ it.rowIndex }, { it.colIndex })).map { t ->
+                        ReportTile(
+                            number = t.tileNumber,
+                            row = t.rowIndex,
+                            col = t.colIndex,
+                            verdict = t.verdict.lowercase(),
+                            baseline = t.isBaseline,
+                            anomalyScore = round2(t.anomalyScore),
+                            confidence = round2(t.confidence),
+                            samples = t.sampleCount,
+                            tileType = t.tileType.takeIf { t.sampleCount > 0 },
+                            findingId = t.findingId,
+                            audio = evidence(t.audioPath, t.audioSha256),
+                        )
+                    },
+                )
+            }
+            .ifEmpty { null }
+
+    /** A stored evidence file as a report entry, or null when the path or its hash is missing. */
+    private fun evidence(path: String?, sha256: String?): ReportMedia? {
+        if (path.isNullOrBlank() || sha256.isNullOrBlank()) return null
+        val kind = when (path.substringAfterLast('.', "").lowercase()) {
+            "wav", "m4a", "ogg", "mp3" -> "audio"
+            "pdf" -> "document"
+            "mp4", "webm" -> "video"
+            else -> "photo"
+        }
+        return ReportMedia(kind, mediaEntryName(path), sha256.lowercase())
+    }
+
+    private fun round2(v: Double): Double = Math.round(v * 100) / 100.0
 
     fun encode(report: ReportJson): ByteArray = ReportJsonFormat.encodeToString(ReportJson.serializer(), report).toByteArray()
 

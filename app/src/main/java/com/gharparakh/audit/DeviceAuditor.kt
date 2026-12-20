@@ -11,6 +11,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -33,6 +34,7 @@ import androidx.biometric.BiometricManager
 import com.gharparakh.BuildConfig
 import com.gharparakh.ml.Backend
 import com.gharparakh.ml.ModelRegistry
+import com.gharparakh.promise.android.OfflineOcrEngine
 import com.gharparakh.tap.android.TapModelStore
 import com.gharparakh.telemetry.LOG_TAG
 import com.gharparakh.telemetry.Telemetry
@@ -84,6 +86,7 @@ class DeviceAuditor(
                     AuditSectionId.AUDIO -> withContext(Dispatchers.IO) { audio(items, micAllowed) }
                     AuditSectionId.HAPTICS -> haptics(items)
                     AuditSectionId.NFC -> nfc(items)
+                    AuditSectionId.CONNECTIVITY -> connectivity(items)
                     AuditSectionId.KEYSTORE -> withContext(Dispatchers.IO) { keystore(items) }
                     AuditSectionId.ML -> withContext(Dispatchers.Default) { ml(items) }
                     AuditSectionId.THERMAL -> thermal(items, batteryAtStart)
@@ -262,6 +265,7 @@ class DeviceAuditor(
         val rates = CAPTURE_RATES.filter {
             AudioRecord.getMinBufferSize(it, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) > 0
         }
+        audioDevices(items, am)
         items += AuditItem("capture rates accepted", rates.joinToString { "$it" }, "mono 16-bit, by getMinBufferSize; not recorded at each")
         if (!micAllowed) {
             items += AuditItem("noise floor", "n/a", "microphone permission not granted")
@@ -363,6 +367,68 @@ class DeviceAuditor(
     }
 
     // --- NFC ------------------------------------------------------------------------------------
+
+    /**
+     * Built-in microphones and speakers as the system lists them, for the dual-microphone and stereo
+     * speaker claims. Listing a device is not a measurement of it; positions are what the vendor reports.
+     */
+    private fun audioDevices(items: MutableList<AuditItem>, am: AudioManager) {
+        val inputs = am.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+        items += AuditItem("built-in mic devices", inputs.size.toString(), "AudioDeviceInfo TYPE_BUILTIN_MIC; one device can hold several capsules")
+        inputs.forEach { d ->
+            items += AuditItem(
+                "mic ${d.id} (${d.address.ifBlank { "-" }})",
+                "channels ${d.channelCounts.joinToString().ifEmpty { "any" }}",
+                "rates ${d.sampleRates.joinToString().ifEmpty { "any" }}",
+            )
+        }
+        runCatching { am.microphones }.onSuccess { mics ->
+            items += AuditItem("microphones (MicrophoneInfo)", mics.size.toString(), "AudioManager.getMicrophones")
+            mics.forEach { m ->
+                val pos = m.position
+                val location = when (m.location) {
+                    android.media.MicrophoneInfo.LOCATION_MAINBODY -> "main body"
+                    android.media.MicrophoneInfo.LOCATION_MAINBODY_MOVABLE -> "movable"
+                    android.media.MicrophoneInfo.LOCATION_PERIPHERAL -> "peripheral"
+                    else -> "unknown"
+                }
+                items += AuditItem(
+                    "mic ${m.id}",
+                    "$location, ${m.description}",
+                    if (pos == android.media.MicrophoneInfo.POSITION_UNKNOWN) "position not reported"
+                    else "position x=${AuditFormat.num(pos.x.toDouble(), 3)} y=${AuditFormat.num(pos.y.toDouble(), 3)} z=${AuditFormat.num(pos.z.toDouble(), 3)} m",
+                )
+            }
+        }.onFailure { items += AuditItem("microphones (MicrophoneInfo)", "unreadable", it.message) }
+        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val speakers = outputs.filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE }
+        items += AuditItem(
+            "built-in speaker outputs",
+            speakers.size.toString(),
+            "channels ${speakers.flatMap { it.channelCounts.toList() }.distinct().joinToString().ifEmpty { "any" }}; stereo playback is not proof of two drivers",
+        )
+        items += AuditItem("earpiece", outputs.any { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }.toString())
+    }
+
+    // --- Connectivity ---------------------------------------------------------------------------
+
+    /** Feature flags only. The inspection flow uses none of these radios; this is for the Final audit. */
+    private fun connectivity(items: MutableList<AuditItem>) {
+        val pm = context.packageManager
+        listOf(
+            PackageManager.FEATURE_WIFI to "Wi-Fi",
+            PackageManager.FEATURE_WIFI_DIRECT to "Wi-Fi Direct",
+            PackageManager.FEATURE_WIFI_AWARE to "Wi-Fi Aware",
+            PackageManager.FEATURE_BLUETOOTH to "Bluetooth",
+            PackageManager.FEATURE_BLUETOOTH_LE to "Bluetooth LE",
+            PackageManager.FEATURE_LOCATION_GPS to "GPS",
+            PackageManager.FEATURE_SENSOR_COMPASS to "compass",
+            PackageManager.FEATURE_SENSOR_GYROSCOPE to "gyroscope",
+            PackageManager.FEATURE_CAMERA_AR to "camera AR",
+            "android.hardware.uwb" to "UWB",
+            PackageManager.FEATURE_NFC_HOST_CARD_EMULATION to "NFC card emulation",
+        ).forEach { (feature, name) -> items += AuditItem(name, pm.hasSystemFeature(feature).toString(), feature) }
+    }
 
     private fun nfc(items: MutableList<AuditItem>) {
         val feature = context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)
@@ -469,6 +535,12 @@ class DeviceAuditor(
         val tap = TapModelStore.load(context)
         // The model's own name and version: a class name is renamed by R8 in release builds.
         items += AuditItem("tap classifier", "${tap.modelName} ${tap.modelVersion}", "text model, not LiteRT; not timed")
+        val ocr = runCatching { context.assets.openFd(OfflineOcrEngine.TRAINEDDATA_ASSET).use { it.length } }.getOrNull()
+        items += AuditItem(
+            "OCR engine",
+            if (ocr != null) "Tesseract (tessdata_fast eng), ${ocr / 1024} KiB" else "traineddata missing",
+            "CPU; loaded only while PromiseCheck or FixtureCheck reads text; not timed here",
+        )
         items += AuditItem("crack model requested backend", Backend.CPU.name)
         val clf = CrackClassifier.load(models, Backend.CPU)
         if (clf == null) {

@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.outlined.ElectricalServices
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
@@ -335,6 +338,59 @@ private fun ResultContent(state: VerifierUiState, result: VerificationResult, vm
                 trailing = { f.confidence?.let { ConfidenceChip(it, isDefect = true) } },
             )
         }
+        // Commissioning sections signed into the same report.json (GharParakh 2.0).
+        val tiles = report.tileMaps.orEmpty().flatMap { it.tiles }.filter { it.samples > 0 }
+        val promises = report.promiseChecks.orEmpty()
+        val fixtures = report.fixtureChecks.orEmpty()
+        if (tiles.isNotEmpty() || promises.isNotEmpty() || fixtures.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.verify_checks_heading))
+            val colors = MaterialTheme.colorScheme
+            if (tiles.isNotEmpty()) {
+                ListRowCard(
+                    title = stringResource(R.string.verify_checks_tiles, tiles.size),
+                    subtitle = stringResource(
+                        R.string.verify_checks_tiles_detail,
+                        tiles.count { it.verdict == "acoustic_anomaly" },
+                        tiles.count { it.verdict == "uncertain" },
+                    ),
+                    icon = Icons.Outlined.GridView,
+                    accent = colors.onSecondaryContainer,
+                    accentContainer = colors.secondaryContainer,
+                    onClick = null,
+                )
+            }
+            if (promises.isNotEmpty()) {
+                ListRowCard(
+                    title = stringResource(R.string.verify_checks_promises, promises.size),
+                    subtitle = stringResource(
+                        R.string.pdf_promise_summary,
+                        promises.count { it.status == "matched" },
+                        promises.count { it.status == "possible_mismatch" },
+                        promises.count { it.status == "missing" },
+                        promises.count { it.status == "requires_manual_verification" },
+                    ),
+                    icon = Icons.AutoMirrored.Outlined.FactCheck,
+                    accent = colors.onPrimaryContainer,
+                    accentContainer = colors.primaryContainer,
+                    onClick = null,
+                )
+            }
+            if (fixtures.isNotEmpty()) {
+                ListRowCard(
+                    title = stringResource(R.string.verify_checks_fixtures, fixtures.size),
+                    subtitle = stringResource(
+                        R.string.verify_checks_fixtures_detail,
+                        fixtures.count { it.status == "working" },
+                        fixtures.count { it.status in setOf("not_working", "intermittent", "damaged") },
+                    ),
+                    icon = Icons.Outlined.ElectricalServices,
+                    accent = colors.onTertiaryContainer,
+                    accentContainer = colors.tertiaryContainer,
+                    onClick = null,
+                )
+            }
+        }
+
         // Room sizes from the Final-round 3D capture, worded as estimates exactly as in the PDF.
         report.rooms.forEach { room ->
             val g = room.roomGeometry ?: return@forEach

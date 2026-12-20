@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-VERSION = "tapfeat-v3"
+VERSION = "tapfeat-v4"
 BAND_COUNT = 8
 MFCC_COUNT = 13
 EARLY_MS = 50.0
@@ -30,13 +30,13 @@ NAMES = (
     + [f"band{i}" for i in range(BAND_COUNT)]
     + [f"mfcc{i}" for i in range(MFCC_COUNT)]
     + [f"dmfcc{i}" for i in range(MFCC_COUNT)]
-    + ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
+    + ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct", "bandwidth_hz", "flatness_db"]
 )
-V3_ADDED = ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct"]
+V3_ADDED = ["attack_low_db", "attack_centroid_hz", "peak_q", "centroid_shift_oct", "bandwidth_hz", "flatness_db"]
 # The few cues the tap-test literature ties to debonding (DECISIONS.md, 2026-12-18). train.py fits
 # a small model on these alone, which needs far fewer spots than one on all features.
 PHYSICS_FEATURES = ["decay_ms", "dominant_hz", "peak_q", "attack_low_db", "attack_centroid_hz",
-                    "centroid_shift_oct"]
+                    "centroid_shift_oct", "bandwidth_hz", "flatness_db"]
 ATTACK_MS = 20.0
 LOW_HZ = 1000.0
 
@@ -219,4 +219,20 @@ def extract(post_onset: np.ndarray, sr: int) -> np.ndarray:
     ce = _centroid(*_spectrum(early, sr))
     cl = _centroid(*_spectrum(late, sr)) if late.size else ce
     v[i + 3] = float(np.log2((cl + 1.0) / (ce + 1.0)))
+
+    mag_sum = float(np.sum(mag))
+    if mag_sum > 0.0:
+        df = freqs - v[4]
+        v[i + 4] = float(np.sqrt(np.sum(mag * df * df) / mag_sum))
+    else:
+        v[i + 4] = 0.0
+
+    flat_mask = (freqs >= DOMINANT_MIN_HZ) & (freqs < hi_edge)
+    flat_p = p[flat_mask] + EPS
+    if flat_p.size > 0 and float(np.mean(flat_p)) > 0.0:
+        log_geom = float(np.mean(np.log(flat_p)))
+        arith = float(np.mean(flat_p))
+        v[i + 5] = float(10.0 * (log_geom / np.log(10.0) - np.log10(arith)))
+    else:
+        v[i + 5] = 0.0
     return v

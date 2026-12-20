@@ -115,9 +115,29 @@ class RoomTagScanViewModel(inspectionId: String, private val inspections: Inspec
     /** Called for every frame that saw a code. */
     fun onRead(read: QrRead) {
         val payload = read.payload
-        if (payload != null) onPayload(payload)
+        if (payload != null) onPayload(payload, TagSource.QR)
         else if (read.offCentreTag && state.value.chosenRoomId == null && state.value.status !is ScanStatus.Found) {
             status.value = ScanStatus.OffCentre
+        }
+    }
+
+    /** Immediate single-touch NFC read (NFC NDEF payloads carry hardware CRC, no camera frame debounce needed). */
+    fun onNfcPayload(payload: String) {
+        val s = state.value
+        val flatId = s.flatId ?: return
+        if (s.chosenRoomId != null || s.status is ScanStatus.Found) return
+        when (val match = RoomTagResolver.resolve(payload, flatId, s.rooms)) {
+            is TagMatch.Room -> {
+                status.value = ScanStatus.Found(match.room.name)
+                viewModelScope.launch {
+                    inspections.markRoomTagged(match.room, TagSource.NFC)
+                    delay(650)
+                    chosen.value = match.room.id
+                }
+            }
+            is TagMatch.OtherFlat -> status.value = ScanStatus.OtherFlat(match.flatId)
+            is TagMatch.UnknownRoom -> status.value = ScanStatus.UnknownRoom(match.roomCode)
+            TagMatch.NotATag -> status.value = ScanStatus.NotATag
         }
     }
 
@@ -126,7 +146,7 @@ class RoomTagScanViewModel(inspectionId: String, private val inspections: Inspec
      * holding it in view does not repeat the result. Other QR codes only show "not a room tag"
      * and do not break a tag's run.
      */
-    fun onPayload(payload: String) {
+    fun onPayload(payload: String, source: TagSource = TagSource.QR) {
         val s = state.value
         val flatId = s.flatId ?: return
         if (s.chosenRoomId != null || s.status is ScanStatus.Found) return
@@ -140,7 +160,7 @@ class RoomTagScanViewModel(inspectionId: String, private val inspections: Inspec
             is TagMatch.Room -> {
                 status.value = ScanStatus.Found(match.room.name)
                 viewModelScope.launch {
-                    inspections.markRoomTagged(match.room, TagSource.QR)
+                    inspections.markRoomTagged(match.room, source)
                     delay(700) // Long enough to read the room name before going back.
                     chosen.value = match.room.id
                 }
@@ -173,6 +193,36 @@ fun RoomTagScanScreen(
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     var torch by rememberSaveable { mutableStateOf(false) }
+    val nfcAvailability = remember(context) { NfcRoomTagHardware.availability(context) }
+    var pendingNfcWriteRoomCode by remember { mutableStateOf<String?>(null) }
+    var nfcWriteFeedback by remember { mutableStateOf<String?>(null) }
+
+    // Activate foreground NFC reader mode on NFC-capable phones (Galaxy F34, iQOO 16) while preserving QR
+    val activity = context as? android.app.Activity
+    androidx.compose.runtime.DisposableEffect(activity, nfcAvailability, state.flatId) {
+        val handle = if (activity != null && nfcAvailability == NfcAvailability.AVAILABLE_ENABLED) {
+            NfcRoomTagHardware.enableReader(
+                activity = activity,
+                pendingWritePayload = {
+                    val code = pendingNfcWriteRoomCode
+                    val fid = state.flatId
+                    if (code != null && fid != null) TagCodec.encode(RoomTag(fid, code)) else null
+                },
+                onPayloadRead = { payload ->
+                    activity.runOnUiThread { vm.onNfcPayload(payload) }
+                },
+                onWriteResult = { ok, msg ->
+                    activity.runOnUiThread {
+                        if (ok) pendingNfcWriteRoomCode = null
+                        nfcWriteFeedback = msg
+                    }
+                },
+            )
+        } else {
+            null
+        }
+        onDispose { handle?.close() }
+    }
 
     LaunchedEffect(Unit) { if (!cameraGranted) permission.launch(Manifest.permission.CAMERA) }
     LaunchedEffect(state.status) {
@@ -230,18 +280,39 @@ fun RoomTagScanScreen(
 
             StatusCard(state.status)
 
+            // NFC Hardware Readiness & Writer Status (prepared for iQOO 16, QR fallback preserved)
+            val nfcBanner = when (nfcAvailability) {
+                NfcAvailability.AVAILABLE_ENABLED ->
+                    pendingNfcWriteRoomCode?.let { stringResource(R.string.nfc_banner_writing, it) }
+                        ?: stringResource(R.string.nfc_banner_active)
+                NfcAvailability.AVAILABLE_DISABLED -> stringResource(R.string.nfc_banner_disabled)
+                NfcAvailability.NOT_SUPPORTED -> stringResource(R.string.nfc_banner_unsupported)
+            }
+            Text(nfcBanner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            nfcWriteFeedback?.let { msg ->
+                Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+
             SectionHeader(stringResource(R.string.scan_pick_manual))
             val colors = MaterialTheme.colorScheme
             state.rooms.forEach { room ->
                 ListRowCard(
                     title = room.name,
-                    subtitle = room.code,
+                    subtitle = when (room.tagSource) {
+                        TagSource.NFC -> stringResource(R.string.nfc_room_confirmed_nfc, room.code)
+                        TagSource.QR -> stringResource(R.string.nfc_room_confirmed_qr, room.code)
+                        else -> room.code
+                    },
                     icon = roomIcon(room.code),
                     accent = colors.onPrimaryContainer,
                     accentContainer = colors.primaryContainer,
                     onClick = { vm.pick(room) },
+                    onLongClick = if (nfcAvailability == NfcAvailability.AVAILABLE_ENABLED) {
+                        { pendingNfcWriteRoomCode = room.code; nfcWriteFeedback = null }
+                    } else null,
+                    onLongClickLabel = stringResource(R.string.nfc_program_sticker),
                     trailing = {
-                        if (room.tagSource == TagSource.QR) {
+                        if (room.tagSource == TagSource.QR || room.tagSource == TagSource.NFC) {
                             Icon(Icons.Outlined.QrCode2, stringResource(R.string.room_tagged_qr), tint = colors.primary)
                         }
                     },

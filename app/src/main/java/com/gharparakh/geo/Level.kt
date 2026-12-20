@@ -196,3 +196,61 @@ class FlatnessCheck {
         )
     }
 }
+
+/** A phone's own level error: what it reads on a truly level surface, in degrees per axis. */
+data class LevelBias(val pitchDeg: Double, val rollDeg: Double)
+
+/**
+ * The reversal (flip) test a spirit level is checked with. Read the phone flat on a spot, turn it
+ * 180° about the vertical on the same spot, read again. The surface's real tilt changes sign
+ * between the two readings and the sensor's bias does not, so half their sum is the bias and half
+ * their difference is the real tilt. Needs no reference surface: any steady spot works.
+ */
+object ReversalCalibration {
+    fun bias(first: Tilt, reversed: Tilt): LevelBias =
+        LevelBias((first.pitchDeg + reversed.pitchDeg) / 2.0, (first.rollDeg + reversed.rollDeg) / 2.0)
+
+    fun correct(t: Tilt, b: LevelBias): Tilt = Tilt(t.pitchDeg - b.pitchDeg, t.rollDeg - b.rollDeg)
+
+    /**
+     * Full slope from per-axis angles of a phone lying flat. [Level.flat] gives sin(pitch) = gy/g and
+     * sin(roll) = -gx/g, so sin(slope)² = sin(pitch)² + sin(roll)², the same as [Level.floorSlopeDeg].
+     */
+    fun slopeDeg(t: Tilt): Double {
+        val a = kotlin.math.sin(Math.toRadians(t.pitchDeg))
+        val b = kotlin.math.sin(Math.toRadians(t.rollDeg))
+        return Math.toDegrees(kotlin.math.asin(sqrt(a * a + b * b).coerceAtMost(1.0)))
+    }
+
+    /** A bias this large means the phone was moved between readings, not a sensor error. */
+    const val MAX_PLAUSIBLE_BIAS_DEG = 3.0
+
+    fun plausible(b: LevelBias): Boolean = abs(b.pitchDeg) <= MAX_PLAUSIBLE_BIAS_DEG && abs(b.rollDeg) <= MAX_PLAUSIBLE_BIAS_DEG
+}
+
+/**
+ * Repeated readings of one spot: the mean, the sample standard deviation and the min to max range.
+ * The spread is the repeatability the UI shows next to the mean; it is not accuracy against a
+ * reference instrument (docs/validation.md has those comparisons once they are made).
+ */
+class RepeatedReadings(private val capacity: Int = 10) {
+    private val values = ArrayDeque<Double>()
+    val count: Int get() = values.size
+    val all: List<Double> get() = values.toList()
+
+    fun add(v: Double) {
+        if (values.size == capacity) values.removeFirst()
+        values.addLast(v)
+    }
+
+    fun clear() = values.clear()
+
+    data class Stats(val count: Int, val mean: Double, val sd: Double, val min: Double, val max: Double)
+
+    fun stats(): Stats? {
+        if (values.isEmpty()) return null
+        val mean = values.average()
+        val sd = if (values.size < 2) 0.0 else sqrt(values.sumOf { (it - mean) * (it - mean) } / (values.size - 1))
+        return Stats(values.size, mean, sd, values.min(), values.max())
+    }
+}

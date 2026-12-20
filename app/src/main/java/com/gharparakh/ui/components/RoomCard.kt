@@ -40,13 +40,15 @@ fun RoomCard(
     taggedWithQr: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    taggedWithNfc: Boolean = false,
+    completionPercent: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val fg = if (selected) colors.onPrimary else colors.onSurface
     val muted = if (selected) colors.onPrimary.copy(alpha = 0.85f) else colors.onSurfaceVariant
     Card(
         onClick = onClick,
-        modifier = modifier.width(168.dp).heightIn(min = 156.dp),
+        modifier = modifier.width(174.dp).heightIn(min = 160.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = if (selected) colors.primary else colors.surfaceContainerLowest),
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
@@ -62,7 +64,7 @@ fun RoomCard(
                     iconSize = 24.dp,
                 )
                 Spacer(Modifier.weight(1f))
-                if (taggedWithQr) {
+                if (taggedWithQr || taggedWithNfc) {
                     Icon(
                         Icons.Outlined.QrCode2,
                         contentDescription = stringResource(R.string.room_tagged_qr),
@@ -71,10 +73,13 @@ fun RoomCard(
                     )
                 }
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(10.dp))
             Text(name, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                pluralStringResource(R.plurals.findings_count, findingCount, findingCount),
+                buildString {
+                    append(pluralStringResource(R.plurals.findings_count, findingCount, findingCount))
+                    completionPercent?.let { append(" · $it%") }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 maxLines = 1,

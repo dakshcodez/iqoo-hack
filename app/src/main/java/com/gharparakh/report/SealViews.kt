@@ -94,7 +94,9 @@ fun HashText(
     var revealed by remember(animationKey) { mutableIntStateOf(if (animate) 0 else total) }
     var tick by remember(animationKey) { mutableIntStateOf(0) }
     LaunchedEffect(animationKey, animate) {
-        if (!animate) return@LaunchedEffect
+        // If the animation is switched off part-way (the seal finished first), show the real hash at once.
+        // Stopping here left the unrevealed half as random placeholder hex on the signed screen.
+        if (!animate) { revealed = total; return@LaunchedEffect }
         val start = androidx.compose.runtime.withFrameMillis { it }
         while (revealed < total) {
             androidx.compose.runtime.withFrameMillis { now ->
