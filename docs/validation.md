@@ -515,6 +515,19 @@ Setup: airplane mode on, release arm64 build on the F34, laptop speaker playing 
 Result: the device audit ran offline in 20,966 ms: 2 built-in microphones (bottom and back) plus a peripheral one, noise floor -41.5 dBFS, `BIOMETRIC_STRONG` = SUCCESS, key in the TEE (no StrongBox), sign median 9.2 ms, crack model 6.72 ms median on the CPU, thermal none, headroom 0.730. Tile scan: microphone VOICE_RECOGNITION at 48 kHz, floor -52 to -56 dBFS, live spectrogram, a tile result about 221 to 231 ms after the last tap.
 Notes / failures: with nobody knocking, sharp sounds in the room (about one a second) passed the knock gate and the screen recorded them as taps, painting tiles as "80% acoustic anomaly". Auto-advance and Retest kept listening, so the next tile filled with room sounds too, and an uncertain tile showed "100%". Fixed: knocks count only for 15 s after the buyer taps a tile, listening stops when a tile has its 3 taps or is retested, a tile without a reference tile can only be uncertain under the uncalibrated rule, and an uncertain tile shows "?" with confidence 0. After the fix, sounds with no tile chosen were ignored with a hint. The knock gate itself still needs tuning on real recordings.
 
+
+### Demo dataset walkthrough for the video, airplane mode (2026-12-20, Samsung Galaxy F34 SM-E346B, release build, Daksh)
+Setup: release arm64 build at the branch head with the built-in demo inspection (sample data), airplane mode on, screen recorded with scrcpy. Sounds came from the demo kit's synthetic WAV clips played from a laptop speaker near the phone. These are pipeline checks on synthetic sounds, not accuracy figures.
+Result:
+- Tile scan, live: a played synthetic hollow knock was measured on the phone at a 466 Hz pitch and a 182 ms ring (the clip's own analysis gives about 469 Hz and 205 ms to fall 20 dB). With the uncalibrated rule the tile came out Uncertain, as it should. A played synthetic solid knock read as 144 Hz and 76 ms, so the laptop speaker does not reproduce that click; it also came out Uncertain.
+- DoorCheck and WaterFlow recorded 4.0 s clips of the played door and water sounds (door peak -29 dB, water average -38 dB).
+- VoiceGuide: the phone's on-device speech recogniser returned an error in airplane mode, so speech was not tested. The typed sentence "Bedroom mein window ke paas crack hai" made the keyword parser ask which bedroom (46 ms) instead of guessing. "Bedroom 1 mein window ke paas crack hai" with the on-device language model (qwen3-0.6b-int4, CPU) gave Crack, Bedroom 1, note "window ke paas" in 42,852 ms, model load included.
+- PromiseCheck: the kit's 3-page sample PDF, picked from Downloads, was read by offline OCR in 4,525 ms (OCR confidence 94%) and gave 30 promises.
+- GeoMeasure: phone flat on a desk read 0.4° (7 mm per metre) before any flip-test calibration.
+- Device audit offline: 21.0 s, key in the TEE, sign median 6.3 ms, crack model 6.87 ms median on the CPU, noise floor -54.6 dBFS.
+- Signing with a fingerprint, Verify (Valid) and the one-character tamper test (Invalid, flatLabel F to G) all worked on the phone.
+Notes / failures: (1) Opening a finished tile to read it re-armed listening, and a room sound then replaced that tile's three saved taps with a new uncertain one; fixed so only a tile with fewer than 3 taps listens. (2) The "Report signed" screen showed the right first half of the report hash and random hex for the second half: the hash reveal stopped when the seal animation ended first. The Verifier showed the true hash. Fixed; after the fix both screens showed the same hash.
+
 ### TapSound live gate on real knocks, iQOO Z10 (2026-12-19, Prakartii)
 
 Setup: release build with the beige theme, Tap screen in a bedroom at night, knuckle and coin knocks on a painted wall, phone held. Read from the `tap event` log lines.

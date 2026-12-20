@@ -309,7 +309,10 @@ class SoundSenseViewModel(
 
     fun selectTile(cellId: String) {
         pipeline?.newSpot()
-        armedUntilMs = SystemClock.elapsedRealtime() + TILE_LISTEN_MS
+        // Only a tile that still needs taps listens. Opening a finished tile to read it must not let a
+        // stray sound start a new set of taps over its saved ones; Retest clears it first.
+        val cell = _state.value.cells.firstOrNull { it.id == cellId }
+        armedUntilMs = if (cell != null && cell.sampleCount < 3) SystemClock.elapsedRealtime() + TILE_LISTEN_MS else 0L
         _state.update { it.copy(selectedTileId = cellId, lastTapWarning = null, exportedToReport = false) }
     }
 

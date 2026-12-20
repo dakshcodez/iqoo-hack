@@ -160,3 +160,7 @@ A dated log of choices and why. Newest at the bottom. One entry per decision; if
 - Knocks count for 15 s after the buyer taps a tile on the map, renewed by each accepted knock, and listening stops when the tile has its 3 taps or is retested. Before, any sharp room sound while the screen was open was recorded as a tap on the selected tile, and that could put an invented defect in a signed report.
 - Without a reference tile, the uncalibrated rule's score is held inside the uncertain band, so it can say "uncertain" but never "solid" or "acoustic anomaly". A tile is compared, not judged on its own, until the rule is fitted on real recordings.
 - An uncertain tile has confidence 0 and shows "?" on the map, the heatmap image and the PDF, instead of a percentage that read as certainty.
+- A finished tile no longer starts listening when it is opened. Only a tile with fewer than 3 taps listens; to redo a finished tile the buyer presses Retest first. Opening a tile to read it must never change its evidence.
+
+## 2026-12-20: The signed screen always ends on the real hash
+- The hash reveal on "Report signed" stopped when the seal animation finished first, leaving random placeholder hex in place of the second half of the hash. When the animation is turned off part-way, the full hash now shows at once.

@@ -73,7 +73,7 @@
 
     <string name="soundsense_warn_clipped">आवाज़ कट गई — थोड़ा हल्का ठोकें।</string>
     <string name="soundsense_warn_too_quiet">ठोकर बहुत हल्की है — सिक्के से ज़ोर से ठोकें।</string>
-    <string name="soundsense_warn_select_tile">आवाज़ अनदेखी की गई: पहले नक्शे पर टाइल चुनें, फिर उस पर ठोकें।</string>
+    <string name="soundsense_warn_select_tile">आवाज़ अनदेखी की गई: नक्शे पर बिना जाँची टाइल चुनें (या दोबारा ठोकें दबाएँ), फिर उस पर ठोकें।</string>
     <string name="soundsense_warn_not_knock">धीमी शुरुआत ठुकराई गई (हाथ लगने की आवाज़)। फ़ोन स्थिर रखें और झटके से ठोकें।</string>
     <string name="soundsense_warn_inconsistent">%1$s के टैप आपस में मेल नहीं खाए — पक्का करने के लिए फिर ठोकें।</string>
     <string name="soundsense_err_mic">माइक्रोफ़ोन उपलब्ध नहीं है</string>
