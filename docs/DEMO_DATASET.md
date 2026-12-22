@@ -50,13 +50,23 @@ Inside the app, tapping **Sample spec** on PromiseCheck loads the built-in *Samp
 
 ## 4. Recommended 5-Minute Live Demo Click Path
 
-1. **Home Dashboard** (`flat 101`, progress ring, rooms/findings/checks counts, quick shortcuts)
-2. **Acoustic Tile Scan (`SoundSense`)** — live waveform + spectrogram, color-coded tile heatmap grid (solid / uncertain / hollow-like anomaly), tile inspector, replay recorded impact WAV, export map to report
-3. **PromiseCheck** — tap **Sample spec** (or upload `DEMO_SYNTH_Builder_Specification_RERA.pdf`) → 23 promised vs observed items, honest manual verification for material grades
-4. **FixtureCheck** — room pills, `Electrical` (safety-first banner), `Doors`, `Plumbing`, `Appliances`, linked promised spec from PromiseCheck
-5. **TrustReport (`Report → Continue to sign`)** — fingerprint-gated ECDSA P-256 signing, `.gpr` bundle + PDF copy, offline Verifier, and 1-byte tamper demo (`Invalid`)
+1. **Home Dashboard** — tap **More → Load demo inspection (Sample data)** to open **`Flat 4B, Sunshine Heights (DEMO)`** (progress ring, equal-height stats, quick shortcuts)
+2. **Acoustic Tile Scan (`SoundSense`)** — live 48 kHz waveform + spectrogram, 4×4 colour-coded tile heatmap (solid / uncertain / hollow-like anomaly), tile inspector, replay recorded impact WAV, export map to report
+3. **PromiseCheck** — tap **Sample spec** (or upload `DEMO_SYNTH_RERA_Spec_3Page.pdf`) → view all 4 states (`Matched`, `Possible mismatch`, `Missing`, `Manual verification`)
+4. **FixtureCheck** — room pills, `Electrical` (Safety First banner), `Doors`, `Plumbing`, `Appliances` (Havells geyser OCR plate), linked promised specs from PromiseCheck
+5. **SpatialPin** — **3D view**, **2D plan**, **Timeline** (13 events), and **360° room viewer** using the bundled sample panoramas
+6. **TrustReport (`Report → Continue to sign`)** — fingerprint-gated ECDSA P-256 TEE signing, `.gpr` bundle + EN/HI PDF copy, offline Verifier, and 1-byte tamper demo (`Invalid`)
 
-## 5. Honest Limits to State During the Demo
+## 5. Verified Reference Hardware Summary (Round 2)
+
+| Device | SoC | Key Measured Results (`docs/validation.md`) |
+| --- | --- | --- |
+| **iQOO Z10 5G (`I2407`)** | Qualcomm Snapdragon 7s Gen 3 (`SM7635`) | `398.9 Hz` IMU, `LEVEL_3` camera, `48 kHz UNPROCESSED` mic, `4.96 ms/tile` VisionInspect CPU, `59 ms` TEE key gen, `12.7 ms` ECDSA sign, thermal headroom `0.77` |
+| **Samsung Galaxy F34** | Tested secondary device | `285 ms` TEE key gen, `16 ms` ECDSA sign, `527 ms` PDF w/ floor plan, `openssl verify` OK, `224–236 ms` TapSound latency |
+
+GPU / Qualcomm NPU delegates, NFC room tags and physical lens routing are prepared for Day-0 benchmarking on the loaned **iQOO 16** at the Bengaluru Final and are not claimed as measured yet.
+
+## 6. Honest Limits to State During the Demo
 
 - TileTap uses an **uncalibrated baseline-comparison screening rule** until real labelled hollow-tile WAVs are collected and trained; never quote a real-world hollow-tile accuracy number.
 - VisionInspect dampness detection is labelled **experimental visual screening** until retrained with clean real-wall phone photos.
