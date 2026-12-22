@@ -1,24 +1,26 @@
-# GharParakh
+# GharParakh 2.0
 
-An offline, on-device AI inspector for new flats, built for the iQOO Builders Cup (Smart Living track).
+An offline, on-device AI property commissioning and handover inspector for new flats, built for the iQOO Builders Cup (Smart Living track).
 
-Knock on a tile and the phone tells you whether it sounds hollow. Point the camera at a wall and it marks cracks and damp-like patches. Measure tilt and crack width, and say findings out loud in English, Hindi or Hinglish. At the end the phone produces a defect report signed with a hardware-backed key that your fingerprint unlocks, and a second phone can check that nobody changed it afterwards. Everything runs on the phone: the app has no internet permission.
+Knock on tiles to build a colour-coded acoustic tile heatmap, scan builder specification PDFs with offline OCR to verify promised fixtures, run guided electrical/plumbing/door/appliance checks, measure tilt and crack width, and log findings by voice in English, Hindi or Hinglish. At the end the phone produces a report signed with a hardware-backed key unlocked by your fingerprint, and a second phone can verify that nobody altered a single byte afterwards. Everything runs locally on the phone: the app has no internet permission.
 
-**Status:** Round 2 prototype. Every module below is on `main`. Measured numbers, and what has not been measured yet, are in [docs/validation.md](docs/validation.md).
+**Status:** Round 2 prototype (GharParakh 2.0 merged into `main`). Measured numbers, and what has not been measured yet, are in [docs/validation.md](docs/validation.md).
 
 ## What it does
 
 | Module | What you get | Runs on |
 | --- | --- | --- |
-| **TapSound** | Knock near the phone; it hears the tap and rates the spot as solid, hollow or uncertain, with a spectrogram | A decay-time rule (starting thresholds, not yet fitted on recorded taps) |
-| **VisionInspect** | Live camera overlay of possible cracks and possible damp, only on walls, floors and ceilings; capture saves the photo and the overlay as evidence | Our surface model (MobileNetV3-Small) plus Google's wall/floor segmenter and object detector, CPU |
-| **GeoMeasure** | Level and tilt, wall flatness from several points, crack width from a photo with a bank card or our printed marker for scale (with a range) | Phone sensors and our own geometry code |
-| **VoiceGuide** | Hold to talk or type: "kitchen mein seelan hai" becomes a damp finding in the kitchen; a summary draft from the saved findings | Android's on-device recogniser; a keyword parser, and Qwen3-0.6B when its model pack is installed |
-| **SpatialPin** | QR room tags you print and stick on door frames, a room list, and a schematic floor plan with a numbered pin per finding | ZXing, our own layout code |
+| **TapSound & SoundSense** | Raw 48 kHz `UNPROCESSED` knock capture, live waveform & spectrogram, 4×4 acoustic tile heatmap with 3-tap median & room baseline calibration, WAV export, plus **DoorCheck** and **WaterFlow** audio evidence | 48-feature Kotlin DSP (exact parity with Python) + baseline screening rule |
+| **PromiseCheck** | Offline builder specification PDF & image OCR extraction, room-wise requirement comparison across 4 states (`Matched`, `Possible mismatch`, `Missing`, `Manual verification`) with exact source excerpts | `PdfStreamTextExtractor` + bundled Tesseract 4 (`eng.traineddata`) |
+| **FixtureCheck** | Guided room commissioning across **Electrical** (Safety First banner, closed switches only), **Doors & Windows** (audio evidence), **Plumbing** (flow/leak audio & video keyframe) and **Appliances** (brand/model/serial OCR), auto-linked to PromiseCheck specs | On-device OCR, CameraX & AudioRecord |
+| **VisionInspect** | Live camera overlay of possible cracks, peeling plaster and possible damp (labelled experimental visual screening), only on walls, floors and ceilings | Our surface model (MobileNetV3-Small) plus DeepLabV3+ segmenter and EfficientDet-Lite0, CPU |
+| **GeoMeasure** | Live inclinometer with 180° flip-test bias calibration, repeated readings, and crack width from a photo with a bank card or printed 50 mm marker | Phone motion sensors and our own geometry code |
+| **VoiceGuide** | Hold to talk or type in English, Hinglish or Hindi ("kitchen mein seelan hai") to create structured room findings | Android's on-device recogniser; keyword parser, plus optional Qwen3-0.6B model pack |
+| **SpatialPin** | QR room tags (NFC reader/writer prepared for iQOO 16), interactive **3D & 2D floor plan** with numbered pins, chronological **evidence timeline**, room completion %, and **360° room viewer** | ZXing, Compose 2D/3D layout & bundled sample panoramas |
 | **Live Scan** | Camera, tap test and level on one screen, with thermal back-off and a telemetry CSV | All of the above |
-| **TrustReport** | Review findings, sign the report with your fingerprint, share a `.gpr` file and a PDF copy; a Verifier on any phone checks the signature, the key's attestation and every evidence file, and has a tamper demo | Android Keystore (ECDSA P-256, TEE or StrongBox) |
+| **TrustReport** | Review findings, sign with your fingerprint, share a `.gpr` bundle and EN/HI PDF copy (with floor plan, pins, tile maps & commissioning results); offline Verifier checks signature, attestation, hashes and runs a 1-byte tamper demo | Android Keystore (ECDSA P-256, TEE or StrongBox) |
 
-Also: a device audit that measures what the phone's sensors, camera, microphone and chip can do, and an About screen that lists every model and rule actually running, with licences and file fingerprints.
+Also: a **Device Audit** measuring sensors, cameras, mics, speakers, Keystore TEE, thermal headroom and OCR readiness; an **About** screen with licences and model hashes; and full English / Hindi UI resources.
 
 ## Install
 
@@ -45,12 +47,19 @@ The app checks the file's SHA-256 before loading it (`docs/licenses.md`). Speech
 
 ## Try it
 
+**Fastest walkthrough (no flat or printed spec needed):**
+
+1. Install the APK and open GharParakh (it opens clean by default).
+2. Tap **More → Load demo inspection (Sample data)** to create **`Flat 4B, Sunshine Heights (DEMO)`** offline with all features populated (all seeded items are clearly labelled synthetic demo data — see [docs/DEMO_DATASET.md](docs/DEMO_DATASET.md)).
+
+**Real inspection:**
+
 1. Turn on airplane mode.
-2. **New inspection**: name the flat, keep the default rooms. Optionally print the room QR codes from the room hub.
-3. In a room: **Tap test** (knock near the phone on a floor tile), **Camera scan** (point at a wall, Capture), **Measure** (level, or crack width with a bank card next to the crack), **Voice** ("crack on the kitchen wall").
-4. Open a finding to set its severity, correct its type, or place it on the **Floor plan**.
-5. **Review and sign**: confirm the summary and touch the fingerprint sensor. Share the `.gpr` file and the PDF copy.
-6. On a second phone, **Verify a report** and open the `.gpr`. Try **tamper test** to see one changed byte fail.
+2. **New inspection**: name the flat and choose rooms. Optionally print room QR codes from the room hub.
+3. In a room: **Tile scan (SoundSense)**, **PromiseCheck**, **FixtureCheck**, **Camera scan (VisionInspect)**, **Measure (GeoMeasure)** or **Voice (VoiceGuide)**.
+4. Review pins on the **3D / 2D Floor plan** and **Timeline**.
+5. **Review and sign**: touch the fingerprint sensor to seal the `.gpr` bundle and EN/HI PDF copy.
+6. On a second phone, open **Verify a report** and try the **tamper test** to see one changed byte fail.
 
 ## Honest limits
 
@@ -68,6 +77,8 @@ The app checks the file's SHA-256 before loading it (`docs/licenses.md`). Speech
 - How it is built: [ARCHITECTURE.md](ARCHITECTURE.md)
 - What we decided and why: [DECISIONS.md](DECISIONS.md)
 - What we measured: [docs/validation.md](docs/validation.md)
+- GharParakh 2.0 development log: [docs/gharparakh-2.0-devlog.md](docs/gharparakh-2.0-devlog.md)
+- Built-in demo / sample dataset: [docs/DEMO_DATASET.md](docs/DEMO_DATASET.md)
 - What each phone can do: [docs/device-audit.md](docs/device-audit.md)
 - Licences and attribution: [docs/licenses.md](docs/licenses.md)
 - Training scripts for the models: [ml/](ml/)
