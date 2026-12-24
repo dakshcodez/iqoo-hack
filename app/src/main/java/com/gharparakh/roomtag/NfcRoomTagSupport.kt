@@ -87,7 +87,7 @@ object NfcRoomTagHardware {
         val extras = Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250) }
         adapter.enableReaderMode(activity, callback, READER_FLAGS, extras)
         return AutoCloseable {
-            runCatching { adapter.disableReaderMode(activity) }.getOrNull()
+            try { adapter.disableReaderMode(activity) } catch (_: Exception) {}
         }
     }
 
@@ -97,7 +97,7 @@ object NfcRoomTagHardware {
             ndef.connect()
             ndef.ndefMessage ?: ndef.cachedNdefMessage
         }.also {
-            runCatching { ndef.close() }.getOrNull()
+            try { ndef.close() } catch (_: Exception) {}
         }.getOrNull() ?: return null
 
         for (record in msg.records) {
@@ -128,7 +128,7 @@ object NfcRoomTagHardware {
                 ndef.writeNdefMessage(message)
                 true to context.getString(R.string.nfc_write_done, payload)
             }.getOrElse { false to (it.message ?: context.getString(R.string.nfc_write_failed)) }
-                .also { runCatching { ndef.close() }.getOrNull() }
+                .also { try { ndef.close() } catch (_: Exception) {} }
         }
         val formatable = NdefFormatable.get(tag)
         if (formatable != null) {
@@ -137,7 +137,7 @@ object NfcRoomTagHardware {
                 formatable.format(message)
                 true to context.getString(R.string.nfc_write_formatted, payload)
             }.getOrElse { false to (it.message ?: context.getString(R.string.nfc_format_failed)) }
-                .also { runCatching { formatable.close() }.getOrNull() }
+                .also { try { formatable.close() } catch (_: Exception) {} }
         }
         return false to context.getString(R.string.nfc_no_ndef)
     }

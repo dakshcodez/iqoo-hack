@@ -142,7 +142,8 @@ class FixtureCheckViewModel(
                     .filter { it.roomId == room.id || it.roomName.equals(room.name, ignoreCase = true) }
                 if (existing.isEmpty()) {
                     val defaults = FixtureCommissioningLogic.defaultChecksForRoom(inspectionId, room.id, room.code, promises)
-                    runCatching { container.fixtures.saveAll(inspectionId, defaults) }.getOrNull()
+                    runCatching { container.fixtures.saveAll(inspectionId, defaults) }
+                        .onFailure { Log.w(LOG_TAG, "could not seed default fixtures", it) }
                 } else {
                     // Promises may have been read after these checks were made: bring the link up to
                     // date on checks nobody has tested yet. A tested check keeps what it was saved with.
@@ -312,7 +313,8 @@ class FixtureCheckViewModel(
                 Log.w(LOG_TAG, "video keyframe extraction failed", e)
                 _state.update { it.copy(busyMessage = null) }
             } finally {
-                runCatching { retriever.release() }.getOrNull()
+                runCatching { retriever.release() }
+                    .onFailure { Log.w(LOG_TAG, "retriever release failed", it) }
             }
         }
     }
