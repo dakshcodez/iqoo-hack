@@ -23,21 +23,22 @@ GharParakh is a single native Android app with no backend. Every sensor stream, 
                                  share sheet / QR / Nearby ──► Verifier mode on a second phone
 ```
 
-### Build status (2026-12-17)
+### Build status (2026-12-25 · GharParakh 2.0)
 
 | Part | State |
 | --- | --- |
-| Scaffold: navigation, Room database, `ModelRunner`, telemetry base | On `main` |
-| TrustReport: sign, bundle, verify, tamper test, PDF copy | On `main`. Signing checked on the Galaxy F34; PDF checked on the emulator |
-| SpatialPin: QR room tags, printable sheet, room list, floor plan with pins | On `main`. QR tags checked on the Galaxy F34; floor plan and PDF plan checked on the emulator. Imported plan images not built |
-| TapSound | On `main`. Rule classifier uncalibrated; no real tap recordings yet |
-| VisionInspect | On `main`: 3-class surface model (ok / crack / possible damp), scene context (segmenter + household detector), item checks. CPU. Camera rate measured on the iQOO Z10 and the Galaxy F34. On real walls the damp score over-fires (whole-view rule added); detection quality on real flats not yet measured |
-| GeoMeasure | On `main`: level, flatness, crack width from a card or the printed marker (corners in any order). Not yet measured on a phone |
-| VoiceGuide | On `main`: on-device speech only, keyword parser, Qwen3-0.6B parser and summary draft from a model pack. LLM checked in a release build on the emulator |
-| Device audit | On `main`; run on the iQOO Z10 (see `docs/device-audit.md`) |
-| Live Scan | On `main`: camera, tap and level together, thermal back-off with hysteresis, telemetry CSV. Checked on the emulator, including a simulated hot battery |
-| Finding detail and review screen | On `main`: open, correct and delete findings, set severity, review before signing |
-| About and limits screen | On `main`: honest limits, the models and rule that actually run (name, version, licence, fingerprint, CPU), privacy |
+| Scaffold: navigation, Room database (v3, `MIGRATION_2_3`), `ModelRunner`, telemetry base | On `main` |
+| TrustReport: sign, bundle, verify, tamper test, PDF copy (incl. tile maps, promises, fixtures) | On `main`. Signing & `openssl` checked on Galaxy F34; `12.7 ms` TEE sign measured on iQOO Z10 |
+| SpatialPin: QR tags, NFC helper for iQOO 16, 2D/3D floor plan, chronological Timeline, 360° room viewer | On `main`. QR checked on F34; 3D/2D/Timeline verified on iQOO Z10 |
+| TapSound & SoundSense: 48 kHz `UNPROCESSED`, 48-feat DSP (`tapfeat-v4`), 4×4 tile heatmap, DoorCheck, WaterFlow | On `main`. End-to-end pipeline verified on iQOO Z10 (`209–342 ms`); awaiting real hollow-tile WAVs |
+| PromiseCheck: digital PDF stream + offline Tesseract 4 OCR, 4-state comparator, grounded JSON validator | On `main`. 5/5 JVM tests; verified live on iQOO Z10 (23 items extracted) |
+| FixtureCheck: guided Electrical (Safety First), Doors, Plumbing & Appliance OCR checks | On `main`. 4/4 JVM tests; cross-linked to PromiseCheck live on iQOO Z10 |
+| VisionInspect: 4-class surface model + segmenter + detector + `DampEvidence` guard | On `main`. CPU (`4.96 ms/tile` Z10); dampness labelled experimental visual screening |
+| GeoMeasure: level with 180° flip-test calibration, repeated readings, crack width (bank card / 50 mm marker) | On `main`. 4/4 calibration tests; physical spirit-level check pending |
+| VoiceGuide: on-device speech, keyword parser (EN/Hinglish/Hindi), optional Qwen3-0.6B model pack | On `main`. 38/46 held-out sentences on keyword parser |
+| DemoDatasetSeeder: optional one-tap `More → Load demo inspection (Sample data)` | On `main`. Verified on iQOO Z10 (`Flat 4B, Sunshine Heights (DEMO)`) |
+| Device audit: sensors, cameras, mics, speakers, Keystore TEE, thermal headroom, OCR engine | On `main`; run on iQOO Z10 (`SM7635`) and Galaxy F34 |
+| Live Scan, Finding review, About and limits screen | On `main` |
 
 ## 2. Stack
 
@@ -66,7 +67,10 @@ app/src/main/java/com/gharparakh/
   ui/          theme, navigation, shared components (big buttons, confidence chip, level bubble)
   inspect/     inspection setup, room hub, findings list, floor plan with pins, review screen
   vision/      tile grid, surface classifier and scene-model wrappers, surface gating, damp rule, smoothing, overlay, capture
-  tap/         audio capture, ring buffer, onset detection, features, classifiers, spectrogram
+  tap/         audio capture, ring buffer, onset detection, 48 features (tapfeat-v4), classifiers, tile heatmap & soundsense/
+  promise/     PDF text extraction, offline Tesseract OCR, spec parser, 4-state comparator
+  fixture/     guided electrical, door/window, plumbing and appliance commissioning
+  demo/        optional one-tap offline DemoDatasetSeeder (clearly labelled sample data)
   voice/       push-to-talk, speech-to-text engines, keyword parser, LLM intent parser, summary drafter
   geo/         level and tilt, flatness check, marker detection, crack width measurement
   roomtag/     RoomTagSource interface, QR room tags and printable sheet, tag payload codec (NFC source added for the Final)
@@ -105,10 +109,10 @@ Pure logic lives in `tap/` and `tap/dsp/` (JVM-tested); Android parts (capture, 
 
 1. **Capture** (`AudioCapture`): `AudioRecord` at 48 kHz mono PCM16 (falling back to 44.1 kHz), from `UNPROCESSED` when the phone reports support, else `VOICE_RECOGNITION`, else `MIC`. It runs on its own thread at `THREAD_PRIORITY_URGENT_AUDIO` and hands 10 ms blocks to one coroutine on `Dispatchers.Default`. Blocks are dropped rather than queued if processing falls behind.
 2. **Onset** (`OnsetDetector`, `TapSegmenter`): RMS energy in 5 ms frames against a running-median noise floor over the last second. An onset needs 15 dB above the floor, 6 dB above the 90th percentile of the background (the 300 ms after each onset left out), and -55 dBFS absolute, with a 250 ms debounce and a 50 ms re-arm (the energy must stay below the threshold that long before another onset, so the beat of a ringing hollow tile cannot count one knock twice), refined to the first sample at 30% of the frame peak. A frame 10 dB above every frame since the last onset (from 20 ms after it) starts a new onset even inside the debounce, so a weak false trigger cannot hide a knock. A 2 s ring buffer gives a window from 10 ms before the onset to 200 ms after. Thresholds are UNVERIFIED until tuned on iQOO recordings.
-3. **Features** (`tapfeat-v3`, 46 values, `TapFeatures`):
+3. **Features** (`tapfeat-v4`, 48 values, `TapFeatures`):
    - level: peak and RMS in dBFS
    - ringing: `decay_ms` (envelope peak to 20 dB below, 2 ms hops) and `ring_ratio_db` (energy in 50–200 ms over 0–50 ms)
-   - spectrum: centroid, 85% rolloff, dominant frequency, zero crossings per second, 8 log-spaced band shares (100 Hz to 16 kHz)
+   - spectrum: centroid, 85% rolloff, dominant frequency, zero crossings per second, spectral bandwidth (`bandwidth_hz`), spectral flatness (`flatness_db`), 8 log-spaced band shares (100 Hz to 16 kHz)
    - 13 MFCCs of the first 50 ms (mel bands 20 Hz to 16 kHz, energy normalised by sample rate), and 13 deltas (later part minus early part)
    - attack (first 20 ms): share of energy from 50 Hz to 1 kHz and the spectral centroid; the Q of the dominant peak; the centroid shift from the first 50 ms to the rest, in octaves (DECISIONS.md, 2026-12-18)
 
