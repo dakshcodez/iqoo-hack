@@ -116,7 +116,7 @@ object OfflineOcrEngine {
                 Log.w(LOG_TAG, "offline OCR failed", e)
                 OcrResult("", 0, SystemClock.elapsedRealtime() - t0, "ocr-error")
             } finally {
-                runCatching { api.recycle() }.getOrNull()
+                try { api.recycle() } catch (_: Exception) {}
                 if (prepped !== bitmap) prepped.recycle()
             }
         }

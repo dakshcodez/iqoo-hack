@@ -461,13 +461,21 @@ class PromiseCheckViewModel(
 
         // Remove older linked finding if item was resolved to MATCHED
         if (!isDiscrepancy && req.findingId != null) {
-            runCatching { container.findings.delete(req.findingId) }.getOrNull()
+            try {
+                container.findings.delete(req.findingId)
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "could not delete resolved promise finding ${req.findingId}", e)
+            }
         }
 
         var linkedFindingId: String? = if (isDiscrepancy) req.findingId else null
         if (isDiscrepancy && targetRoomId != null) {
             if (linkedFindingId != null) {
-                runCatching { container.findings.delete(linkedFindingId) }.getOrNull()
+                try {
+                    container.findings.delete(linkedFindingId)
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "could not replace promise finding $linkedFindingId", e)
+                }
             }
             val newId = UUID.randomUUID().toString()
             linkedFindingId = newId
