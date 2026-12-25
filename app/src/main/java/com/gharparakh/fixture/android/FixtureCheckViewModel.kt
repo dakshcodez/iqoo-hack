@@ -151,7 +151,11 @@ class FixtureCheckViewModel(
                         val category = runCatching { FixtureCategory.valueOf(item.category) }.getOrNull() ?: return@forEach
                         val spec = FixtureCommissioningLogic.promisedSpecFor(category, item.fixtureName, promises)
                         if (spec != item.promisedSpec) {
-                            runCatching { mutate(item.id) { cur -> if (cur.status == FixtureOpStatus.UNTESTED.name && !cur.userConfirmed) cur.copy(promisedSpec = spec) else cur } }
+                            try {
+                                mutate(item.id) { cur -> if (cur.status == FixtureOpStatus.UNTESTED.name && !cur.userConfirmed) cur.copy(promisedSpec = spec) else cur }
+                            } catch (e: Exception) {
+                                Log.w(LOG_TAG, "could not refresh promised spec link for ${item.id}", e)
+                            }
                         }
                     }
                 }
@@ -262,7 +266,7 @@ class FixtureCheckViewModel(
                             if (scores.damp >= 0.72f) scoreNote = str(R.string.fixture_hint_moisture, (scores.damp * 100).toInt())
                             else if (scores.crack >= 0.65f) scoreNote = str(R.string.fixture_hint_crack, (scores.crack * 100).toInt())
                         }
-                        if (scoreNote != null) aiHint = scoreNote!!
+                        scoreNote?.let { aiHint = it }
                     }
                 }
 
@@ -341,7 +345,7 @@ class FixtureCheckViewModel(
             },
         )
         val info = runCatching { cap.start() }.getOrElse {
-            runCatching { cap.stop() }
+            try { cap.stop() } catch (_: Exception) {}
             return
         }
         activeRecorder = cap
@@ -394,7 +398,11 @@ class FixtureCheckViewModel(
             )
             val needsFinding = FixtureCommissioningLogic.shouldCreateFinding(candidate)
             if (candidate.findingId != null) {
-                runCatching { container.findings.delete(candidate.findingId) }.getOrNull()
+                try {
+                    container.findings.delete(candidate.findingId)
+                } catch (e: Exception) {
+                    Log.w(LOG_TAG, "could not delete previous fixture finding ${candidate.findingId}", e)
+                }
             }
             var newFindingId: String? = null
             if (needsFinding) {
