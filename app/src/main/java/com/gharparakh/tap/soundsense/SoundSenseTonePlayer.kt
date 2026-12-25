@@ -59,7 +59,7 @@ object SoundSenseTonePlayer {
             track.play()
             kotlinx.coroutines.delay(durationMs.toLong() + 80L)
         } finally {
-            runCatching { track.stop() }.getOrNull()
+            try { track.stop() } catch (_: Exception) {}
             track.release()
         }
     }
