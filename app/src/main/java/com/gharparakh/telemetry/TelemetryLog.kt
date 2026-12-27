@@ -52,6 +52,8 @@ class TelemetryLog(context: Context, screen: String) {
     }
 
     fun append(sample: TelemetrySample) {
-        runCatching { file.appendText(TelemetryCsv.row(sample) + "\n") }
+        try {
+            file.appendText(TelemetryCsv.row(sample) + "\n")
+        } catch (_: Exception) {}
     }
 }
