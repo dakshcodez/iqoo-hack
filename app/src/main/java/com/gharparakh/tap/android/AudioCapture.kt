@@ -86,7 +86,7 @@ class AudioCapture(
         thread?.join(500)
         thread = null
         record?.run {
-            runCatching { stop() }
+            try { stop() } catch (_: Exception) {}
             release()
         }
         record = null

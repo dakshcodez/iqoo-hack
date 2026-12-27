@@ -514,7 +514,7 @@ class DeviceAuditor(
                 "median of runs 2 to $SIGN_RUNS; signature verifies: $verified",
             )
         } finally {
-            runCatching { ks.deleteEntry(PROBE_ALIAS) }
+            try { ks.deleteEntry(PROBE_ALIAS) } catch (_: Exception) {}
         }
     }
 
