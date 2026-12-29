@@ -67,7 +67,6 @@ object ArSupport {
         when (ArCoreApk.getInstance().requestInstall(activity, userRequested)) {
             ArCoreApk.InstallStatus.INSTALLED -> ArInstall.INSTALLED
             ArCoreApk.InstallStatus.INSTALL_REQUESTED -> ArInstall.REQUESTED
-            null -> ArInstall.FAILED
         }
     } catch (e: UnavailableUserDeclinedInstallationException) {
         ArInstall.DECLINED
